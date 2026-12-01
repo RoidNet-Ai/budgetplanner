@@ -1,0 +1,124 @@
+/// UI strings. Locale tables hold every user-visible string (no hardcoded UI text).
+const kLocales = ['en', 'ar'];
+const localeNames = {'en': 'English', 'ar': 'العربية'};
+
+class S {
+  S(this.code);
+  final String code;
+  bool get rtl => code == 'ar';
+  String t(String k) => _tables[code]?[k] ?? _tables['en']![k] ?? k;
+  String f(String k, Map<String, Object> v) {
+    var s = t(k);
+    v.forEach((a, b) => s = s.replaceAll('{$a}', '$b'));
+    return s;
+  }
+
+  static Set<String> debugKeys(String l) => _tables[l]!.keys.toSet();
+
+  static const _tables = {'en': _en, 'ar': _ar};
+
+  static const _en = {
+    'app_name': 'Budget Planner',
+    'tab_course': 'Course',
+    'tab_calc': 'Calculator',
+    'tab_settings': 'Settings',
+    'course_title': 'Budget split maths',
+    'course_intro': 'Eight original worked lessons. Sample figures only; the split is a heuristic.',
+    'lesson': 'Lesson',
+    'practice': 'Practice',
+    'show_answer': 'Show answer',
+    'mark_done': 'Mark lesson as done',
+    'done_count': 'lessons done',
+    'language': 'Language',
+    'privacy': 'Privacy',
+    'privacy_note':
+        'Everything stays on this phone. No account and no sign-up.',
+    'disclaimer': 'Income times each percent in exact hundredths, any split summing to one hundred, rounding artifact shown, yearly reading as twelve sample months. Taxes, debts and tracking excluded.',
+    'ar_note': 'The Arabic text has not yet been reviewed by a native speaker.',
+    'l1_t': 'A closed budget example',
+    'l1_b': 'A monthly income of 3,000.00 in a two-decimal currency split 50, 30 and 20 per cent gives 1,500.00 for needs, 900.00 for wants and 600.00 for savings. This planner computes the three amounts and a yearly reading. Every figure, including the percents, is editable.',
+    'l1_q': 'Needs amount on 3,000.00 at 50 per cent?',
+    'l1_a': '1,500.00.',
+    'l2_t': 'The split is a heuristic, not a rule',
+    'l2_b': 'Fifty, thirty and twenty is a popular teaching split, nothing more. High-rent cities push needs above half; aggressive goals push savings higher. The planner accepts any three percents that sum to one hundred and refuses the rest.',
+    'l2_q': 'Must the percents always be 50, 30, 20?',
+    'l2_a': 'No. Any three values summing to 100 work.',
+    'l3_t': 'Percents of a whole income',
+    'l3_b': 'Each amount is the income times its percent divided by one hundred, rounded to the nearest hundredth. Ten per cent of 3,000.00 is 300.00; five per cent is half of that. The planner matches those anchors exactly.',
+    'l3_q': 'Amount at 20 per cent of 3,000.00?',
+    'l3_a': '600.00.',
+    'l4_t': 'Rounding can shift a hundredth',
+    'l4_b': 'Each of the three amounts rounds halves up on its own, so their sum can differ from the income by a hundredth either way. The planner shows the sum next to the income so the artifact stays visible instead of being hidden.',
+    'l4_q': 'Do the three rounded amounts always sum to the income?',
+    'l4_a': 'Not always; rounding can shift a hundredth.',
+    'l5_t': 'A year is twelve sample months',
+    'l5_b': 'The yearly reading multiplies the monthly amounts by twelve. Real income and prices move across a year, so treat the annual figure as a simple projection of one stable month, not a forecast.',
+    'l5_q': 'Yearly savings at 600.00 a month?',
+    'l5_a': '7,200.00: twelve sample months.',
+    'l6_t': 'Net income is the honest input',
+    'l6_b': 'Budget from the money that actually arrives, after tax and payroll deductions. Entering a gross figure inflates every bucket. The planner cannot know your deductions; enter the net amount from a real payslip.',
+    'l6_q': 'Which income figure should you enter?',
+    'l6_a': 'The net amount that actually arrives.',
+    'l7_t': 'What the model leaves out',
+    'l7_b': 'Taxes, debt minimums, irregular income, annual bills and shared finances are outside the model. A split is a starting frame; tracking real spending against it is the separate, harder habit the planner does not do for you.',
+    'l7_q': 'Does the planner track your spending?',
+    'l7_a': 'No. It computes a split; tracking is a separate habit.',
+    'l8_t': 'Adjust one lever at a time',
+    'l8_b': 'When the split does not fit, move one percent and watch the amounts. Five points from wants to savings on 3,000.00 moves 150.00 a month, 1,800.00 a year. Small lever, honest arithmetic, visible trade-off.',
+    'l8_q': 'Effect of moving 5 per cent on 3,000.00?',
+    'l8_a': '150.00 a month moves between buckets.',
+  };
+
+  static const _ar = {
+    'app_name': 'مخطط الميزانية',
+    'tab_course': 'الدورة',
+    'tab_calc': 'الحاسبة',
+    'tab_settings': 'الإعدادات',
+    'course_title': 'حساب تقسيم الميزانية',
+    'course_intro':
+        'ثمانية دروس أصلية محلولة. أرقام مثال فقط والتقسيم قاعدة استرشادية.',
+    'lesson': 'الدرس',
+    'practice': 'تدريب',
+    'show_answer': 'أظهر الجواب',
+    'mark_done': 'علّم الدرس كمنجز',
+    'done_count': 'دروس منجزة',
+    'language': 'اللغة',
+    'privacy': 'الخصوصية',
+    'privacy_note': 'كل شيء يبقى على هذا الهاتف. بلا حساب وبلا تسجيل.',
+    'disclaimer': 'الدخل في كل نسبة بأجزاء مئة دقيقة وأي تقسيم مجموعه مئة وبيان أثر التقريب وقراءة سنوية لاثني عشر شهراً نموذجياً. الضرائب والديون والتتبع مستثناة.',
+    'ar_note': 'النص العربي لم يراجعه بعد متحدث أصلي.',
+    'l1_t': 'مثال ميزانية مغلق',
+    'l1_b': 'دخل شهري \u202a3\u202c,\u202a000.00\u202c بعملة من منزلتين مقسم \u202a50\u202c و\u202a30\u202c و\u202a20\u202c في المئة يعطي \u202a1\u202c,\u202a500.00\u202c للحاجات و\u202a900.00\u202c للرغبات و\u202a600.00\u202c للادخار. يحسب المخطط المبالغ الثلاثة وقراءة سنوية. كل الأرقام بما فيها النسب قابلة للتعديل.',
+    'l1_q': 'كم مبلغ الحاجات من \u202a3\u202c,\u202a000.00\u202c بنسبة \u202a50\u202c في المئة؟',
+    'l1_a': '\u202a1\u202c,\u202a500.00\u202c.',
+    'l2_t': 'التقسيم قاعدة استرشادية لا حكم',
+    'l2_b': 'خمسون وثلاثون وعشرون تقسيم تعليمي شائع لا أكثر. المدن غالية الإيجار تدفع الحاجات فوق النصف، والأهداف الجريئة ترفع الادخار. يقبل المخطط أي ثلاث نسب مجموعها مئة ويرفض غيرها.',
+    'l2_q': 'هل يجب أن تكون النسب \u202a50\u202c و\u202a30\u202c و\u202a20\u202c دائماً؟',
+    'l2_a': 'لا، أي ثلاث قيم مجموعها \u202a100\u202c تعمل.',
+    'l3_t': 'نسب من الدخل الكامل',
+    'l3_b': 'كل مبلغ هو الدخل في نسبته على مئة مقرباً لأقرب جزء من مئة. عشرة في المئة من \u202a3\u202c,\u202a000.00\u202c هي \u202a300.00\u202c وخمسة في المئة نصفها. يطابق المخطط تلك المراجع بالضبط.',
+    'l3_q':
+        'كم مبلغ \u202a20\u202c في المئة من \u202a3\u202c,\u202a000.00\u202c؟',
+    'l3_a': '\u202a600.00\u202c.',
+    'l4_t': 'قد يزيح التقريب جزءاً من مئة',
+    'l4_b': 'تقرب المبالغ الثلاثة كل على حدة والنصف للأعلى فيمكن أن يختلف مجموعها عن الدخل بجزء من مئة في أي اتجاه. يعرض المخطط المجموع بجانب الدخل ليبقى الأثر مرئياً بدل إخفائه.',
+    'l4_q': 'هل يجمع المبلغان المقربان الدخل دائماً؟',
+    'l4_a': 'ليس دائماً، قد يزيح التقريب جزءاً من مئة.',
+    'l5_t': 'السنة اثنا عشر شهراً نموذجياً',
+    'l5_b': 'تضرب القراءة السنوية المبالغ الشهرية باثني عشر. الدخل والأسعار الحقيقية تتحرك خلال السنة فاعتبر الرقم السنوي إسقاطاً بسيطاً لشهر واحد مستقر لا توقعاً.',
+    'l5_q': 'كم الادخار السنوي بمعدل \u202a600.00\u202c شهرياً؟',
+    'l5_a': '\u202a7\u202c,\u202a200.00\u202c أي اثنا عشر شهراً نموذجياً.',
+    'l6_t': 'صافي الدخل هو المدخل الصادق',
+    'l6_b': 'وازن من المال الذي يصل فعلاً بعد الضريبة واقتطاعات الرواتب. إدخال رقم إجمالي ينفخ كل حصة. لا يمكن للمخطط معرفة اقتطاعاتك؛ أدخل الصافي من قسيمة راتب حقيقية.',
+    'l6_q': 'أي رقم دخل تدخل؟',
+    'l6_a': 'المبلغ الصافي الذي يصل فعلاً.',
+    'l7_t': 'ما يتركه النموذج',
+    'l7_b': 'الضرائب والحدود الدنيا للديون والدخل غير المنتظم والفواتير السنوية والمالية المشتركة خارج النموذج. التقسيم إطار بداية، وتتبع الإنفاق الحقيقي مقابله عادة منفصلة أصعب لا يقوم بها المخطط عنك.',
+    'l7_q': 'هل يتتبع المخطط إنفاقك؟',
+    'l7_a': 'لا، يحسب تقسيماً والتتبع عادة منفصلة.',
+    'l8_t': 'عدل رافعة واحدة كل مرة',
+    'l8_b': 'عندما لا يناسب التقسيم حرك نسبة واحدة وراقب المبالغ. خمس نقاط من الرغبات إلى الادخار على \u202a3\u202c,\u202a000.00\u202c تنقل \u202a150.00\u202c شهرياً أي \u202a1\u202c,\u202a800.00\u202c سنوياً. رافعة صغيرة وحساب صادق ومقايضة مرئية.',
+    'l8_q': 'ما أثر نقل \u202a5\u202c في المئة على \u202a3\u202c,\u202a000.00\u202c؟',
+    'l8_a': 'ينتقل \u202a150.00\u202c شهرياً بين الحصص.',
+  };
+}
