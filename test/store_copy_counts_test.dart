@@ -48,9 +48,15 @@ void main() {
     'عشرة': 10,
   };
 
-  final moneyToken = RegExp(r'\d{1,3}(?:,\d{3})*\.\d{2}');
+  // Either digit system: the English copy states 3,000.00 and the Arabic copy
+  // states ٣٠٠٠٫٠٠. A gate that only knows Latin digits would quietly stop
+  // reading the Arabic sentence.
+  final moneyToken = RegExp(
+    r'(?:[0-9\u0660-\u0669]{1,3}(?:[,\u066C][0-9\u0660-\u0669]{3})+|[0-9\u0660-\u0669]+)[.\u066B][0-9\u0660-\u0669]{2}',
+  );
 
-  int centsOf(String token) => parseMoney(token.replaceAll(',', ''));
+  int centsOf(String token) =>
+      parseMoney(token.replaceAll(',', '').replaceAll('\u066C', ''));
 
   for (final entry in copies.entries) {
     final lang = entry.key;
@@ -69,12 +75,14 @@ void main() {
       );
       final income = centsOf(figures[0]);
       final result = budget(income, 5000, 3000, 2000);
+      // Compared in cents, so the copy may state its figures in either digit
+      // system and the check still reads them.
       final expected = [
-        money(result.needsCents),
-        money(result.wantsCents),
-        money(result.savingsCents),
+        result.needsCents,
+        result.wantsCents,
+        result.savingsCents,
       ];
-      final stated = figures.skip(1).take(3).map((f) => f.replaceAll(',', ''));
+      final stated = figures.skip(1).take(3).map(centsOf);
       expect(
         stated.toList(),
         expected,
