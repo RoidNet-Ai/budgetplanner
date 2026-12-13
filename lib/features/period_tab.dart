@@ -25,6 +25,8 @@ class _PeriodTabState extends State<PeriodTab> {
   late List<Category> categories = widget.store.categories;
   late List<Entry> entries = widget.store.entries;
   late int payday = widget.store.paydayDay;
+  late List<Bill> bills = widget.store.bills;
+  late Set<String> paidBills = widget.store.paidBills;
 
   /// The period on screen, moved by the arrows.
   late DateTime cursor = DateTime.now();
@@ -210,6 +212,212 @@ class _PeriodTabState extends State<PeriodTab> {
     await save();
   }
 
+  /// The bills that fall inside the period on screen, earliest first.
+  List<DueBill> get billsDue => billsDueIn(view.start, payday, bills);
+
+  bool isPaid(Bill bill) =>
+      paidBills.contains(Store.paidKey(view.start, bill.id));
+
+  Future<void> togglePaid(Bill bill) async {
+    final now = !isPaid(bill);
+    await widget.store.setBillPaid(view.start, bill.id, now);
+    if (!mounted) return;
+    setState(() => paidBills = widget.store.paidBills);
+  }
+
+  Future<void> addBill() async {
+    final name = TextEditingController();
+    final amount = TextEditingController();
+    final day = TextEditingController(text: s.rtl ? '١' : '1');
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.t('add_bill')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const ValueKey('billName'),
+              controller: name,
+              decoration: InputDecoration(labelText: s.t('bill_name')),
+            ),
+            TextField(
+              key: const ValueKey('billAmount'),
+              controller: amount,
+              textDirection: TextDirection.ltr,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: s.t('amount'),
+                helperText: s.t('two_decimals'),
+              ),
+            ),
+            TextField(
+              key: const ValueKey('billDay'),
+              controller: day,
+              textDirection: TextDirection.ltr,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(labelText: s.t('bill_day')),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(s.t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(s.t('save')),
+          ),
+        ],
+      ),
+    );
+    if (saved != true || !mounted) return;
+    final label = name.text.trim();
+    int cents;
+    int dueDay;
+    try {
+      cents = parseMoney(amount.text);
+      dueDay = int.parse(
+        day.text.trim().split('').map((c) {
+          final i = '٠١٢٣٤٥٦٧٨٩'.indexOf(c);
+          return i >= 0 ? '$i' : c;
+        }).join(),
+      );
+    } catch (_) {
+      return;
+    }
+    if (label.isEmpty || cents <= 0 || dueDay < 1 || dueDay > 31) return;
+    final bill = Bill(
+      id: 'bill${DateTime.now().microsecondsSinceEpoch}',
+      nameEn: label,
+      nameAr: label,
+      categoryId: categories.isEmpty ? 'home' : categories.first.id,
+      cents: cents,
+      dayOfMonth: dueDay,
+    );
+    final next = [...bills, bill];
+    await widget.store.setBills(next);
+    if (!mounted) return;
+    setState(() => bills = next);
+  }
+
+  Future<void> deleteBill(Bill bill) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(bill.name(s.code)),
+        content: Text(s.t('delete_bill')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(s.t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(s.t('save')),
+          ),
+        ],
+      ),
+    );
+    if (yes != true || !mounted) return;
+    final next = bills.where((b) => b.id != bill.id).toList();
+    await widget.store.setBills(next);
+    if (!mounted) return;
+    setState(() => bills = next);
+  }
+
+  /// The bills card: what falls due in this period and what is still to pay.
+  Widget billsCard(ThemeData theme) {
+    final due = billsDue;
+    final left = due
+        .where((d) => !isPaid(d.bill))
+        .fold<int>(0, (sum, d) => sum + d.bill.cents);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    s.t('bills_title'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: addBill,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(s.t('add_bill')),
+                ),
+              ],
+            ),
+            if (due.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8, right: 8, left: 8),
+                child: Text(s.t('no_bills'), style: theme.textTheme.bodySmall),
+              )
+            else ...[
+              Text(s.t('bills_intro'), style: theme.textTheme.bodySmall),
+              const SizedBox(height: 4),
+              for (final d in due)
+                ListTile(
+                  key: ValueKey('bill-${d.bill.id}'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  leading: Checkbox(
+                    value: isPaid(d.bill),
+                    onChanged: (_) => togglePaid(d.bill),
+                  ),
+                  title: Text(d.bill.name(s.code)),
+                  subtitle: Text(
+                    s.f('bill_due_on', {'date': _dateLabel(d.due)}),
+                  ),
+                  trailing: SizedBox(
+                    width: 92,
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        fmt(d.bill.cents),
+                        textAlign: TextAlign.end,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ),
+                  ),
+                  onLongPress: () => deleteBill(d.bill),
+                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4, right: 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        s.t('bills_left'),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        fmt(left),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -304,6 +512,8 @@ class _PeriodTabState extends State<PeriodTab> {
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        billsCard(theme),
         const SizedBox(height: 12),
         for (final line in p.lines)
           Card(

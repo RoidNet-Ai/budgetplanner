@@ -124,6 +124,32 @@ void main() {
         ),
       ]);
 
+      // Two bills on opposite sides of the payday, so the frame shows the
+      // placement rule as well as the card: one due this month, one next.
+      await store.setBills([
+        const Bill(
+          id: 'rent',
+          nameEn: 'Rent',
+          nameAr: 'الإيجار',
+          categoryId: 'home',
+          cents: 180000,
+          dayOfMonth: 26,
+        ),
+        const Bill(
+          id: 'phone',
+          nameEn: 'Phone',
+          nameAr: 'الهاتف',
+          categoryId: 'home',
+          cents: 4500,
+          dayOfMonth: 5,
+        ),
+      ]);
+      await store.setBillPaid(
+        DateTime(now.year, now.month - 1, 25),
+        'rent',
+        true,
+      );
+
       final s = S('ar');
       for (final width in [390.0, 320.0]) {
         tester.view.physicalSize = Size(width * 3, 844 * 3);
