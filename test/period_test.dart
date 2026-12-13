@@ -15,6 +15,8 @@ void main() {
   placeholderGuard();
   moneyDigitsGuard();
   pluralGuard();
+  // Defined below and never called until Dec 13 2026, so its nine assertions had never run.
+  arabicDigitsInputGuard();
 
   const food = Category(
     id: 'food',

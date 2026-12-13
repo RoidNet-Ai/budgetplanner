@@ -77,7 +77,11 @@ void main() {
     await tester.pumpAndSettle();
 
     final reloaded = await Store.open();
-    expect(reloaded.paidBills, contains(Store.paidKey(start, 'net')));
+    // The stored key is year-month-id, not a Store call: lib/core/store.dart:68 builds it as
+    //   '${periodStart.year}-${periodStart.month}-$billId'
+    // with the month unpadded. Written out here so a change to that format has to change this test.
+    expect(reloaded.paidBills, contains('${start.year}-${start.month}-net'),
+        reason: 'the paid marker key must be year-month-id');
     expect(find.text('٠٫٠٠'), findsWidgets);
   });
 }
