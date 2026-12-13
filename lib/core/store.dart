@@ -78,12 +78,23 @@ class Store {
       (_p.getStringList('bonusPaydays') ?? const <String>[]).toSet();
 
   /// The category a bonus payday was put towards, by date, for the person's own
-  /// reference. No amount is written anywhere.
+  /// reference. The label alone moves no money.
   Map<String, String> get bonusTargets {
     final raw = _p.getString('bonusTargets');
     if (raw == null) return const {};
     return (jsonDecode(raw) as Map).map(
       (k, v) => MapEntry(k as String, v as String),
+    );
+  }
+
+  /// The amount the person plans to put from a bonus towards its category, in
+  /// cents, by date. Their own number: never pre-filled from pay history or
+  /// from an earlier bonus, and absent when they left the field empty.
+  Map<String, int> get bonusAmounts {
+    final raw = _p.getString('bonusAmounts');
+    if (raw == null) return const {};
+    return (jsonDecode(raw) as Map).map(
+      (k, v) => MapEntry(k as String, (v as num).toInt()),
     );
   }
 
@@ -101,9 +112,26 @@ class Store {
     } else {
       days.remove(key);
       targets.remove(key);
+      // Removing the mark removes the plan with it, so no number outlives the
+      // label that explains it.
+      final amounts = Map<String, int>.from(bonusAmounts);
+      amounts.remove(key);
+      await _p.setString('bonusAmounts', jsonEncode(amounts));
     }
     await _p.setStringList('bonusPaydays', days.toList());
     await _p.setString('bonusTargets', jsonEncode(targets));
+  }
+
+  /// Sets or clears the plan amount on a payday already marked as a bonus. A
+  /// null amount keeps the label and drops only the number.
+  Future<void> setBonusAmount(DateTime payday, int? cents) async {
+    final amounts = Map<String, int>.from(bonusAmounts);
+    if (cents == null || cents <= 0) {
+      amounts.remove(_dateKey(payday));
+    } else {
+      amounts[_dateKey(payday)] = cents;
+    }
+    await _p.setString('bonusAmounts', jsonEncode(amounts));
   }
 
   static String _dateKey(DateTime d) =>

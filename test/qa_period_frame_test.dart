@@ -309,6 +309,9 @@ void main() {
         categoryId: 'saving',
         bonus: true,
       );
+      // And the person's own plan amount, which the frame shows as their
+      // number, not the app's.
+      await store.setBonusAmount(DateTime(2026, 12, 24), 25000);
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);

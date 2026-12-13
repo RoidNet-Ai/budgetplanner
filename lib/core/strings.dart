@@ -96,6 +96,11 @@ class S {
     'gap_bills_none': 'No bill falls due before the next payday.',
     'gap_total': 'Due before the next payday',
     'payday_bonus': 'Bonus',
+    'payday_bonus_amount_title': 'Your plan for this bonus',
+    'payday_bonus_amount_hint':
+        'Optional. Leave it empty and only the label is saved. This is your own number, not an amount the app knows.',
+    'payday_bonus_plan': 'Your plan:',
+    'payday_edit_amount': 'Change your plan amount',
     'payday_mark_bonus': 'Mark as a bonus towards a category',
     'payday_clear_bonus': 'Remove the bonus mark',
     'history_title': 'Recent periods',
@@ -196,6 +201,11 @@ class S {
     'gap_bills_none': 'لا فاتورة تستحق قبل الراتب التالي.',
     'gap_total': 'المستحق قبل الراتب التالي',
     'payday_bonus': 'مكافأة',
+    'payday_bonus_amount_title': 'خطتك لهذه المكافأة',
+    'payday_bonus_amount_hint':
+        'اختياري. اتركه فارغًا فتُحفظ العلامة وحدها. هذا رقمك أنت، وليس مبلغًا يعرفه التطبيق.',
+    'payday_bonus_plan': 'خطتك:',
+    'payday_edit_amount': 'عدّل مبلغ خطتك',
     'payday_mark_bonus': 'علّمه مكافأة على فئة',
     'payday_clear_bonus': 'أزل علامة المكافأة',
     'history_title': 'الفترات الأخيرة',

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/budget_math.dart';
 import '../core/paydays.dart';
 import '../core/period.dart';
 import '../core/store.dart';
@@ -31,6 +32,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
   late List<Bill> bills = widget.store.bills;
   late Set<String> bonus = widget.store.bonusPaydays;
   late Map<String, String> targets = widget.store.bonusTargets;
+  late Map<String, int> amounts = widget.store.bonusAmounts;
   late List<Category> categories = widget.store.categories;
 
   S get s => widget.s;
@@ -48,7 +50,68 @@ class _PaydaysPageState extends State<PaydaysPage> {
     setState(() {
       bonus = widget.store.bonusPaydays;
       targets = widget.store.bonusTargets;
+      amounts = widget.store.bonusAmounts;
     });
+    // A fresh mark asks for the amount straight away, with an empty field: the
+    // person's own number, never a guess from pay history.
+    if (categoryId != null) await editAmount(payday);
+  }
+
+  /// The person's own plan amount for a bonus payday. Empty by default, and
+  /// empty again if they clear it, which saves the label alone.
+  Future<void> editAmount(DateTime payday) async {
+    final key = Store.bonusKey(payday);
+    final existing = amounts[key];
+    final amount = TextEditingController(
+      text: existing == null ? '' : s.money(existing),
+    );
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.t('payday_bonus_amount_title')),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const ValueKey('bonusAmount'),
+              controller: amount,
+              textDirection: TextDirection.ltr,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: s.t('amount'),
+                helperText: s.t('payday_bonus_amount_hint'),
+                helperMaxLines: 4,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(s.t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(s.t('save')),
+          ),
+        ],
+      ),
+    );
+    if (saved != true || !mounted) return;
+    final text = amount.text.trim();
+    int? cents;
+    if (text.isNotEmpty) {
+      try {
+        cents = parseMoney(text);
+      } catch (_) {
+        return;
+      }
+    }
+    await widget.store.setBonusAmount(payday, cents);
+    if (!mounted) return;
+    setState(() => amounts = widget.store.bonusAmounts);
   }
 
   String dateLabel(DateTime d) {
@@ -119,32 +182,30 @@ class _PaydaysPageState extends State<PaydaysPage> {
                               style: theme.textTheme.titleMedium,
                             ),
                           ),
-                          if (bonus.contains(Store.bonusKey(days[i])))
-                            Padding(
-                              padding: const EdgeInsetsDirectional.only(end: 4),
-                              child: Chip(
-                                label: Text(
-                                  targets[Store.bonusKey(days[i])] == null
-                                      ? s.t('payday_bonus')
-                                      : '${s.t('payday_bonus')} · '
-                                            '${_categoryName(targets[Store.bonusKey(days[i])]!)}',
-                                ),
-                                visualDensity: VisualDensity.compact,
-                              ),
-                            ),
                           PopupMenuButton<String>(
                             key: ValueKey('bonus-${Store.bonusKey(days[i])}'),
                             tooltip: s.t('payday_mark_bonus'),
                             icon: const Icon(Icons.star_border, size: 20),
-                            onSelected: (choice) => setBonus(
-                              days[i],
-                              choice == 'none' ? null : choice,
-                            ),
+                            onSelected: (choice) {
+                              if (choice == 'amount') {
+                                editAmount(days[i]);
+                                return;
+                              }
+                              setBonus(
+                                days[i],
+                                choice == 'none' ? null : choice,
+                              );
+                            },
                             itemBuilder: (context) => [
                               for (final c in categories)
                                 PopupMenuItem(
                                   value: c.id,
                                   child: Text(c.name(s.code)),
+                                ),
+                              if (bonus.contains(Store.bonusKey(days[i])))
+                                PopupMenuItem(
+                                  value: 'amount',
+                                  child: Text(s.t('payday_edit_amount')),
                                 ),
                               if (bonus.contains(Store.bonusKey(days[i])))
                                 PopupMenuItem(
@@ -155,6 +216,37 @@ class _PaydaysPageState extends State<PaydaysPage> {
                           ),
                         ],
                       ),
+                      // The label sits on its own line: in a row beside the
+                      // date it could not shrink, and a long category name
+                      // overflowed the card on a narrow phone.
+                      if (bonus.contains(Store.bonusKey(days[i])))
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            top: 2,
+                            end: 4,
+                          ),
+                          child: Chip(
+                            label: Text(
+                              targets[Store.bonusKey(days[i])] == null
+                                  ? s.t('payday_bonus')
+                                  : '${s.t('payday_bonus')} · '
+                                        '${_categoryName(targets[Store.bonusKey(days[i])]!)}',
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        ),
+                      if (amounts[Store.bonusKey(days[i])] != null)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            top: 2,
+                            end: 4,
+                          ),
+                          child: Text(
+                            '${s.t('payday_bonus_plan')} '
+                            '${s.money(amounts[Store.bonusKey(days[i])]!)}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ),
                       const SizedBox(height: 4),
                       ..._gap(theme, days, i),
                     ],
