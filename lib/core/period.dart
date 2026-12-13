@@ -1,0 +1,237 @@
+/// Payday-to-payday budgeting: a period that starts on the day money arrives,
+/// categories that carry a planned amount, and the arithmetic that answers
+/// "how much is left in this category this period".
+///
+/// Everything is integer hundredths of the currency, like budget_math.dart, so
+/// no float ever touches a balance.
+///
+/// The two rules that decide the numbers, taken from how the envelope apps
+/// describe their own behaviour:
+///
+/// * A positive balance at the end of a period carries into the next one. That
+///   is the point of an envelope: money you did not spend is still there.
+/// * A negative balance carries too, but it is marked overspent, because this
+///   app has no accounts to borrow from and hiding the hole would be a lie.
+///   YNAB zeroes cash overspending at rollover because the money came out of an
+///   account it can see; here the hole is the only record of it.
+library;
+
+/// The day of the month a pay period starts, 1 to 28.
+///
+/// Capped at 28 on purpose: a period that starts on the 29th, 30th or 31st has
+/// no such day in February, and inventing one silently shifts every period that
+/// follows. A person paid on the 30th picks 28 and gets a period that is two
+/// days early in February, which is visible, rather than a period that moves.
+int clampPayday(int day) => day.clamp(1, 28);
+
+/// The start of the period that contains [date], given a payday day.
+DateTime periodStart(DateTime date, int paydayDay) {
+  final day = clampPayday(paydayDay);
+  if (date.day >= day) {
+    return DateTime(date.year, date.month, day);
+  }
+  return DateTime(date.year, date.month - 1, day);
+}
+
+/// The period after [start]: the next month on the same payday day.
+DateTime periodEnd(DateTime start, int paydayDay) {
+  final day = clampPayday(paydayDay);
+  return DateTime(start.year, start.month + 1, day);
+}
+
+/// A category: the thing a person plans money for, in both languages.
+class Category {
+  const Category({
+    required this.id,
+    required this.nameEn,
+    required this.nameAr,
+    required this.plannedCents,
+  });
+
+  final String id;
+  final String nameEn;
+  final String nameAr;
+
+  /// Planned for one period. Not a cap: spending past it is recorded.
+  final int plannedCents;
+
+  String name(String locale) => locale == 'ar' ? nameAr : nameEn;
+
+  Category copyWith({int? plannedCents, String? nameEn, String? nameAr}) =>
+      Category(
+        id: id,
+        nameEn: nameEn ?? this.nameEn,
+        nameAr: nameAr ?? this.nameAr,
+        plannedCents: plannedCents ?? this.plannedCents,
+      );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'en': nameEn,
+    'ar': nameAr,
+    'planned': plannedCents,
+  };
+
+  static Category fromJson(Map<String, Object?> json) => Category(
+    id: json['id'] as String,
+    nameEn: json['en'] as String,
+    nameAr: json['ar'] as String,
+    plannedCents: json['planned'] as int,
+  );
+}
+
+/// Money spent in a category on a date.
+class Entry {
+  const Entry({
+    required this.id,
+    required this.categoryId,
+    required this.cents,
+    required this.date,
+  });
+
+  final String id;
+  final String categoryId;
+  final int cents;
+  final DateTime date;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'cat': categoryId,
+    'cents': cents,
+    'date': date.toIso8601String(),
+  };
+
+  static Entry fromJson(Map<String, Object?> json) => Entry(
+    id: json['id'] as String,
+    categoryId: json['cat'] as String,
+    cents: json['cents'] as int,
+    date: DateTime.parse(json['date'] as String),
+  );
+}
+
+/// One category's line in one period.
+class CategoryLine {
+  const CategoryLine({
+    required this.category,
+    required this.carriedCents,
+    required this.spentCents,
+  });
+
+  final Category category;
+
+  /// Balance carried in from the previous period, positive or negative.
+  final int carriedCents;
+  final int spentCents;
+
+  /// What the category started this period with.
+  int get startCents => carriedCents + category.plannedCents;
+
+  /// What is left. Negative means the category is overspent.
+  int get availableCents => startCents - spentCents;
+
+  bool get overspent => availableCents < 0;
+}
+
+/// A whole period, ready to draw: the dates, the lines, and the totals.
+class PeriodView {
+  const PeriodView({
+    required this.start,
+    required this.end,
+    required this.lines,
+  });
+
+  final DateTime start;
+  final DateTime end;
+  final List<CategoryLine> lines;
+
+  int get plannedCents =>
+      lines.fold(0, (sum, line) => sum + line.category.plannedCents);
+  int get spentCents => lines.fold(0, (sum, line) => sum + line.spentCents);
+  int get carriedCents => lines.fold(0, (sum, line) => sum + line.carriedCents);
+  int get availableCents =>
+      lines.fold(0, (sum, line) => sum + line.availableCents);
+  int get overspentCount => lines.where((line) => line.overspent).length;
+
+  /// How much of the planned money is still unspent, as a percentage of the
+  /// planned amount, 0 when nothing is planned. Never above 100 and never below
+  /// 0: the bar shows progress through the plan, and an overspent category is
+  /// reported in words rather than by a bar that runs backwards.
+  int get usedPercent {
+    final planned = plannedCents;
+    if (planned <= 0) return 0;
+    final used = (100 * spentCents / planned).round();
+    return used.clamp(0, 100);
+  }
+}
+
+/// Builds the period that contains [anyDay], including what each category
+/// carried in from the periods before it.
+///
+/// The carry is the sum of every earlier period's available amount for that
+/// category, which is what makes this match the envelope model: the balance is
+/// a running total, not a per-period snapshot.
+PeriodView buildPeriod({
+  required List<Category> categories,
+  required List<Entry> entries,
+  required int paydayDay,
+  required DateTime anyDay,
+}) {
+  final start = periodStart(anyDay, paydayDay);
+  final end = periodEnd(start, paydayDay);
+
+  final lines = <CategoryLine>[];
+  for (final category in categories) {
+    var carried = 0;
+    for (final entry in entries) {
+      if (entry.categoryId != category.id) continue;
+      if (entry.date.isBefore(start)) {
+        // Everything spent before this period eats into the carry.
+        carried -= entry.cents;
+      }
+    }
+    // Every earlier period that started before this one also planned money.
+    final earlierPeriods = _periodsBefore(start, paydayDay, entries);
+    carried += earlierPeriods * category.plannedCents;
+
+    final spent = entries
+        .where(
+          (e) =>
+              e.categoryId == category.id &&
+              !e.date.isBefore(start) &&
+              e.date.isBefore(end),
+        )
+        .fold(0, (sum, e) => sum + e.cents);
+
+    lines.add(
+      CategoryLine(
+        category: category,
+        carriedCents: carried,
+        spentCents: spent,
+      ),
+    );
+  }
+
+  return PeriodView(start: start, end: end, lines: lines);
+}
+
+/// How many periods of this payday cycle lie entirely before [start].
+///
+/// Counted from the earliest entry, so a new app with no history plans nothing
+/// for periods that never happened. With no entries there are no earlier
+/// periods and every category starts at zero.
+int _periodsBefore(DateTime start, int paydayDay, List<Entry> entries) {
+  if (entries.isEmpty) return 0;
+  var earliest = entries.first.date;
+  for (final entry in entries) {
+    if (entry.date.isBefore(earliest)) earliest = entry.date;
+  }
+  final firstStart = periodStart(earliest, paydayDay);
+  var count = 0;
+  var cursor = firstStart;
+  while (cursor.isBefore(start)) {
+    count++;
+    cursor = periodEnd(cursor, paydayDay);
+    if (count > 600) break; // fifty years of periods is a corrupt date
+  }
+  return count;
+}

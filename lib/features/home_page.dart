@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 import 'learn_tab.dart';
+import 'period_tab.dart';
 import 'planner_tab.dart';
 import 'settings_tab.dart';
 
@@ -24,6 +25,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final st = widget.store;
     final pages = [
+      PeriodTab(store: st, s: s),
       PlannerTab(s: s),
       LearnTab(s: s, store: st),
       SettingsTab(store: st, s: s, onChanged: refresh),
@@ -37,6 +39,10 @@ class _HomePageState extends State<HomePage> {
           selectedIndex: tab,
           onDestinationSelected: (v) => setState(() => tab = v),
           destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.calendar_month_outlined),
+              label: s.t('tab_period'),
+            ),
             NavigationDestination(
               icon: const Icon(Icons.calculate_outlined),
               label: s.t('tab_calc'),

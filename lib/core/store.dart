@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config.dart';
+import 'period.dart';
 
 /// On-device settings. Nothing leaves the phone.
 class Store {
@@ -16,4 +19,71 @@ class Store {
   Set<String> get done =>
       (_p.getStringList('done') ?? const <String>[]).toSet();
   Future<void> setDone(Set<String> v) => _p.setStringList('done', v.toList());
+
+  /// The day of the month the pay period starts, 1 to 28.
+  int get paydayDay => clampPayday(_p.getInt('payday') ?? 1);
+  Future<void> setPaydayDay(int v) => _p.setInt('payday', clampPayday(v));
+
+  /// Categories the person plans money into. Seeded on first open with the
+  /// everyday ones, because an empty planner teaches nothing.
+  List<Category> get categories {
+    final raw = _p.getString('categories');
+    if (raw == null) return seedCategories;
+    final list = jsonDecode(raw) as List<dynamic>;
+    return list
+        .map((e) => Category.fromJson(e as Map<String, Object?>))
+        .toList();
+  }
+
+  Future<void> setCategories(List<Category> v) =>
+      _p.setString('categories', jsonEncode([for (final c in v) c.toJson()]));
+
+  List<Entry> get entries {
+    final raw = _p.getString('entries');
+    if (raw == null) return const [];
+    final list = jsonDecode(raw) as List<dynamic>;
+    return list.map((e) => Entry.fromJson(e as Map<String, Object?>)).toList();
+  }
+
+  Future<void> setEntries(List<Entry> v) =>
+      _p.setString('entries', jsonEncode([for (final e in v) e.toJson()]));
 }
+
+/// The categories a new planner starts with: the ones almost every household
+/// has, with a plan of zero so the first thing the person does is decide the
+/// numbers rather than accept ours.
+const seedCategories = <Category>[
+  Category(
+    id: 'home',
+    nameEn: 'Home and bills',
+    nameAr: 'البيت والفواتير',
+    plannedCents: 0,
+  ),
+  Category(
+    id: 'food',
+    nameEn: 'Food and groceries',
+    nameAr: 'الطعام والتسوق',
+    plannedCents: 0,
+  ),
+  Category(
+    id: 'transport',
+    nameEn: 'Transport',
+    nameAr: 'المواصلات',
+    plannedCents: 0,
+  ),
+  Category(id: 'health', nameEn: 'Health', nameAr: 'الصحة', plannedCents: 0),
+  Category(
+    id: 'school',
+    nameEn: 'School and children',
+    nameAr: 'المدرسة والأطفال',
+    plannedCents: 0,
+  ),
+  Category(
+    id: 'debt',
+    nameEn: 'Debt and instalments',
+    nameAr: 'الديون والأقساط',
+    plannedCents: 0,
+  ),
+  Category(id: 'saving', nameEn: 'Saving', nameAr: 'الادخار', plannedCents: 0),
+  Category(id: 'other', nameEn: 'Other', nameAr: 'أخرى', plannedCents: 0),
+];

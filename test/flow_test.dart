@@ -16,6 +16,10 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(BudgetPlanner(store: store));
     await tester.pumpAndSettle();
+    // The app opens on the pay period, which is the screen a payday budget
+    // lives on. The calculator is the second tab.
+    await tester.tap(find.text('Calculator'));
+    await tester.pumpAndSettle();
     // Default sample: 3000 split 50/30/20 -> 1500.00 / 900.00 / 600.00.
     expect(find.text('Monthly income split'), findsOneWidget);
     await tester.drag(find.byType(ListView).first, const Offset(0, -1400));

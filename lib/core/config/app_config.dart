@@ -7,7 +7,8 @@ class AppConfig {
 
   // Standard RoidNet settings/contact config (skills: roidnet-standards)
   static const String packageName = 'com.roidnet.budgetplanner';
-  static String get packageSuffix => packageName.replaceFirst('com.roidnet.', '');
+  static String get packageSuffix =>
+      packageName.replaceFirst('com.roidnet.', '');
   static const bool isReligiousApp = false;
   static const String feedbackCollection = 'feedback';
   static String get privacyPolicyUrl =>
@@ -33,6 +34,7 @@ class AppConfig {
         : 'Hello, I am coming from ($appName) app and I want to inquire about custom app development services.';
     return 'https://wa.me/${whatsappNumber.replaceAll('+', '').replaceAll(' ', '')}?text=${Uri.encodeComponent(message)}';
   }
+
   static String get playStoreUrl =>
       'https://play.google.com/store/apps/details?id=$packageName';
 }

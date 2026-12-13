@@ -4,6 +4,7 @@ import '../core/store.dart';
 import '../core/strings.dart';
 
 import '../core/widgets/roidnet_settings_section.dart';
+
 class SettingsTab extends StatelessWidget {
   const SettingsTab({
     super.key,
@@ -47,9 +48,9 @@ class SettingsTab extends StatelessWidget {
         Text(s.t('privacy'), style: theme.textTheme.titleMedium),
         const SizedBox(height: 6),
         Text(s.t('privacy_note')),
-          const SizedBox(height: 12),
-          RoidnetSettingsSection(skip: {}),
-        ],
+        const SizedBox(height: 12),
+        RoidnetSettingsSection(skip: {}),
+      ],
     );
   }
 }
