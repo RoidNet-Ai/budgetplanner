@@ -1,0 +1,17 @@
+name: Locale content gate
+
+# Its own workflow, not a step in another: a declared locale with no content in
+# it fails the build, and this file is not in the way of any other lane.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  l10n-content:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Locale content gate
+        run: python3 tools/l10n_content_gate.py

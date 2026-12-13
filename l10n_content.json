@@ -1,0 +1,5 @@
+{
+  "locales": ["en", "ar"],
+  "min_coverage": 1.0,
+  "sources": [{"kind": "string_table", "path": "lib/core/strings.dart", "tables": {"en": "_en", "ar": "_ar"}}]
+}
