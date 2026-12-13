@@ -151,7 +151,7 @@ class S {
     'cancel': 'Cancel',
     'two_decimals': 'Two decimals at most, for example 12.50',
     'course_title': 'Budget split maths',
-    'course_intro': 'Eight original worked lessons. Sample figures only; the split is a heuristic.',
+    'course_intro': 'Ten original worked lessons. Sample figures only; the split is a heuristic.',
     'lesson': 'Lesson',
     'practice': 'Practice',
     'show_answer': 'Show answer',
@@ -197,6 +197,14 @@ class S {
     'l8_b': 'When the split does not fit, move one percent and watch the amounts. Five points from wants to savings on 3,000.00 moves 150.00 a month, 1,800.00 a year. Small lever, honest arithmetic, visible trade-off.',
     'l8_q': 'Effect of moving 5 per cent on 3,000.00?',
     'l8_a': '150.00 a month moves between buckets.',
+    'l9_t': 'The period starts on payday',
+    'l9_b': 'A budget month that starts on the first is a month you can never quite follow: rent leaves before the money arrives, and the last week is spent waiting. Here the period starts on the day you are paid, so every figure on the screen is money you have. The day is held to 1-28, because the 29th, 30th and 31st do not exist in every month and a period that moves is a period whose numbers move with it.',
+    'l9_q': 'Why does the period start on the payday and not on the first?',
+    'l9_a': 'Because the money arrives on the payday, so the period holds money you actually have.',
+    'l10_t': 'What is left carries, and a hole is shown',
+    'l10_b': 'A category that ends the period with money left keeps it: that is the point of planning in envelopes, and it is why the next period shows a carried line. A category that overspends carries too, marked in red, because this app cannot see your bank and a hidden hole would be a lie. Two categories overspent is not a rounding problem; it is a plan that needs one number moved.',
+    'l10_q': 'What happens to money left in a category at the end of a period?',
+    'l10_a': 'It carries into the next period; an overspend carries too, marked.',
   };
 
   static const _ar = {
@@ -288,7 +296,7 @@ class S {
     'two_decimals': 'خانتان عشريتان على الأكثر، مثل ١٢٫٥٠',
     'course_title': 'حساب تقسيم الميزانية',
     'course_intro':
-        'ثمانية دروس أصلية محلولة. أرقام مثال فقط والتقسيم قاعدة استرشادية.',
+        'عشرة دروس أصلية محلولة. أرقام مثال فقط والتقسيم قاعدة استرشادية.',
     'lesson': 'الدرس',
     'practice': 'تدريب',
     'show_answer': 'أظهر الجواب',
@@ -334,5 +342,13 @@ class S {
     'l8_b': 'عندما لا يناسب التقسيم حرك نسبة واحدة وراقب المبالغ. خمس نقاط من الرغبات إلى الادخار على ٣٠٠٠٫٠٠ تنقل ١٥٠٫٠٠ شهرياً أي ١٨٠٠٫٠٠ سنوياً. رافعة صغيرة وحساب صادق ومقايضة مرئية.',
     'l8_q': 'ما أثر نقل ٥ في المئة على ٣٠٠٠٫٠٠؟',
     'l8_a': 'ينتقل ١٥٠٫٠٠ شهرياً بين الحصص.',
+    'l9_t': 'تبدأ الفترة يوم الراتب',
+    'l9_b': 'الشهر الذي يبدأ في الأول شهر يصعب تتبعه: يخرج الإيجار قبل وصول المال، ويُقضى الأسبوع الأخير في الانتظار. هنا تبدأ الفترة يوم وصول راتبك، فكل رقم على الشاشة مال بين يديك. واليوم محصور بين ١ و٢٨، لأن ٢٩ و٣٠ و٣١ لا توجد في كل شهر، والفترة التي تتزحزح تتزحزح معها أرقامها.',
+    'l9_q': 'لماذا تبدأ الفترة يوم الراتب لا في أول الشهر؟',
+    'l9_a': 'لأن المال يصل يوم الراتب، فتحتوي الفترة مالًا تملكه فعلًا.',
+    'l10_t': 'المتبقي يُرحَّل والعجز يُظهر',
+    'l10_b': 'الفئة التي تنتهي فترتها وفيها مال يبقى لها: هذا معنى التخطيط في مظاريف، ولهذا يعرض التالي سطر المرحّل. والفئة التي تتجاوز تبقى أيضًا وتُعلَّم بالأحمر، لأن التطبيق لا يرى حسابك، والعجز المخفي كذب. تجاوز فئتين ليس مشكلة تقريب، بل خطة تحتاج نقل رقم واحد.',
+    'l10_q': 'ما مصير المال المتبقي في فئة عند نهاية الفترة؟',
+    'l10_a': 'يُرحَّل إلى الفترة التالية، والتجاوز يُرحَّل أيضًا ويُعلَّم.',
   };
 }

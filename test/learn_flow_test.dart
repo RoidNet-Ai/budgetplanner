@@ -31,8 +31,7 @@ void main() {
   ) async {
     await open(tester);
     expect(find.byKey(const ValueKey('lesson-1')), findsOneWidget);
-    expect(find.byKey(const ValueKey('lesson-8')), findsOneWidget);
-    expect(find.text('0 of 8 lessons done'), findsOneWidget);
+    expect(find.text('0 of $lessonCount lessons done'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('lesson-1')));
     await tester.pumpAndSettle();
@@ -66,15 +65,26 @@ void main() {
     tester,
   ) async {
     final store = await open(tester);
-    await store.setDone({'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7'});
-    await tester.tap(find.byKey(const ValueKey('lesson-8')));
+    await store.setDone({
+      for (var i = 1; i < lessonCount; i++) 'l$i',
+    });
+    await tester.scrollUntilVisible(
+      find.byKey(ValueKey('lesson-$lessonCount')),
+      300,
+    );
+    await tester.tap(find.byKey(ValueKey('lesson-$lessonCount')));
     await tester.pumpAndSettle();
     expect(find.text('Finish the course'), findsOneWidget);
     await tester.tap(find.text('Finish the course'));
     await tester.pumpAndSettle();
     expect(store.done.length, lessonCount);
-    // Back on the list, which now reads eight of eight.
-    expect(find.text('8 of 8 lessons done'), findsOneWidget);
+    // Back on the list, which now reads every lesson done. The list is still
+    // scrolled where it was when the last row was tapped, so scroll back up.
+    await tester.scrollUntilVisible(
+      find.text('$lessonCount of $lessonCount lessons done'),
+      -300,
+    );
+    expect(find.text('$lessonCount of $lessonCount lessons done'), findsOneWidget);
     expect(find.byKey(const ValueKey('lesson-1')), findsOneWidget);
   });
 

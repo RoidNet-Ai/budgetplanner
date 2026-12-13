@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 
-const lessonCount = 8;
+const lessonCount = 10;
 
 /// The course as a list, and one lesson on its own screen.
 ///
