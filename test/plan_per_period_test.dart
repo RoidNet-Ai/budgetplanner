@@ -115,6 +115,61 @@ void main() {
     }
   });
 
+  test('the migration records a plan for every period that has spending', () async {
+    // The fallback to the category's own number is what guarantees no history
+    // moves, so the entries the migration writes cannot be proved load-bearing
+    // by the invisibility test: a refactor that stopped writing them would
+    // still compute the same numbers and nothing would notice. This is the test
+    // that notices. Stored state that says what the arithmetic assumes is worth
+    // having, and only this test keeps it there.
+    final now = DateTime.now();
+    final currentStart = periodStart(now, payday);
+    SharedPreferences.setMockInitialValues({
+      'locale': 'en',
+      'payday': payday,
+      'categories': jsonEncode([
+        for (final c in categories()) c.toJson(),
+      ]),
+      'entries': jsonEncode([
+        // One entry in each of the six periods ending with this one.
+        for (var back = 5; back >= 0; back--)
+          Entry(
+            id: 'e$back',
+            categoryId: 'home',
+            cents: 1000,
+            date: DateTime(currentStart.year, currentStart.month - back, 2),
+          ).toJson(),
+      ]),
+    });
+    final store = await Store.open();
+    final book = store.plans;
+
+    // Every period from the one holding the earliest spending up to this one.
+    // The entries sit on the 2nd, and a period starts on the 25th, so the
+    // earliest entry belongs to the period that starts a month earlier still.
+    final expectedStarts = <DateTime>[];
+    var cursor = periodStart(
+      DateTime(currentStart.year, currentStart.month - 5, 2),
+      payday,
+    );
+    while (!cursor.isAfter(currentStart)) {
+      expectedStarts.add(cursor);
+      cursor = periodEnd(cursor, payday);
+    }
+    expect(expectedStarts.length, greaterThanOrEqualTo(6));
+    for (final c in categories()) {
+      for (final start in expectedStarts) {
+        expect(
+          book.byPeriod[PlanBook.keyFor(c.id, start)],
+          c.plannedCents,
+          reason: '${c.id} has no migrated plan for the period of $start',
+        );
+      }
+    }
+    // And nothing outside that range was invented.
+    expect(book.byPeriod.length, expectedStarts.length * categories().length);
+  });
+
   test('a plan set in a past period applies from there on, not before', () async {
     final now = DateTime.now();
     final currentStart = periodStart(now, payday);
