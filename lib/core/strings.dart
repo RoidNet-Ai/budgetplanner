@@ -15,6 +15,27 @@ class S {
 
   static Set<String> debugKeys(String l) => _tables[l]!.keys.toSet();
 
+  /// An Arabic count agrees with its noun: one, two, three to ten, and eleven
+  /// and up each take a different form. The few and many forms follow the last
+  /// two digits, so 103 takes the plural and 111 the singular.
+  String arabicCount(
+    int n, {
+    required String one,
+    required String two,
+    required String few,
+    required String many,
+  }) {
+    if (n == 1) return one;
+    if (n == 2) return two;
+    final rest = n % 100;
+    final digits = '$n'.split('').map((c) {
+      final d = int.tryParse(c);
+      return d == null ? c : '٠١٢٣٤٥٦٧٨٩'[d];
+    }).join();
+    if (rest >= 3 && rest <= 10) return few.replaceAll('{count}', digits);
+    return many.replaceAll('{count}', digits);
+  }
+
   static const _tables = {'en': _en, 'ar': _ar};
 
   static const _en = {
@@ -24,9 +45,15 @@ class S {
     'tab_settings': 'Settings',
     'tab_period': 'Period',
     'left_this_period': 'Left this period',
-    'planned_spent': 'Planned {planned} · spent {spent}',
-    'overspent_categories': '{count} overspent',
-    'line_detail': 'Plan {planned} · spent {spent} · carried {carried}',
+    'planned_spent': 'Spent {spent} of {total}',
+    'overspent_prefix': 'Over plan:',
+    'over_one': 'one category',
+    'over_two': 'two categories',
+    'over_few': '{count} categories',
+    'over_many': '{count} categories',
+    'line_plan': 'Plan {planned}',
+    'line_spent': 'Spent {spent}',
+    'line_carried': 'Carried {carried}',
     'planned_for_period': 'Planned for this period',
     'payday_day': 'Which day does the period start?',
     'payday_hint': 'Pick the day your money arrives, 1 to 28. The 29th, 30th and 31st do not exist in every month, so the period would move.',
@@ -93,9 +120,15 @@ class S {
     'tab_settings': 'الإعدادات',
     'tab_period': 'الفترة',
     'left_this_period': 'المتبقي في هذه الفترة',
-    'planned_spent': 'المخطط {planned} · المصروف {spent}',
-    'overspent_categories': 'تجاوزت {count} فئة',
-    'line_detail': 'المخطط {planned} · المصروف {spent} · المرحّل {carried}',
+    'planned_spent': 'المصروف {spent} من {total}',
+    'overspent_prefix': 'تجاوزت',
+    'over_one': 'فئة واحدة',
+    'over_two': 'فئتان',
+    'over_few': '{count} فئات',
+    'over_many': '{count} فئة',
+    'line_plan': 'المخطط {planned}',
+    'line_spent': 'المصروف {spent}',
+    'line_carried': 'المرحّل {carried}',
     'planned_for_period': 'المخطط لهذه الفترة',
     'payday_day': 'في أي يوم تبدأ الفترة؟',
     'payday_hint': 'اختر يوم وصول الراتب، من ١ إلى ٢٨. الأيام ٢٩ و٣٠ و٣١ لا توجد في كل شهر، فكانت الفترة ستتزحزح.',

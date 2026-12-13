@@ -220,20 +220,26 @@ class _PeriodTabState extends State<PeriodTab> {
               onPressed: () => setState(
                 () => cursor = DateTime(cursor.year, cursor.month - 1, 15),
               ),
-              icon: const Icon(Icons.chevron_left),
+              // An icon is not mirrored by Directionality, so the arrow that
+              // means "back" has to be chosen for the direction.
+              icon: Icon(s.rtl ? Icons.chevron_right : Icons.chevron_left),
               tooltip: s.t('previous_period'),
             ),
             Expanded(
               child: Column(
                 children: [
                   Text(
-                    '${_dateLabel(p.start)} — ${_dateLabel(p.end)}',
+                    '${_dateLabel(p.start)} - ${_dateLabel(p.end)}',
                     style: theme.textTheme.titleMedium,
                     textAlign: TextAlign.center,
                   ),
                   TextButton(
                     onPressed: setPayday,
-                    child: Text(s.f('payday_on', {'day': '$payday'})),
+                    child: Text(
+                      s.f('payday_on', {
+                        'day': s.rtl ? _arabicDigits(payday) : '$payday',
+                      }),
+                    ),
                   ),
                 ],
               ),
@@ -242,7 +248,7 @@ class _PeriodTabState extends State<PeriodTab> {
               onPressed: () => setState(
                 () => cursor = DateTime(cursor.year, cursor.month + 1, 15),
               ),
-              icon: const Icon(Icons.chevron_right),
+              icon: Icon(s.rtl ? Icons.chevron_left : Icons.chevron_right),
               tooltip: s.t('next_period'),
             ),
           ],
@@ -263,9 +269,12 @@ class _PeriodTabState extends State<PeriodTab> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Text(
-                      fmt(p.availableCents),
-                      style: theme.textTheme.headlineSmall,
+                    Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        fmt(p.availableCents),
+                        style: theme.textTheme.headlineSmall,
+                      ),
                     ),
                   ],
                 ),
@@ -274,17 +283,15 @@ class _PeriodTabState extends State<PeriodTab> {
                 const SizedBox(height: 8),
                 Text(
                   s.f('planned_spent', {
-                    'planned': fmt(p.plannedCents),
                     'spent': fmt(p.spentCents),
+                    'total': fmt(p.plannedCents),
                   }),
                   style: theme.textTheme.bodySmall,
                 ),
                 if (p.overspentCount > 0) ...[
                   const SizedBox(height: 4),
                   Text(
-                    s.f('overspent_categories', {
-                      'count': '${p.overspentCount}',
-                    }),
+                    _overspentLine(s, p.overspentCount),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.error,
                     ),
@@ -300,21 +307,37 @@ class _PeriodTabState extends State<PeriodTab> {
             child: ListTile(
               onTap: () => editPlan(line),
               title: Text(line.category.name(s.code)),
-              subtitle: Text(
-                s.f('line_detail', {
-                  'planned': fmt(line.category.plannedCents),
-                  'spent': fmt(line.spentCents),
-                  'carried': fmt(line.carriedCents),
-                }),
+              // One figure per line. A middot or a comma between two Arabic
+              // numbers reads as another digit, so the separator cannot be
+              // punctuation; the line break is the separator.
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    s.f('line_plan', {
+                      'planned': fmt(line.category.plannedCents),
+                    }),
+                  ),
+                  Text(s.f('line_spent', {'spent': fmt(line.spentCents)})),
+                  if (line.carriedCents != 0)
+                    Text(
+                      s.f('line_carried', {'carried': fmt(line.carriedCents)}),
+                    ),
+                ],
               ),
               trailing: SizedBox(
                 width: 92,
-                child: Text(
-                  fmt(line.availableCents),
-                  textAlign: TextAlign.end,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: line.overspent ? theme.colorScheme.error : null,
+                // Left to right, so a negative amount keeps its sign on the
+                // number instead of trailing at the end of an RTL line.
+                child: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    fmt(line.availableCents),
+                    textAlign: TextAlign.end,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: line.overspent ? theme.colorScheme.error : null,
+                    ),
                   ),
                 ),
               ),
@@ -330,9 +353,66 @@ class _PeriodTabState extends State<PeriodTab> {
     );
   }
 
-  String _dateLabel(DateTime d) => s.rtl
-      ? '${_arabicDigits(d.day)}/${_arabicDigits(d.month)}'
-      : '${d.day}/${d.month}';
+  /// The day and the month by name. A slash between two numerals is a
+  /// separator some Arabic fonts do not carry, and "٢٥/١١" reads as a date only
+  /// if you already know the order.
+  /// The overspent line, with the count agreeing with its noun in Arabic and
+  /// the numeral in the digits the rest of the Arabic screen uses.
+  String _overspentLine(S s, int count) {
+    if (!s.rtl) {
+      // English needs no agreement beyond singular and plural, but it uses the
+      // same five keys so neither locale can drift from the other.
+      final phrase = count == 1
+          ? s.t('over_one')
+          : count == 2
+          ? s.t('over_two')
+          : s.t('over_few').replaceAll('{count}', '$count');
+      return '${s.t('overspent_prefix')} $phrase';
+    }
+    final phrase = s.arabicCount(
+      count,
+      one: s.t('over_one'),
+      two: s.t('over_two'),
+      few: s.t('over_few'),
+      many: s.t('over_many'),
+    );
+    return '${s.t('overspent_prefix')} $phrase';
+  }
+
+  String _dateLabel(DateTime d) {
+    const monthsEn = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    const monthsAr = [
+      'يناير',
+      'فبراير',
+      'مارس',
+      'أبريل',
+      'مايو',
+      'يونيو',
+      'يوليو',
+      'أغسطس',
+      'سبتمبر',
+      'أكتوبر',
+      'نوفمبر',
+      'ديسمبر',
+    ];
+    final day = s.rtl ? _arabicDigits(d.day) : '${d.day}';
+    return s.rtl
+        ? '$day ${monthsAr[d.month - 1]}'
+        : '$day ${monthsEn[d.month - 1]}';
+  }
 }
 
 String _arabicDigits(int value) => '$value'.split('').map((c) {

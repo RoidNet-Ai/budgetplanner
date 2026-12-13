@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:budgetplanner/core/period.dart';
+import 'package:budgetplanner/core/strings.dart';
 
 /// The pay-period arithmetic, checked without a screen.
 ///
@@ -10,6 +11,9 @@ import 'package:budgetplanner/core/period.dart';
 /// What this cannot see: anything about the drawing. The frame is the check for
 /// that.
 void main() {
+  placeholderGuard();
+  pluralGuard();
+
   const food = Category(
     id: 'food',
     nameEn: 'Food',
@@ -125,5 +129,41 @@ void main() {
     );
     expect(view.spentCents, 0);
     expect(view.availableCents, 50000);
+  });
+}
+
+void pluralGuard() {
+  test('the overspent count agrees with its noun in Arabic', () {
+    final s = S('ar');
+    String line(int n) =>
+        '${s.t('overspent_prefix')} '
+        '${s.arabicCount(n, one: s.t('over_one'), two: s.t('over_two'), few: s.t('over_few'), many: s.t('over_many'))}';
+    expect(line(1), 'تجاوزت فئة واحدة');
+    expect(line(2), 'تجاوزت فئتان');
+    expect(line(3), 'تجاوزت ٣ فئات');
+    expect(line(11), 'تجاوزت ١١ فئة');
+    expect(line(103), 'تجاوزت ١٠٣ فئات');
+    expect(line(111), 'تجاوزت ١١١ فئة');
+  });
+}
+
+/// A placeholder that never gets filled prints as itself, in braces, and looks
+/// like a font problem on the screen. This checks the strings the period screen
+/// composes with, using the keys it actually passes.
+void placeholderGuard() {
+  test('no period string keeps a placeholder after formatting', () {
+    final s = S('ar');
+    final composed = [
+      s.f('planned_spent', {'spent': '3400.00', 'total': '4000.00'}),
+      s.f('line_plan', {'planned': '1800.00'}),
+      s.f('line_spent', {'spent': '1800.00'}),
+      s.f('line_carried', {'carried': '0.00'}),
+      s.f('payday_on', {'day': '٢٥'}),
+      s.f('over_few', {'count': '3'}),
+    ];
+    for (final text in composed) {
+      expect(text.contains('{'), isFalse, reason: text);
+      expect(text.contains('}'), isFalse, reason: text);
+    }
   });
 }

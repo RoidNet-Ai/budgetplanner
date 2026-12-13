@@ -1,0 +1,145 @@
+// Frames of the pay-period screen, rendered locally.
+//   QA_SHOTS=1 flutter test --update-goldens test/qa_period_frame_test.dart
+// Output: test/goldens/period-<width>.png
+//
+// This exists because budgetplanner's repository is private and gets no runner,
+// so there is no emulator frame. A golden of the real screen, drawn with an
+// Arabic-capable font, is weaker than a device frame and far stronger than a
+// description. Two widths are captured because a row that fits at 390 can
+// overflow on a small phone.
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:budgetplanner/core/period.dart';
+import 'package:budgetplanner/core/store.dart';
+import 'package:budgetplanner/core/strings.dart';
+import 'package:budgetplanner/features/period_tab.dart';
+
+Future<void> _font(String family, List<String> paths) async {
+  final loader = FontLoader(family);
+  for (final path in paths) {
+    if (!File(path).existsSync()) continue;
+    loader.addFont(
+      Future.value(ByteData.sublistView(File(path).readAsBytesSync())),
+    );
+  }
+  await loader.load();
+}
+
+void main() {
+  const noto = '/usr/share/fonts/truetype/noto';
+
+  testWidgets(
+    'pay period frames',
+    skip: Platform.environment['QA_SHOTS'] == null,
+    (tester) async {
+      // Arabic coverage first, then a Latin font in the same family so digits
+      // and punctuation are not left to a fallback that may not carry them.
+      await _font('Roboto', [
+        '$noto/NotoSansArabic-Regular.ttf',
+        '$noto/NotoSansArabic-Bold.ttf',
+        '$noto/NotoSans-Regular.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+      ]);
+      await _font('MaterialIcons', [
+        '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      ]);
+
+      SharedPreferences.setMockInitialValues({'locale': 'ar', 'payday': 25});
+      final store = await Store.open();
+      final now = DateTime.now();
+      await store.setCategories([
+        const Category(
+          id: 'home',
+          nameEn: 'Home and bills',
+          nameAr: 'البيت والفواتير',
+          plannedCents: 180000,
+        ),
+        const Category(
+          id: 'food',
+          nameEn: 'Food and groceries',
+          nameAr: 'الطعام والتسوق',
+          plannedCents: 90000,
+        ),
+        const Category(
+          id: 'transport',
+          nameEn: 'Transport',
+          nameAr: 'المواصلات',
+          plannedCents: 30000,
+        ),
+        const Category(
+          id: 'debt',
+          nameEn: 'Debt and instalments',
+          nameAr: 'الديون والأقساط',
+          plannedCents: 60000,
+        ),
+        const Category(
+          id: 'saving',
+          nameEn: 'Saving',
+          nameAr: 'الادخار',
+          plannedCents: 40000,
+        ),
+      ]);
+      await store.setEntries([
+        Entry(
+          id: 'a',
+          categoryId: 'home',
+          cents: 180000,
+          date: DateTime(now.year, now.month, 2),
+        ),
+        Entry(
+          id: 'b',
+          categoryId: 'food',
+          cents: 64000,
+          date: DateTime(now.year, now.month, 4),
+        ),
+        Entry(
+          id: 'c',
+          categoryId: 'transport',
+          cents: 12000,
+          date: DateTime(now.year, now.month, 6),
+        ),
+        Entry(
+          id: 'd',
+          categoryId: 'food',
+          cents: 14000,
+          date: DateTime(now.year, now.month, 9),
+        ),
+        // One overspent category, so the frame shows the red path too.
+        Entry(
+          id: 'e',
+          categoryId: 'debt',
+          cents: 70000,
+          date: DateTime(now.year, now.month, 3),
+        ),
+      ]);
+
+      final s = S('ar');
+      for (final width in [390.0, 320.0]) {
+        tester.view.physicalSize = Size(width * 3, 844 * 3);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Scaffold(
+                body: PeriodTab(store: store, s: s),
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        await expectLater(
+          find.byType(PeriodTab),
+          matchesGoldenFile('goldens/period-${width.toInt()}.png'),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      }
+    },
+  );
+}
