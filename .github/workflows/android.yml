@@ -56,3 +56,81 @@ jobs:
         with:
           name: appbundle
           path: build/app/outputs/bundle/release/app-release.aab
+
+  emulator:
+    # Every push and dispatch boots a device, launches the app and keeps a frame.
+    # Gated behind a flag this job reported green while nothing ran, which is the
+    # defect it exists to catch.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get
+      - name: Cache the Gradle home
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+      - name: flutter build apk --debug
+        run: |
+          if ! flutter build apk --debug; then
+            echo "first attempt failed, waiting 30s, then running it once more"
+            sleep 30
+            echo "attempt 2 of 2, retry after a failed first attempt, not a clean build"
+            flutter build apk --debug
+          fi
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Boot a device, launch the app and capture frames
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: |
+            set -u
+            mkdir -p build/emulator-shots
+            adb install -r build/app/outputs/flutter-apk/app-debug.apk
+            adb shell am start -W -n com.roidnet.budgetplanner/.MainActivity || true
+            # Wait for the app to own the window; a device that never shows the
+            # app is the failure this lane is here to catch, so it is fatal.
+            focused=no
+            for _ in $(seq 1 30); do
+              if adb shell dumpsys window | grep -q 'mCurrentFocus.*com.roidnet.budgetplanner'; then
+                focused=yes; break
+              fi
+              sleep 2
+            done
+            sleep 5
+            adb exec-out screencap -p > build/emulator-shots/01_home.png
+            adb shell input swipe 540 1800 540 700 300 || true
+            sleep 3
+            adb exec-out screencap -p > build/emulator-shots/02_after_swipe.png
+            adb shell dumpsys window | grep -m1 mCurrentFocus || true
+            echo "focused=${focused}"
+            [ "${focused}" = "yes" ] || { echo "the app never came to the foreground"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-screenshots
+          path: build/emulator-shots/
+          if-no-files-found: error
