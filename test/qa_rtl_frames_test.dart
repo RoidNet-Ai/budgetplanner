@@ -29,20 +29,30 @@ Future<void> _font(String family, List<String> paths) async {
   await loader.load();
 }
 
+/// The app's own look, plus the font stack this machine can draw. The frames
+/// go through the real root, so the font arrives through it.
+ThemeData _theme() => ThemeData(
+  useMaterial3: true,
+  fontFamily: 'Roboto',
+  fontFamilyFallback: const ['LatinFallback'],
+  colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2E7D32)),
+);
+
 void main() {
   testWidgets(
     'paydays page and a dialog, in Arabic, from the app root',
     skip: Platform.environment['QA_SHOTS'] == null,
     (tester) async {
       const noto = '/usr/share/fonts/truetype/noto';
-      // The Arabic face has no glyph for the no-break space the date label
-      // puts between the day and the month, and a space does not trigger font
-      // fallback, so it drew a tofu box in the frame. A face that has it goes
-      // in the same family, which is where the engine looks first.
+      // One face per family, and the Arabic face first. Two regular-weight
+      // faces in one family makes the engine pick by weight, and it picked the
+      // Latin one, which has no Arabic decimal separator: the money lost its
+      // separator and the no-break space drew as a box. Missing glyphs are
+      // what fontFamilyFallback is for, so the faces that carry the middle dot
+      // go there instead.
       await _font('Roboto', [
         '$noto/NotoSansArabic-Regular.ttf',
         '$noto/NotoSansArabic-Bold.ttf',
-        '$noto/NotoSans-Regular.ttf',
       ]);
       await _font('LatinFallback', [
         '$noto/NotoSans-Regular.ttf',
@@ -83,7 +93,9 @@ void main() {
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(BudgetPlanner(store: store));
+      await tester.pumpWidget(
+        BudgetPlanner(store: store, themeOverride: _theme()),
+      );
       await tester.pumpAndSettle();
 
       // A pushed page, reached the way the app reaches it.

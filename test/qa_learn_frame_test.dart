@@ -16,6 +16,7 @@ import 'package:budgetplanner/core/store.dart';
 import 'package:budgetplanner/core/strings.dart';
 import 'package:budgetplanner/features/home_page.dart';
 import 'package:budgetplanner/features/learn_tab.dart';
+import 'package:budgetplanner/main.dart';
 
 Future<void> _font(String family, List<String> paths) async {
   final loader = FontLoader(family);
@@ -101,14 +102,10 @@ void main() {
       // Opened the way a person opens it, from the list, so the frame carries
       // the back arrow the pushed route really has.
       await tester.pumpWidget(
-        MaterialApp(
-          theme: _theme(),
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: HomePage(store: store, initialTab: 2),
-          ),
-        ),
+        BudgetPlanner(store: store, themeOverride: _theme()),
       );
+      await tester.tap(find.byIcon(Icons.menu_book));
+      await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.byKey(const ValueKey('lesson-1')));
       await tester.pumpAndSettle();

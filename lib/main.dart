@@ -11,8 +11,13 @@ Future<void> main() async {
 }
 
 class BudgetPlanner extends StatelessWidget {
-  const BudgetPlanner({super.key, required this.store});
+  const BudgetPlanner({super.key, required this.store, this.themeOverride});
   final Store store;
+
+  /// A theme to draw with instead of the app's own. It exists for the local
+  /// frame tests, which have to load a font stack by hand: the frames render
+  /// the real root, so the font has to arrive through it rather than around it.
+  final ThemeData? themeOverride;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
@@ -21,10 +26,12 @@ class BudgetPlanner extends StatelessWidget {
       final s = S(store.locale);
       return MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          useMaterial3: true,
-          colorScheme: ColorScheme.fromSeed(seedColor: AppConfig.seed),
-        ),
+        theme:
+            themeOverride ??
+            ThemeData(
+              useMaterial3: true,
+              colorScheme: ColorScheme.fromSeed(seedColor: AppConfig.seed),
+            ),
         darkTheme: ThemeData(
           useMaterial3: true,
           colorScheme: ColorScheme.fromSeed(
