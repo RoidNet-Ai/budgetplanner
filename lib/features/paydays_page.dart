@@ -159,11 +159,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final days = paydays;
-    return Directionality(
-      // A pushed route sits above the home screen's Directionality, so
-      // an Arabic paydays screen would otherwise be laid out left to right.
-      textDirection: s.rtl ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
+    return Scaffold(
       appBar: AppBar(title: Text(s.t('paydays_view_title'))),
       body: SafeArea(
         child: ListView(
@@ -260,7 +256,6 @@ class _PaydaysPageState extends State<PaydaysPage> {
           ],
         ),
       ),
-    ),
     );
   }
 
@@ -280,9 +275,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
           );
     final due = billsBetween(days[i], next, bills);
     if (due.isEmpty) {
-      return [
-        Text(s.t('gap_bills_none'), style: theme.textTheme.bodySmall),
-      ];
+      return [Text(s.t('gap_bills_none'), style: theme.textTheme.bodySmall)];
     }
     final total = due.fold<int>(0, (sum, d) => sum + d.bill.cents);
     return [
@@ -297,7 +290,10 @@ class _PaydaysPageState extends State<PaydaysPage> {
             ),
             Directionality(
               textDirection: TextDirection.ltr,
-              child: Text(s.money(d.bill.cents), style: theme.textTheme.bodyMedium),
+              child: Text(
+                s.money(d.bill.cents),
+                style: theme.textTheme.bodyMedium,
+              ),
             ),
           ],
         ),

@@ -56,7 +56,8 @@ class _LearnTabState extends State<LearnTab> {
               onTap: () async {
                 await Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => LessonPage(s: s, store: widget.store, number: i),
+                    builder: (_) =>
+                        LessonPage(s: s, store: widget.store, number: i),
                   ),
                 );
                 if (mounted) setState(() {});
@@ -105,11 +106,8 @@ class _LessonPageState extends State<LessonPage> {
     }
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => LessonPage(
-          s: s,
-          store: widget.store,
-          number: widget.number + 1,
-        ),
+        builder: (_) =>
+            LessonPage(s: s, store: widget.store, number: widget.number + 1),
       ),
     );
   }
@@ -118,55 +116,47 @@ class _LessonPageState extends State<LessonPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final i = widget.number;
-    // A pushed route sits above the home screen's Directionality, so an Arabic
-    // lesson would otherwise be laid out left to right.
-    return Directionality(
-      textDirection: s.rtl ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        appBar: AppBar(title: Text('${s.t('lesson')} ${digits(s, i)}')),
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(s.t('l${i}_t'), style: theme.textTheme.titleLarge),
-              const SizedBox(height: 8),
-              Text(s.t('l${i}_b')),
-              const SizedBox(height: 16),
-              Text(s.t('practice'), style: theme.textTheme.labelLarge),
-              const SizedBox(height: 4),
-              Text(s.t('l${i}_q')),
-              const SizedBox(height: 12),
-              if (shown)
-                // The answer gets its own surface: as plain text under the
-                // question it read as another sentence of the question.
-                Container(
-                  key: const ValueKey('answer'),
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.secondaryContainer,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    s.t('l${i}_a'),
-                    style: theme.textTheme.titleMedium,
-                  ),
-                )
-              else
-                OutlinedButton(
-                  onPressed: () => setState(() => shown = true),
-                  child: Text(s.t('show_answer')),
+    return Scaffold(
+      appBar: AppBar(title: Text('${s.t('lesson')} ${digits(s, i)}')),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(s.t('l${i}_t'), style: theme.textTheme.titleLarge),
+            const SizedBox(height: 8),
+            Text(s.t('l${i}_b')),
+            const SizedBox(height: 16),
+            Text(s.t('practice'), style: theme.textTheme.labelLarge),
+            const SizedBox(height: 4),
+            Text(s.t('l${i}_q')),
+            const SizedBox(height: 12),
+            if (shown)
+              // The answer gets its own surface: as plain text under the
+              // question it read as another sentence of the question.
+              Container(
+                key: const ValueKey('answer'),
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(8),
                 ),
-            ],
-          ),
+                child: Text(s.t('l${i}_a'), style: theme.textTheme.titleMedium),
+              )
+            else
+              OutlinedButton(
+                onPressed: () => setState(() => shown = true),
+                child: Text(s.t('show_answer')),
+              ),
+          ],
         ),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: FilledButton(
-              onPressed: next,
-              child: Text(s.t(isLast ? 'finish_course' : 'next_lesson')),
-            ),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: FilledButton(
+            onPressed: next,
+            child: Text(s.t(isLast ? 'finish_course' : 'next_lesson')),
           ),
         ),
       ),

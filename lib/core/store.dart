@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config.dart';
@@ -14,7 +15,20 @@ class Store {
       Store(await SharedPreferences.getInstance());
 
   String get locale => _p.getString('locale') ?? AppConfig.defaultLocale;
-  Future<void> setLocale(String v) => _p.setString('locale', v);
+
+  /// Bumped whenever the interface language changes.
+  ///
+  /// The app root builds one Directionality for the whole app, above the
+  /// Navigator, so pushed pages and dialogs inherit it. That means the root has
+  /// to rebuild when the language changes, not just the home screen: without
+  /// this the switch from Arabic to English would leave every route laid out in
+  /// the direction of the language the app started in.
+  final ValueNotifier<int> localeChanges = ValueNotifier<int>(0);
+
+  Future<void> setLocale(String v) async {
+    await _p.setString('locale', v);
+    localeChanges.value++;
+  }
 
   /// Lesson ids the learner has marked as done.
   Set<String> get done =>

@@ -30,33 +30,34 @@ class _HomePageState extends State<HomePage> {
       LearnTab(s: s, store: st),
       SettingsTab(store: st, s: s, onChanged: refresh),
     ];
-    return Directionality(
-      textDirection: s.rtl ? TextDirection.rtl : TextDirection.ltr,
-      child: Scaffold(
-        appBar: AppBar(title: Text(s.t('app_name'))),
-        body: SafeArea(child: pages[tab]),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: tab,
-          onDestinationSelected: (v) => setState(() => tab = v),
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(Icons.calendar_month_outlined),
-              label: s.t('tab_period'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.calculate_outlined),
-              label: s.t('tab_calc'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.menu_book),
-              label: s.t('tab_course'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.settings),
-              label: s.t('tab_settings'),
-            ),
-          ],
-        ),
+    // No Directionality here: the app root builds one above the Navigator, so
+    // pushed pages and dialogs inherit it too. A wrapper at this level only
+    // covers this Scaffold, and everything opened on top of it falls back to
+    // left to right in Arabic.
+    return Scaffold(
+      appBar: AppBar(title: Text(s.t('app_name'))),
+      body: SafeArea(child: pages[tab]),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (v) => setState(() => tab = v),
+        destinations: [
+          NavigationDestination(
+            icon: const Icon(Icons.calendar_month_outlined),
+            label: s.t('tab_period'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.calculate_outlined),
+            label: s.t('tab_calc'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.menu_book),
+            label: s.t('tab_course'),
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.settings),
+            label: s.t('tab_settings'),
+          ),
+        ],
       ),
     );
   }
