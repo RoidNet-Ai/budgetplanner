@@ -23,7 +23,7 @@ void main() {
 
     await store.setPaySchedule(PaySchedule.fourWeekly(DateTime(2026, 10, 29)));
     final switched = store.frame;
-    expect(switched, isA<SwitchedFrame>());
+    expect(switched, isA<SegmentFrame>());
 
     // A period that ended before the switch reads exactly as it did.
     for (final date in [
@@ -40,12 +40,62 @@ void main() {
 
     // The boundary is a period start of the new frame, and the period before it
     // ends exactly where it begins: no gap, no overlap.
-    final boundary = (switched as SwitchedFrame).boundary;
+    final boundary = (switched as SegmentFrame).boundaries.single;
     expect(boundary, frameFor(store.paySchedule).startOf(DateTime.now()));
     expect(switched.previous(boundary), monthly.startOf(addDays(boundary, -1)));
     expect(switched.next(switched.previous(boundary)), boundary);
     expect(switched.startOf(boundary), boundary);
     expect(switched.next(boundary).difference(boundary).inDays, 28);
+  });
+
+  test('switching twice keeps three eras, each reading its own dates', () async {
+    // What a curious person does in the first five minutes: monthly, then
+    // four-weekly, then back to monthly. Each era must still be read by the
+    // frame that was in force then, or the first era's periods get re-dated by
+    // the last frame chosen.
+    SharedPreferences.setMockInitialValues({'locale': 'en', 'payday': 25});
+    final store = await Store.open();
+    final monthly = frameFor(const PaySchedule.monthly(25));
+
+    final now = DateTime.now();
+    final firstEraDate = monthly.previous(monthly.previous(monthly.startOf(now)));
+
+    await store.setPaySchedule(PaySchedule.fourWeekly(DateTime(2026, 10, 29)));
+    final fourWeekly = frameFor(store.paySchedule);
+    await store.setPaySchedule(const PaySchedule.monthly(25));
+    await store.setPaySchedule(PaySchedule.fourWeekly(DateTime(2026, 10, 29)));
+
+    final frame = store.frame;
+    expect(frame, isA<SegmentFrame>());
+    final segments = frame as SegmentFrame;
+    expect(segments.frames.length, 4, reason: 'monthly, four-weekly, monthly, four-weekly');
+    expect(segments.boundaries.length, 3);
+    // Boundaries never go backwards. Two switches on the same day give two
+    // eras that start together, which is an era of no length rather than a
+    // period nobody owns.
+    for (var i = 1; i < segments.boundaries.length; i++) {
+      expect(
+        segments.boundaries[i].isBefore(segments.boundaries[i - 1]),
+        isFalse,
+      );
+    }
+    // A date from the first era is read by the monthly frame.
+    expect(frame.startOf(firstEraDate), monthly.startOf(firstEraDate));
+    // A date in the last era is read by the four-weekly frame.
+    expect(
+      frame.startOf(now),
+      fourWeekly.startOf(now),
+      reason: 'the era in force today is the four-weekly one',
+    );
+    // Every boundary is a period start of its own era, and the period before
+    // each ends exactly where it begins: no gap, no overlap, no orphan period.
+    for (var i = 0; i < segments.boundaries.length; i++) {
+      final boundary = segments.boundaries[i];
+      expect(frame.startOf(boundary), boundary, reason: 'boundary $i');
+      final before = frame.previous(boundary);
+      expect(before.isBefore(boundary), isTrue);
+      expect(frame.next(before), boundary, reason: 'gap before boundary $i');
+    }
   });
 
   test('the schedule and the switch survive a reopen', () async {
@@ -59,7 +109,7 @@ void main() {
     expect(reopened.paySchedule.cycle, PayCycle.fourWeekly);
     expect(reopened.paySchedule.anchor, DateTime(2026, 10, 29));
     expect(reopened.payScheduleChangedOn, switchedAt);
-    expect(reopened.frame, isA<SwitchedFrame>());
+    expect(reopened.frame, isA<SegmentFrame>());
   });
 
   testWidgets('the paydays page offers both cycles and stores the choice', (

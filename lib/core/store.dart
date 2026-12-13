@@ -142,43 +142,88 @@ class Store {
 
   /// Where periods begin and end for the schedule the person set.
   ///
-  /// If the person changed how they are paid, the frame before that change
-  /// still governs the periods they have already lived through: a switch must
-  /// not re-date the past.
+  /// If the person changed how they are paid, every era is kept: a date is read
+  /// by the frame that was in force when it happened, so switching, switching
+  /// back and switching again does not re-date a period recorded under an
+  /// earlier schedule.
   PeriodFrame get frame {
-    final rawPrevious = _p.getString('paySchedulePrevious');
-    final changedOn = _p.getString('payScheduleChangedOn');
-    if (rawPrevious == null || changedOn == null) return frameFor(paySchedule);
-    final date = DateTime.tryParse(changedOn);
-    if (date == null) return frameFor(paySchedule);
-    return frameForSwitch(
-      previous: PaySchedule.fromJson(
-        jsonDecode(rawPrevious) as Map<String, Object?>,
-      ),
-      current: paySchedule,
-      changedOn: date,
+    final eras = _eras;
+    if (eras.length == 1) return frameFor(eras.first.schedule);
+    return frameForHistory(
+      [for (final e in eras) e.schedule],
+      [for (final e in eras) e.since],
     );
   }
 
-  /// The date the person changed how they are paid, or null if never.
-  DateTime? get payScheduleChangedOn =>
-      DateTime.tryParse(_p.getString('payScheduleChangedOn') ?? '');
+  /// Every schedule this store has used, oldest first, with the date it was
+  /// chosen. The first has no date: it is what the store started with.
+  List<({PaySchedule schedule, DateTime? since})> get _eras {
+    final raw = _p.getString('payScheduleEras');
+    if (raw != null) {
+      final list = jsonDecode(raw) as List<dynamic>;
+      final eras = <({PaySchedule schedule, DateTime? since})>[];
+      for (final e in list) {
+        final map = e as Map<String, Object?>;
+        eras.add((
+          schedule: PaySchedule.fromJson(
+            map['schedule'] as Map<String, Object?>,
+          ),
+          since: DateTime.tryParse((map['since'] as String?) ?? ''),
+        ));
+      }
+      if (eras.isNotEmpty) return eras;
+    }
+    // A store written by the first version of this feature kept one previous
+    // schedule and one date; read it as the two eras it describes.
+    final rawPrevious = _p.getString('paySchedulePrevious');
+    final date = DateTime.tryParse(_p.getString('payScheduleChangedOn') ?? '');
+    if (rawPrevious != null && date != null) {
+      return [
+        (
+          schedule: PaySchedule.fromJson(
+            jsonDecode(rawPrevious) as Map<String, Object?>,
+          ),
+          since: null,
+        ),
+        (schedule: paySchedule, since: date),
+      ];
+    }
+    return [(schedule: paySchedule, since: null)];
+  }
 
-  /// Store the schedule. A change of cycle keeps the schedule it replaced and
-  /// the date, so the periods before today keep the dates they were recorded
-  /// with; a change that keeps the cycle (a different day of the month) simply
-  /// replaces it, because the frame is the same shape.
+  Future<void> _saveEras(
+    List<({PaySchedule schedule, DateTime? since})> eras,
+  ) => _p.setString(
+    'payScheduleEras',
+    jsonEncode([
+      for (final e in eras)
+        {
+          'schedule': e.schedule.toJson(),
+          'since': e.since?.toIso8601String(),
+        },
+    ]),
+  );
+
+  /// The date the person changed how they are paid, or null if never.
+  DateTime? get payScheduleChangedOn {
+    final eras = _eras;
+    return eras.length < 2 ? null : eras.last.since;
+  }
+
+  /// Store the schedule. A change of cycle opens a new era and keeps every one
+  /// before it, so the periods already lived through keep their dates. A change
+  /// that keeps the cycle (another day of the month) rewrites the current era,
+  /// because the frame is the same shape.
   Future<void> setPaySchedule(PaySchedule v) async {
-    final current = paySchedule;
+    final eras = _eras;
+    final current = eras.last.schedule;
     if (current.cycle != v.cycle) {
-      await _p.setString(
-        'paySchedulePrevious',
-        jsonEncode(current.toJson()),
-      );
-      await _p.setString(
-        'payScheduleChangedOn',
-        DateTime.now().toIso8601String(),
-      );
+      await _saveEras([...eras, (schedule: v, since: DateTime.now())]);
+    } else {
+      await _saveEras([
+        ...eras.take(eras.length - 1),
+        (schedule: v, since: eras.last.since),
+      ]);
     }
     await _p.setString('paySchedule', jsonEncode(v.toJson()));
   }

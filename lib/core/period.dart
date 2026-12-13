@@ -134,6 +134,58 @@ class SwitchedFrame implements PeriodFrame {
   }
 }
 
+/// A frame assembled from a history of frames, each in force from its own
+/// boundary.
+///
+/// Two switches are not one: a person who goes monthly to four-weekly and back
+/// again has three eras, and each date has to be read by the frame that was in
+/// force when it happened. Composing two frames would hand the first era to the
+/// second one's shape and re-date periods that were recorded under the first.
+class SegmentFrame implements PeriodFrame {
+  const SegmentFrame(this.frames, this.boundaries);
+
+  /// One frame per era, oldest first.
+  final List<PeriodFrame> frames;
+
+  /// Ascending, one fewer than [frames]: the first period start of each era
+  /// after the first.
+  final List<DateTime> boundaries;
+
+  int indexFor(DateTime date) {
+    for (var i = boundaries.length - 1; i >= 0; i--) {
+      if (!date.isBefore(boundaries[i])) return i + 1;
+    }
+    return 0;
+  }
+
+  @override
+  DateTime startOf(DateTime date) => frames[indexFor(date)].startOf(date);
+
+  @override
+  DateTime next(DateTime start) {
+    final i = indexFor(start);
+    final candidate = frames[i].next(start);
+    if (i < boundaries.length && candidate.isAfter(boundaries[i])) {
+      return boundaries[i];
+    }
+    return candidate;
+  }
+
+  @override
+  DateTime previous(DateTime start) {
+    final i = indexFor(start);
+    if (i > 0 && start == boundaries[i - 1]) {
+      // The era before this one ends on the day before its boundary.
+      return frames[i - 1].startOf(addDays(start, -1));
+    }
+    final candidate = frames[i].previous(start);
+    if (i > 0 && candidate.isBefore(boundaries[i - 1])) {
+      return boundaries[i - 1];
+    }
+    return candidate;
+  }
+}
+
 /// The day of the month a pay period starts, 1 to 28.
 ///
 /// Capped at 28 on purpose: a period that starts on the 29th, 30th or 31st has

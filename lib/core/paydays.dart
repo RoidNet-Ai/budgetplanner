@@ -128,6 +128,35 @@ PeriodFrame frameForSwitch({
   );
 }
 
+/// The frame for a history of schedules: one era per schedule, each in force
+/// from the first period start it produces after it was chosen.
+PeriodFrame frameForHistory(List<PaySchedule> schedules, List<DateTime?> since) {
+  assert(schedules.length == since.length && schedules.isNotEmpty);
+  if (schedules.length == 1) return frameFor(schedules.first);
+  final frames = <PeriodFrame>[];
+  final boundaries = <DateTime>[];
+  for (var i = 0; i < schedules.length; i++) {
+    final f = frameFor(schedules[i]);
+    frames.add(f);
+    final from = since[i];
+    if (i == 0) continue;
+    // The new era starts at the first period start it produces on or after the
+    // date it was chosen, and never before the era it follows: switching back
+    // to a shorter cycle can produce a start earlier than the previous
+    // boundary, and taking it would hand two eras the same date.
+    var boundary = f.startOf(from ?? DateTime(1970));
+    if (boundaries.isNotEmpty) {
+      var guard = 0;
+      while (boundary.isBefore(boundaries.last) && guard < 600) {
+        boundary = f.next(boundary);
+        guard++;
+      }
+    }
+    boundaries.add(boundary);
+  }
+  return SegmentFrame(frames, boundaries);
+}
+
 /// A bill and the date it falls due, for the payday view.
 class GapBill {
   const GapBill(this.bill, this.due);
