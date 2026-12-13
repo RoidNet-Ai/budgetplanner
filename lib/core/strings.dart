@@ -130,7 +130,7 @@ class S {
     'next_lesson': 'Next lesson',
     'finish_course': 'Finish the course',
     'mark_done': 'Mark lesson as done',
-    'done_count': 'lessons done',
+    'done_line': '{done} of {total} lessons done',
     'language': 'Language',
     'privacy': 'Privacy',
     'privacy_note':
@@ -239,7 +239,7 @@ class S {
     'next_lesson': 'الدرس التالي',
     'finish_course': 'أنهِ الدورة',
     'mark_done': 'علّم الدرس كمنجز',
-    'done_count': 'دروس منجزة',
+    'done_line': '{done} من {total} دروس منجزة',
     'language': 'اللغة',
     'privacy': 'الخصوصية',
     'privacy_note': 'كل شيء يبقى على هذا الهاتف. بلا حساب وبلا تسجيل.',

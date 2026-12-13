@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:budgetplanner/core/store.dart';
+import 'package:budgetplanner/core/strings.dart';
 import 'package:budgetplanner/features/learn_tab.dart';
 import 'package:budgetplanner/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -31,7 +32,7 @@ void main() {
     await open(tester);
     expect(find.byKey(const ValueKey('lesson-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('lesson-8')), findsOneWidget);
-    expect(find.text('0 / 8 lessons done'), findsOneWidget);
+    expect(find.text('0 of 8 lessons done'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('lesson-1')));
     await tester.pumpAndSettle();
@@ -73,7 +74,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(store.done.length, lessonCount);
     // Back on the list, which now reads eight of eight.
-    expect(find.text('8 / 8 lessons done'), findsOneWidget);
+    expect(find.text('8 of 8 lessons done'), findsOneWidget);
     expect(find.byKey(const ValueKey('lesson-1')), findsOneWidget);
   });
 
@@ -86,5 +87,21 @@ void main() {
         .map((d) => d.textDirection);
     expect(direction, contains(TextDirection.rtl));
     expect(find.text('الدرس ١'), findsOneWidget);
+  });
+
+  test('the progress line names both counts, in one direction', () {
+    for (final code in kLocales) {
+      final s = S(code);
+      final line = s.f('done_line', {
+        'done': digits(s, 2),
+        'total': digits(s, 8),
+      });
+      // No slash: two numerals around one separator read either way in RTL.
+      expect(line.contains('/'), isFalse, reason: line);
+      final done = line.indexOf(digits(s, 2));
+      final total = line.indexOf(digits(s, 8));
+      expect(done, greaterThanOrEqualTo(0), reason: line);
+      expect(total, greaterThan(done), reason: line);
+    }
   });
 }
