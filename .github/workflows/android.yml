@@ -14,13 +14,15 @@ on:
 # One run at a time: a second push waits instead of stacking builds. Two agents
 # push to this repo with the same GitHub token, so github.actor is the same for
 # both; the lane input separates them, and a superseded run cannot be read by
-# anyone, so cancelling it frees the slot for the run that will be read.
+# anyone, so cancelling it frees the slot for the run that will be read. The
+# lane is read from github.event.inputs, not inputs: this workflow also runs on
+# push, where the inputs context does not exist and the run dies at startup.
 #
 # This file is the test lane only. The locale gate lives in .l10n.yml and is
 # maintained separately: two agents editing one workflow is how a step
 # disappears.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.lane || github.actor }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event.inputs.lane || github.actor }}
   cancel-in-progress: true
 
 jobs:
