@@ -44,7 +44,10 @@ class _PeriodTabState extends State<PeriodTab> {
     await widget.store.setPaydayDay(payday);
   }
 
-  String fmt(int cents) => money(cents);
+  /// Money in the digits this locale uses. The period screen used Latin
+  /// figures in Arabic sentences while the dates were Arabic-Indic, which reads
+  /// as two systems on one screen.
+  String fmt(int cents) => s.money(cents);
 
   Future<void> editPlan(CategoryLine line) async {
     final controller = TextEditingController(

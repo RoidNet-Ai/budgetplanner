@@ -12,6 +12,7 @@ import 'package:budgetplanner/core/strings.dart';
 /// that.
 void main() {
   placeholderGuard();
+  moneyDigitsGuard();
   pluralGuard();
 
   const food = Category(
@@ -165,5 +166,21 @@ void placeholderGuard() {
       expect(text.contains('{'), isFalse, reason: text);
       expect(text.contains('}'), isFalse, reason: text);
     }
+  });
+}
+
+void moneyDigitsGuard() {
+  test('money follows the digits and the separator of its locale', () {
+    final ar = S('ar');
+    final en = S('en');
+    expect(ar.money(60000), '٦٠٠٫٠٠');
+    expect(ar.money(-10000), '-١٠٠٫٠٠');
+    expect(ar.money(340000), '٣٤٠٠٫٠٠');
+    expect(en.money(60000), '600.00');
+    expect(en.money(-10000), '-100.00');
+    // The separator is the Arabic one, not a full stop: between Arabic-Indic
+    // digits a full stop ends the sentence.
+    expect(ar.money(60000).contains('\u066B'), isTrue);
+    expect(ar.money(60000).contains('.'), isFalse);
   });
 }

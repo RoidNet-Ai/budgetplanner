@@ -15,6 +15,31 @@ class S {
 
   static Set<String> debugKeys(String l) => _tables[l]!.keys.toSet();
 
+  /// Money as this locale writes it: Arabic-Indic digits and the Arabic
+  /// decimal separator in Arabic, Latin digits and a full stop in English.
+  ///
+  /// The separator matters as much as the digits. U+066B is the Arabic decimal
+  /// separator; a full stop between Arabic-Indic digits reads as the end of a
+  /// sentence, so ٦٠٠.٠٠ is not the same statement as ٦٠٠٫٠٠.
+  String money(int cents, {bool latinDigits = false}) {
+    final negative = cents < 0;
+    final abs = negative ? -cents : cents;
+    final whole = '${abs ~/ 100}';
+    final fraction = (abs % 100).toString().padLeft(2, '0');
+    final separator = rtl && !latinDigits ? '\u066B' : '.';
+    final body = rtl && !latinDigits
+        ? '${_toArabicDigits(whole)}$separator${_toArabicDigits(fraction)}'
+        : '$whole$separator$fraction';
+    // The sign is added here, not by the widget, so it cannot be separated from
+    // the number by a line break or by the bidi algorithm.
+    return negative ? '-$body' : body;
+  }
+
+  static String _toArabicDigits(String value) => value.split('').map((c) {
+    final d = int.tryParse(c);
+    return d == null ? c : '٠١٢٣٤٥٦٧٨٩'[d];
+  }).join();
+
   /// An Arabic count agrees with its noun: one, two, three to ten, and eleven
   /// and up each take a different form. The few and many forms follow the last
   /// two digits, so 103 takes the plural and 111 the singular.
