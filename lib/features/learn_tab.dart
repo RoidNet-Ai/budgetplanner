@@ -132,10 +132,20 @@ class _LessonPageState extends State<LessonPage> {
               Text(s.t('l${i}_q')),
               const SizedBox(height: 12),
               if (shown)
-                Text(
-                  s.t('l${i}_a'),
+                // The answer gets its own surface: as plain text under the
+                // question it read as another sentence of the question.
+                Container(
                   key: const ValueKey('answer'),
-                  style: theme.textTheme.titleSmall,
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    s.t('l${i}_a'),
+                    style: theme.textTheme.titleMedium,
+                  ),
                 )
               else
                 OutlinedButton(

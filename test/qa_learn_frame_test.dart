@@ -1,0 +1,129 @@
+// Frames of the course screen and one lesson, rendered locally.
+//   QA_SHOTS=1 flutter test --update-goldens test/qa_learn_frame_test.dart
+// Output: test/goldens/learn-<width>.png, lesson-390.png, lesson-answer-390.png
+//
+// The course screen's layout was asserted structurally and never looked at, so
+// the frames exist: the list with two lessons ticked, one lesson with its
+// answer shut, and the same lesson with the answer open. Two widths for the
+// list because a row that fits at 390 can overflow on a small phone.
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:budgetplanner/core/store.dart';
+import 'package:budgetplanner/core/strings.dart';
+import 'package:budgetplanner/features/home_page.dart';
+import 'package:budgetplanner/features/learn_tab.dart';
+
+Future<void> _font(String family, List<String> paths) async {
+  final loader = FontLoader(family);
+  for (final path in paths) {
+    if (!File(path).existsSync()) continue;
+    loader.addFont(
+      Future.value(ByteData.sublistView(File(path).readAsBytesSync())),
+    );
+  }
+  await loader.load();
+}
+
+Future<void> _loadFonts() async {
+  const noto = '/usr/share/fonts/truetype/noto';
+  // Arabic coverage first, then a Latin font in the same family so digits and
+  // punctuation are not left to a fallback that may not carry them.
+  await _font('Roboto', [
+    '$noto/NotoSansArabic-Regular.ttf',
+    '$noto/NotoSansArabic-Bold.ttf',
+  ]);
+  await _font('LatinFallback', [
+    '$noto/NotoSans-Regular.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+  ]);
+  await _font('MaterialIcons', [
+    '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  ]);
+}
+
+ThemeData _theme() => ThemeData(
+  useMaterial3: true,
+  fontFamily: 'Roboto',
+  fontFamilyFallback: const ['LatinFallback'],
+  colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2E7D32)),
+);
+
+void main() {
+  testWidgets(
+    'course frames in Arabic',
+    skip: Platform.environment['QA_SHOTS'] == null,
+    (tester) async {
+      await _loadFonts();
+      SharedPreferences.setMockInitialValues({'locale': 'ar'});
+      final store = await Store.open();
+      // Two lessons done, so the frame shows the tick and the chevron side by
+      // side and the count above them is not zero.
+      await store.setDone({'l1', 'l2'});
+
+      for (final width in [390.0, 320.0]) {
+        tester.view.physicalSize = Size(width * 3, 844 * 3);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: _theme(),
+            home: Directionality(
+              textDirection: TextDirection.rtl,
+              child: HomePage(store: store, initialTab: 2),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        await expectLater(
+          find.byType(HomePage),
+          matchesGoldenFile('goldens/learn-${width.toInt()}.png'),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      }
+    },
+  );
+
+  testWidgets(
+    'one lesson, answer shut and open',
+    skip: Platform.environment['QA_SHOTS'] == null,
+    (tester) async {
+      await _loadFonts();
+      SharedPreferences.setMockInitialValues({'locale': 'ar'});
+      final store = await Store.open();
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      // Opened the way a person opens it, from the list, so the frame carries
+      // the back arrow the pushed route really has.
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: _theme(),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: HomePage(store: store, initialTab: 2),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.byKey(const ValueKey('lesson-1')));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(LessonPage),
+        matchesGoldenFile('goldens/lesson-390.png'),
+      );
+      // The same screen with the answer open, which is the other half of the
+      // flow: the answer must read as part of the lesson, not as a stray line.
+      await tester.tap(find.text(S('ar').t('show_answer')));
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(LessonPage),
+        matchesGoldenFile('goldens/lesson-answer-390.png'),
+      );
+    },
+  );
+}
