@@ -212,6 +212,15 @@ class _PeriodTabState extends State<PeriodTab> {
     await save();
   }
 
+  /// The periods behind the one on screen, with the newest last.
+  List<PeriodView> get history => periodHistory(
+    categories: categories,
+    entries: entries,
+    paydayDay: payday,
+    anyDay: cursor,
+    count: 6,
+  );
+
   /// The bills that fall inside the period on screen, earliest first.
   List<DueBill> get billsDue => billsDueIn(view.start, payday, bills);
 
@@ -562,7 +571,72 @@ class _PeriodTabState extends State<PeriodTab> {
           icon: const Icon(Icons.add),
           label: Text(s.t('add_spending')),
         ),
+        const SizedBox(height: 16),
+        historyCard(theme),
       ],
+    );
+  }
+
+  /// The same plan across the periods behind this one.
+  ///
+  /// One period answers "how much is left". Several answer "does this plan
+  /// work", which is the question the person actually has. The newest period is
+  /// the one on screen, so it is marked rather than repeated silently.
+  Widget historyCard(ThemeData theme) {
+    final rows = history;
+    if (rows.length < 2) {
+      return const SizedBox.shrink();
+    }
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(s.t('history_title'), style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(s.t('history_intro'), style: theme.textTheme.bodySmall),
+            const SizedBox(height: 8),
+            for (final row in rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _dateLabel(row.start),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: row.start == view.start
+                                  ? FontWeight.w700
+                                  : null,
+                            ),
+                          ),
+                        ),
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            '${fmt(row.spentCents)} / ${fmt(row.plannedCents)}',
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    LinearProgressIndicator(
+                      value: (row.usedPercent / 100).clamp(0.0, 1.0),
+                      color: row.overspentCount > 0
+                          ? theme.colorScheme.error
+                          : null,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 

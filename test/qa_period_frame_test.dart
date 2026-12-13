@@ -115,6 +115,16 @@ void main() {
           cents: 14000,
           date: DateTime(now.year, now.month, 9),
         ),
+        // One entry in the period before this one, so the history card has a
+        // second row to compare against.
+        Entry(
+          id: 'f',
+          categoryId: 'food',
+          cents: 42000,
+          // Two months back, so it lands in the period before the one on
+          // screen and leaves the current numbers as they were.
+          date: DateTime(now.year, now.month - 2, 26),
+        ),
         // One overspent category, so the frame shows the red path too.
         Entry(
           id: 'e',
@@ -173,6 +183,14 @@ void main() {
         await expectLater(
           find.byType(PeriodTab),
           matchesGoldenFile('goldens/period-${width.toInt()}.png'),
+        );
+        // The history card sits at the end of the list, so it needs its own
+        // frame rather than a claim that it is there.
+        await tester.drag(find.byType(ListView), const Offset(0, -1400));
+        await tester.pumpAndSettle();
+        await expectLater(
+          find.byType(PeriodTab),
+          matchesGoldenFile('goldens/period-end-${width.toInt()}.png'),
         );
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();

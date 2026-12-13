@@ -330,3 +330,50 @@ List<DueBill> billsDueIn(
   due.sort((a, b) => a.due.compareTo(b.due));
   return due;
 }
+
+/// The periods up to and including the one that holds [anyDay], oldest first.
+///
+/// This is what a person needs to see a habit rather than a month: three periods
+/// where the plan was met and one where it was not says something a single
+/// period cannot. Periods before the first recorded spending are left out, so a
+/// new planner does not open onto a wall of empty months that never happened.
+List<PeriodView> periodHistory({
+  required List<Category> categories,
+  required List<Entry> entries,
+  required int paydayDay,
+  required DateTime anyDay,
+  int count = 6,
+}) {
+  if (count < 1) return const [];
+  final newest = periodStart(anyDay, paydayDay);
+  final starts = <DateTime>[newest];
+  var cursor = newest;
+  while (starts.length < count) {
+    cursor = periodStart(
+      DateTime(cursor.year, cursor.month - 1, cursor.day),
+      paydayDay,
+    );
+    starts.add(cursor);
+  }
+  final history = [
+    for (final start in starts.reversed)
+      buildPeriod(
+        categories: categories,
+        entries: entries,
+        paydayDay: paydayDay,
+        anyDay: start,
+      ),
+  ];
+  // Drop the periods that end before the first recorded spending. A plan with
+  // no history behind it should not open onto months that never happened; the
+  // test is the date, not a zero, because a period can hold a plan and no
+  // spending and still be real.
+  if (entries.isEmpty) return history;
+  var earliest = entries.first.date;
+  for (final entry in entries) {
+    if (entry.date.isBefore(earliest)) earliest = entry.date;
+  }
+  final firstSpend = periodStart(earliest, paydayDay);
+  final first = history.indexWhere((p) => !p.start.isBefore(firstSpend));
+  return first <= 0 ? history : history.sublist(first);
+}
