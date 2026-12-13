@@ -42,6 +42,12 @@ void main() {
       await _font('Roboto', [
         '$noto/NotoSansArabic-Regular.ttf',
         '$noto/NotoSansArabic-Bold.ttf',
+      ]);
+      // One face per family: the engine picks a single face for a style, so
+      // Latin letters and punctuation such as the parenthesis need a family of
+      // their own, named as a fallback in the theme below. Without this the
+      // frame draws tofu boxes where the app on a device draws brackets.
+      await _font('LatinFallback', [
         '$noto/NotoSans-Regular.ttf',
         '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
       ]);
@@ -125,6 +131,10 @@ void main() {
         addTearDown(tester.view.reset);
         await tester.pumpWidget(
           MaterialApp(
+            theme: ThemeData(
+              fontFamily: 'Roboto',
+              fontFamilyFallback: const ['LatinFallback'],
+            ),
             home: Directionality(
               textDirection: TextDirection.rtl,
               child: Scaffold(
@@ -152,6 +162,12 @@ void main() {
       await _font('Roboto', [
         '$noto/NotoSansArabic-Regular.ttf',
         '$noto/NotoSansArabic-Bold.ttf',
+      ]);
+      // One face per family: the engine picks a single face for a style, so
+      // Latin letters and punctuation such as the parenthesis need a family of
+      // their own, named as a fallback in the theme below. Without this the
+      // frame draws tofu boxes where the app on a device draws brackets.
+      await _font('LatinFallback', [
         '$noto/NotoSans-Regular.ttf',
         '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
       ]);
@@ -163,6 +179,10 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
+          theme: ThemeData(
+            fontFamily: 'Roboto',
+            fontFamilyFallback: const ['LatinFallback'],
+          ),
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: Scaffold(body: PlannerTab(s: S('ar'))),

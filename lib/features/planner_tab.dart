@@ -19,6 +19,20 @@ class _PlannerTabState extends State<PlannerTab> {
   @override
   void initState() {
     super.initState();
+    // The sample figures are shown, not only parsed, so they follow the digits
+    // of the interface. Both digit systems parse, so a user typing Latin digits
+    // over an Arabic-Indic sample still gets a result.
+    if (widget.s.rtl) {
+      for (final c in fields) {
+        c.text = c.text
+            .split('')
+            .map((ch) {
+              final d = int.tryParse(ch);
+              return d == null ? ch : '٠١٢٣٤٥٦٧٨٩'[d];
+            })
+            .join();
+      }
+    }
     compute();
   }
 
