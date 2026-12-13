@@ -28,9 +28,24 @@ budget usable.
   because it sees the account the money came from. This app has no accounts, so
   a hidden hole would be a lie.
 
+- Monthly bills, placed inside the period rather than assumed into it. With a
+  payday on the 25th a bill due on the 5th belongs to the second month of the
+  period and one due on the 26th to the first; a day the month does not have
+  uses that month's last day, so a bill on the 31st is 28 February. A bill due
+  on the payday itself belongs to the period that starts that day. Paid marks
+  are keyed to the period, so a bill comes back unpaid next period.
+- Reports across periods: the last six periods, each with its spent against its
+  planned and a bar that turns red where a category overspent. Periods before
+  the first recorded spending are left out. Carry compounds across the history
+  rather than being recomputed per row, so the rows agree with the category
+  cards. A row opens that period.
+
 ## Still open
 
-- Recurring bills and what is due before it lands.
-- Reports across periods: only the current period and its carry are computed.
-- The four-week cycle is documented as a gap, not yet modelled.
+- The four-week cycle: Goodbudget handles 13 paychecks a year by budgeting from
+  one paycheck (https://goodbudget.com/help/customize-your-goodbudget/4-week-paycheck/).
+  This app still models a day of the month only, so a person paid every fourth
+  Friday is served by a monthly period that drifts against their paydays.
 - Debts with interest: named as a category, not amortised.
+- Editing an older period. The history opens one, but the plan and the entries
+  are still edited as if every period were the current one.
