@@ -24,7 +24,7 @@ class S {
   String money(int cents, {bool latinDigits = false}) {
     final negative = cents < 0;
     final abs = negative ? -cents : cents;
-    final whole = '${abs ~/ 100}';
+    final whole = _group('${abs ~/ 100}', groupSeparator);
     final fraction = (abs % 100).toString().padLeft(2, '0');
     final separator = rtl && !latinDigits ? '\u066B' : '.';
     final body = rtl && !latinDigits
@@ -33,6 +33,25 @@ class S {
     // The sign is added here, not by the widget, so it cannot be separated from
     // the number by a line break or by the bidi algorithm.
     return negative ? '-$body' : body;
+  }
+
+  /// The thousands separator this locale writes: a comma in English, and the
+  /// Arabic thousands separator U+066C in Arabic, which is not the same mark as
+  /// the decimal separator and must not be confused with it.
+  ///
+  /// Grouping lives here so every screen agrees. The amounts that matter in a
+  /// budget are the four and five figure ones, and 120000 read as 120000 is a
+  /// quantity a person has to count digits to understand.
+  String get groupSeparator => rtl ? '\u066C' : ',';
+
+  /// Inserts the separator every three digits from the right.
+  static String _group(String digits, String separator) {
+    final out = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) out.write(separator);
+      out.write(digits[i]);
+    }
+    return out.toString();
   }
 
   static String _toArabicDigits(String value) => value.split('').map((c) {
@@ -363,8 +382,8 @@ class S {
     'l11_q': 'إذا كان راتبك كل أربعة أسابيع، فكم راتبًا في السنة؟',
     'l11_a': 'ثلاثة عشر. اثنان وخمسون أسبوعًا هي ثلاثة عشر فترة من أربعة أسابيع، فشهر واحد في السنة يحمل راتبين.',
     'l12_t': 'دين بفائدة، محسوب شهرًا بشهر',
-    'l12_b': 'دين قدره ١٢٠٠٫٠٠ بفائدة ١٢ بالمئة سنويًا ودفعة ١١٠٫٠٠ شهريًا يُسدَّد في ١٢ شهرًا ويكلّف ٧٧٫١١ فائدة. تُحتسب الفائدة على الرصيد في أول كل شهر بواحد على اثني عشر من المعدل السنوي، ثم تُخصم الدفعة بعدها: هكذا يُعرض القسط الاستهلاكي عادة، وهي القراءة التي يستطيع الشخص مقارنتها بكشف حسابه. والمعدل الثابت على أصل الدين يُظهر رقمًا أصغر بكثير للدين نفسه، ولهذا تذكر شاشة الديون أي طريقة تستخدم قبل أن تعرض أي رقم.',
-    'l12_q': 'كم فائدة ١٢٠٠٫٠٠ بمعدل ١٢ بالمئة سنويًا ودفعة ١١٠٫٠٠ شهريًا؟',
+    'l12_b': 'دين قدره ١٬٢٠٠٫٠٠ بفائدة ١٢ بالمئة سنويًا ودفعة ١١٠٫٠٠ شهريًا يُسدَّد في ١٢ شهرًا ويكلّف ٧٧٫١١ فائدة. تُحتسب الفائدة على الرصيد في أول كل شهر بواحد على اثني عشر من المعدل السنوي، ثم تُخصم الدفعة بعدها: هكذا يُعرض القسط الاستهلاكي عادة، وهي القراءة التي يستطيع الشخص مقارنتها بكشف حسابه. والمعدل الثابت على أصل الدين يُظهر رقمًا أصغر بكثير للدين نفسه، ولهذا تذكر شاشة الديون أي طريقة تستخدم قبل أن تعرض أي رقم.',
+    'l12_q': 'كم فائدة ١٬٢٠٠٫٠٠ بمعدل ١٢ بالمئة سنويًا ودفعة ١١٠٫٠٠ شهريًا؟',
     'l12_a': '٧٧٫١١ على ١٢ شهرًا. والدفعة الأخيرة أصغر، ٦٧٫١١، لأن الرصيد قد نزل.',
   };
 }

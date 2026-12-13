@@ -38,18 +38,15 @@ void main() {
     for (final s in [en, ar]) {
       final body = s.t('l12_b');
       final answer = s.t('l12_a');
-      // The copy writes thousands with a comma; the money formatter does not.
-      // Read the copy the way a person does and compare the digits.
-      String flat(String text) => text.replaceAll(',', '');
-      expect(flat(body), contains(s.money(debt.principalCents)),
+      expect(body, contains(s.money(debt.principalCents)),
           reason: 'the principal the lesson states is not the one computed');
-      expect(flat(body), contains(s.money(debt.paymentCents)),
+      expect(body, contains(s.money(debt.paymentCents)),
           reason: 'the payment the lesson states is not the one computed');
       for (final text in [body, answer]) {
-        expect(flat(text), contains(s.money(p.interestCents)),
+        expect(text, contains(s.money(p.interestCents)),
             reason: 'the interest the lesson states is not the one computed');
       }
-      expect(flat(answer), contains(s.money(last)),
+      expect(answer, contains(s.money(last)),
           reason: 'the last payment the lesson states is not the one computed');
       // The rate as a whole percent, in each language's own digits.
       final rate = '${debt.annualBps ~/ 100}';

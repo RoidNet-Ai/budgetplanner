@@ -179,9 +179,18 @@ void moneyDigitsGuard() {
     final en = S('en');
     expect(ar.money(60000), '٦٠٠٫٠٠');
     expect(ar.money(-10000), '-١٠٠٫٠٠');
-    expect(ar.money(340000), '٣٤٠٠٫٠٠');
+    expect(ar.money(340000), '٣٬٤٠٠٫٠٠');
     expect(en.money(60000), '600.00');
     expect(en.money(-10000), '-100.00');
+    // Five figures is where grouping stops being decoration: 1234567 read as
+    // digits is a number a person has to count.
+    expect(en.money(1234567), '12,345.67');
+    expect(ar.money(1234567), '١٢٬٣٤٥٫٦٧');
+    expect(en.money(100000), '1,000.00');
+    expect(ar.money(100000), '١٬٠٠٠٫٠٠');
+    // The group separator is not the decimal separator, in either language.
+    expect(ar.money(1234567).contains('\u066C'), isTrue);
+    expect(ar.money(1234567).contains('\u066B'), isTrue);
     // The separator is the Arabic one, not a full stop: between Arabic-Indic
     // digits a full stop ends the sentence.
     expect(ar.money(60000).contains('\u066B'), isTrue);
