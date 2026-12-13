@@ -17,6 +17,7 @@ import 'package:budgetplanner/core/period.dart';
 import 'package:budgetplanner/core/store.dart';
 import 'package:budgetplanner/core/strings.dart';
 import 'package:budgetplanner/features/period_tab.dart';
+import 'package:budgetplanner/features/planner_tab.dart';
 
 Future<void> _font(String family, List<String> paths) async {
   final loader = FontLoader(family);
@@ -140,6 +141,39 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
       }
+    },
+  );
+
+  testWidgets(
+    'calculator frame in Arabic',
+    skip: Platform.environment['QA_SHOTS'] == null,
+    (tester) async {
+      const noto = '/usr/share/fonts/truetype/noto';
+      await _font('Roboto', [
+        '$noto/NotoSansArabic-Regular.ttf',
+        '$noto/NotoSansArabic-Bold.ttf',
+        '$noto/NotoSans-Regular.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+      ]);
+      await _font('MaterialIcons', [
+        '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      ]);
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(body: PlannerTab(s: S('ar'))),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await expectLater(
+        find.byType(PlannerTab),
+        matchesGoldenFile('goldens/calc-390.png'),
+      );
     },
   );
 }

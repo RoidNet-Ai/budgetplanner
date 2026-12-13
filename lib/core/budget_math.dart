@@ -2,8 +2,21 @@
 /// Exact integer arithmetic.
 library;
 
+/// Arabic-Indic digits and the Arabic decimal and thousands separators are
+/// accepted as well as Latin ones: a user typing ٣٠٠٠٫٠٠ must not be told the
+/// amount is invalid because the app only understands Latin digits.
+String _normalize(String text) {
+  final mapped = text.split('').map((c) {
+    final i = '٠١٢٣٤٥٦٧٨٩'.indexOf(c);
+    if (i >= 0) return '$i';
+    if (c == '\u066B' || c == '\u060C') return '.';
+    return c;
+  }).join();
+  return mapped.replaceAll('\u066C', '').replaceAll(',', '.');
+}
+
 int parseMoney(String text) {
-  final s = text.trim().replaceAll(',', '.');
+  final s = _normalize(text.trim());
   if (!RegExp(r'^\d{1,7}(\.\d{1,2})?$').hasMatch(s)) {
     throw ArgumentError('Two decimals');
   }
@@ -14,7 +27,7 @@ int parseMoney(String text) {
 
 /// Percent as hundredths of a percent: 12.5 -> 1250. Range 0 to 100.
 int parsePercent(String text) {
-  final s = text.trim().replaceAll(',', '.');
+  final s = _normalize(text.trim());
   if (!RegExp(r'^\d{1,3}(\.\d{1,2})?$').hasMatch(s)) {
     throw ArgumentError('Two decimals');
   }

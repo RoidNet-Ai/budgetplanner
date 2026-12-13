@@ -89,7 +89,7 @@ class _PlannerTabState extends State<PlannerTab> {
         Text(
           t(
             'Sample figures in one two-decimal currency. The 50/30/20 split is a teaching heuristic, not advice.',
-            'أرقام مثال بعملة واحدة من منزلتين. تقسيم 50/30/20 قاعدة تعليمية استرشادية لا نصيحة.',
+            'أرقام مثال بعملة واحدة من منزلتين. تقسيم ٥٠ و٣٠ و٢٠ قاعدة تعليمية استرشادية لا نصيحة.',
           ),
         ),
         const SizedBox(height: 16),
@@ -114,11 +114,11 @@ class _PlannerTabState extends State<PlannerTab> {
             badSum
                 ? t(
                     'The three percents must sum to exactly 100. Adjust one of them.',
-                    'يجب أن يجمع مجموع النسب الثلاث 100 بالضبط. عدل إحداها.',
+                    'يجب أن يجمع مجموع النسب الثلاث ١٠٠ بالضبط. عدل إحداها.',
                   )
                 : t(
                     'Income with up to two decimals, dot or comma, up to 9,999,999.99. Each percent runs from 0 to 100 with up to two decimals.',
-                    'الدخل بمنزلتين كحد أقصى بنقطة أو فاصلة حتى 9,999,999.99. كل نسبة من 0 إلى 100 بمنزلتين كحد أقصى.',
+                    'الدخل بمنزلتين كحد أقصى بنقطة أو فاصلة حتى ٩٩٩٩٩٩٩٫٩٩. كل نسبة من ٠ إلى ١٠٠ بمنزلتين كحد أقصى.',
                   ),
           )
         else ...[
@@ -131,20 +131,20 @@ class _PlannerTabState extends State<PlannerTab> {
                 children: [
                   Text(t('Estimate', 'التقدير'), style: style.titleLarge),
                   const SizedBox(height: 12),
-                  row(t('Needs', 'الحاجات'), money(p!.needsCents), style),
-                  row(t('Wants', 'الرغبات'), money(p!.wantsCents), style),
-                  row(t('Savings', 'الادخار'), money(p!.savingsCents), style),
+                  row(t('Needs', 'الحاجات'), widget.s.money(p!.needsCents), style),
+                  row(t('Wants', 'الرغبات'), widget.s.money(p!.wantsCents), style),
+                  row(t('Savings', 'الادخار'), widget.s.money(p!.savingsCents), style),
                   row(
                     t('Sum of the three', 'مجموع الثلاثة'),
-                    money(p!.sumCents),
+                    widget.s.money(p!.sumCents),
                     style,
                   ),
                   row(
                     t(
                       'Savings per year (12 months)',
-                      'الادخار السنوي (12 شهراً)',
+                      'الادخار السنوي (١٢ شهراً)',
                     ),
-                    money(p!.yearlySavingsCents),
+                    widget.s.money(p!.yearlySavingsCents),
                     style,
                   ),
                 ],

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:budgetplanner/core/budget_math.dart';
 import 'package:budgetplanner/core/period.dart';
 import 'package:budgetplanner/core/strings.dart';
 
@@ -182,5 +183,20 @@ void moneyDigitsGuard() {
     // digits a full stop ends the sentence.
     expect(ar.money(60000).contains('\u066B'), isTrue);
     expect(ar.money(60000).contains('.'), isFalse);
+  });
+}
+
+void arabicDigitsInputGuard() {
+  test('Arabic-Indic input parses to the same cents as Latin input', () {
+    expect(parseMoney('٣٠٠٠٫٠٠'), parseMoney('3000.00'));
+    expect(parseMoney('٣٠٠٠٫٠٠'), 300000);
+    expect(parseMoney('١٢٥'), 12500);
+    expect(parsePercent('٥٠'), 5000);
+    expect(parsePercent('١٢٫٥'), 1250);
+    // U+066C thousands separator and the Arabic comma are accepted too.
+    expect(parseMoney('٣٬٠٠٠٫٥٠'), 300050);
+    expect(parseMoney('١٢،٥'), 1250);
+    // Latin input still works unchanged.
+    expect(parseMoney('3000,00'), 300000);
   });
 }
