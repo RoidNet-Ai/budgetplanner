@@ -5,6 +5,7 @@ import '../core/paydays.dart';
 import '../core/period.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
+import 'debts_page.dart';
 import 'paydays_page.dart';
 
 /// The pay-period screen: what this period plans, what it has spent, and what
@@ -273,6 +274,16 @@ class _PeriodTabState extends State<PeriodTab> {
       'count': s.rtl ? _arabicDigits(days.length) : '${days.length}',
       'dates': days.map(label).join(s.rtl ? ' و' : ', '),
     });
+  }
+
+  Future<void> openDebts() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => DebtsPage(store: widget.store, s: s),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {});
   }
 
   Future<void> openPaydays() async {
@@ -699,6 +710,12 @@ class _PeriodTabState extends State<PeriodTab> {
           onPressed: addEntry,
           icon: const Icon(Icons.add),
           label: Text(s.t('add_spending')),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: openDebts,
+          icon: const Icon(Icons.account_balance_outlined),
+          label: Text(s.t('debts_open')),
         ),
         const SizedBox(height: 16),
         historyCard(theme),

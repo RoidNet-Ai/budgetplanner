@@ -13,9 +13,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:budgetplanner/core/paydays.dart';
+import 'package:budgetplanner/core/debt.dart';
 import 'package:budgetplanner/core/period.dart';
 import 'package:budgetplanner/core/store.dart';
 import 'package:budgetplanner/core/strings.dart';
+import 'package:budgetplanner/features/debts_page.dart';
 import 'package:budgetplanner/features/paydays_page.dart';
 import 'package:budgetplanner/main.dart';
 
@@ -189,6 +191,63 @@ void main() {
       await expectLater(
         find.byType(PaydaysPage),
         matchesGoldenFile('goldens/schedule-fourweekly-390.png'),
+      );
+    },
+  );
+
+  testWidgets(
+    'the debts screen in Arabic',
+    skip: Platform.environment['QA_SHOTS'] == null,
+    (tester) async {
+      const noto = '/usr/share/fonts/truetype/noto';
+      await _font('Roboto', [
+        '$noto/NotoSansArabic-Regular.ttf',
+        '$noto/NotoSansArabic-Bold.ttf',
+      ]);
+      await _font('LatinFallback', [
+        '$noto/NotoSans-Regular.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+      ]);
+      await _font('MaterialIcons', [
+        '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      ]);
+      SharedPreferences.setMockInitialValues({'locale': 'ar', 'payday': 25});
+      final store = await Store.open();
+      await store.setDebts(const [
+        // The worked example: 1,200.00 at 12% paying 110.00.
+        Debt(
+          id: 'd1',
+          name: 'سيارة',
+          principalCents: 120000,
+          annualBps: 1200,
+          paymentCents: 11000,
+        ),
+        // A payment that only covers the interest.
+        Debt(
+          id: 'd2',
+          name: 'بطاقة',
+          principalCents: 1000000,
+          annualBps: 1200,
+          paymentCents: 10000,
+        ),
+      ]);
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        BudgetPlanner(store: store, themeOverride: _theme()),
+      );
+      await tester.pumpAndSettle();
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.push(
+        MaterialPageRoute(
+          builder: (_) => DebtsPage(store: store, s: S('ar')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(DebtsPage),
+        matchesGoldenFile('goldens/debts-390.png'),
       );
     },
   );

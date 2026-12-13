@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config.dart';
+import 'debt.dart';
 import 'paydays.dart';
 import 'period.dart';
 
@@ -227,6 +228,20 @@ class Store {
     }
     await _p.setString('paySchedule', jsonEncode(v.toJson()));
   }
+
+  /// The debts the person is paying off. Empty until they add one: a guessed
+  /// balance would be a number about their life that they never gave.
+  List<Debt> get debts {
+    final raw = _p.getString('debts');
+    if (raw == null) return const [];
+    final list = jsonDecode(raw) as List<dynamic>;
+    return [
+      for (final e in list) Debt.fromJson(e as Map<String, Object?>),
+    ];
+  }
+
+  Future<void> setDebts(List<Debt> v) =>
+      _p.setString('debts', jsonEncode([for (final d in v) d.toJson()]));
 
   /// Paydays the person marked as a bonus, by date. A label, not money: nothing
   /// is added to or taken from any category by marking one.

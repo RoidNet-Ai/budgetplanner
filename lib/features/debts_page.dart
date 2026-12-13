@@ -1,0 +1,278 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/budget_math.dart';
+import '../core/debt.dart';
+import '../core/store.dart';
+import '../core/strings.dart';
+
+/// The debts the person is paying off, and what the interest costs.
+///
+/// The arithmetic is in core/debt.dart and the convention is stated on this
+/// screen: interest once a month on the balance at the start of the month, at
+/// one twelfth of the annual rate, payment off after it. A flat rate quoted on
+/// the original principal gives a much smaller number, so a screen that did not
+/// say which it uses would be misleading whichever one it picked.
+class DebtsPage extends StatefulWidget {
+  const DebtsPage({super.key, required this.store, required this.s});
+  final Store store;
+  final S s;
+
+  @override
+  State<DebtsPage> createState() => _DebtsPageState();
+}
+
+class _DebtsPageState extends State<DebtsPage> {
+  late List<Debt> debts = widget.store.debts;
+
+  S get s => widget.s;
+
+  String fmt(int cents) => s.money(cents);
+
+  /// Months in words, agreeing with the number in Arabic.
+  String monthsLine(int n) => s.rtl
+      ? s.arabicCount(
+          n,
+          one: s.t('debt_month_one'),
+          two: s.t('debt_month_two'),
+          few: s.t('debt_month_few'),
+          many: s.t('debt_month_many'),
+        )
+      : '$n ${s.t('debt_month_few').replaceAll('{count}', '').trim()}';
+
+  Future<void> save(List<Debt> next) async {
+    await widget.store.setDebts(next);
+    if (!mounted) return;
+    setState(() => debts = next);
+  }
+
+  Future<void> edit(Debt? existing) async {
+    final name = TextEditingController(text: existing?.name ?? '');
+    final principal = TextEditingController(
+      text: existing == null ? '' : fmt(existing.principalCents),
+    );
+    final rate = TextEditingController(
+      text: existing == null
+          ? ''
+          : (existing.annualBps / 100).toStringAsFixed(2),
+    );
+    final payment = TextEditingController(
+      text: existing == null ? '' : fmt(existing.paymentCents),
+    );
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.t(existing == null ? 'add_debt' : 'edit_debt')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                key: const ValueKey('debtName'),
+                controller: name,
+                decoration: InputDecoration(labelText: s.t('debt_name')),
+              ),
+              TextField(
+                key: const ValueKey('debtPrincipal'),
+                controller: principal,
+                textDirection: TextDirection.ltr,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: s.t('debt_principal'),
+                  hintText: '0.00',
+                ),
+              ),
+              TextField(
+                key: const ValueKey('debtRate'),
+                controller: rate,
+                textDirection: TextDirection.ltr,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: s.t('debt_rate'),
+                  hintText: '12.00',
+                ),
+              ),
+              TextField(
+                key: const ValueKey('debtPayment'),
+                controller: payment,
+                textDirection: TextDirection.ltr,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: s.t('debt_payment'),
+                  hintText: '0.00',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(s.t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(s.t('save')),
+          ),
+        ],
+      ),
+    );
+    if (saved != true || !mounted) return;
+    int principalCents;
+    int paymentCents;
+    int bps;
+    try {
+      principalCents = parseMoney(principal.text);
+      paymentCents = parseMoney(payment.text);
+      bps = parsePercent(rate.text);
+    } catch (_) {
+      return;
+    }
+    final label = name.text.trim();
+    if (label.isEmpty || principalCents <= 0 || paymentCents <= 0) return;
+    final debt = Debt(
+      id: existing?.id ?? 'debt${DateTime.now().microsecondsSinceEpoch}',
+      name: label,
+      principalCents: principalCents,
+      annualBps: bps,
+      paymentCents: paymentCents,
+    );
+    final next = existing == null
+        ? [...debts, debt]
+        : [
+            for (final d in debts)
+              if (d.id == existing.id) debt else d,
+          ];
+    await save(next);
+  }
+
+  Future<void> delete(Debt debt) async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(debt.name),
+        content: Text(s.t('delete_debt')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(s.t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(s.t('save')),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    await save([for (final d in debts) if (d.id != debt.id) d]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(s.t('debts_title'))),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            Text(s.t('debts_intro'), style: theme.textTheme.bodySmall),
+            const SizedBox(height: 12),
+            if (debts.isEmpty)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(s.t('no_debts')),
+                ),
+              )
+            else
+              for (final debt in debts)
+                Card(
+                  key: ValueKey('debt-${debt.id}'),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                debt.name,
+                                style: theme.textTheme.titleMedium,
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: s.t('edit_debt'),
+                              icon: const Icon(Icons.edit_outlined, size: 20),
+                              onPressed: () => edit(debt),
+                            ),
+                            IconButton(
+                              tooltip: s.t('delete_debt'),
+                              icon: const Icon(Icons.delete_outline, size: 20),
+                              onPressed: () => delete(debt),
+                            ),
+                          ],
+                        ),
+                        Text(s.f('debt_owed', {
+                          'amount': fmt(debt.principalCents),
+                        })),
+                        Text(
+                          s.f('debt_rate_line', {
+                            // money() takes hundredths, and basis points are
+                            // hundredths of a percent: 1200 reads 12.00 with
+                            // the separator this locale writes.
+                            'rate': s.money(debt.annualBps),
+                            'payment': fmt(debt.paymentCents),
+                          }),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 6),
+                        ..._verdict(theme, debt),
+                      ],
+                    ),
+                  ),
+                ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: () => edit(null),
+              icon: const Icon(Icons.add),
+              label: Text(s.t('add_debt')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _verdict(ThemeData theme, Debt debt) {
+    final plan = payoff(debt);
+    if (plan.neverClears) {
+      return [
+        Text(
+          s.f('debt_never_clears', {
+            'interest': fmt(monthlyInterest(debt.principalCents, debt.annualBps)),
+          }),
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.error,
+          ),
+        ),
+      ];
+    }
+    return [
+      Text(
+        s.f('debt_payoff', {
+          'months': monthsLine(plan.months),
+          'interest': fmt(plan.interestCents),
+        }),
+        style: theme.textTheme.bodyMedium,
+      ),
+    ];
+  }
+}
