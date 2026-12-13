@@ -13,9 +13,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:budgetplanner/core/paydays.dart';
 import 'package:budgetplanner/core/period.dart';
 import 'package:budgetplanner/core/store.dart';
 import 'package:budgetplanner/core/strings.dart';
+import 'package:budgetplanner/features/paydays_page.dart';
 import 'package:budgetplanner/features/period_tab.dart';
 import 'package:budgetplanner/features/planner_tab.dart';
 
@@ -160,6 +162,13 @@ void main() {
         true,
       );
 
+      // A four-weekly schedule, so the period on screen holds two paydays:
+      // 26 November and 24 December. This is the case a person paid every
+      // fourth Friday faces once a year and the monthly screen could not show.
+      await store.setPaySchedule(
+        PaySchedule.fourWeekly(DateTime(2026, 10, 29)),
+      );
+
       final s = S('ar');
       for (final width in [390.0, 320.0]) {
         tester.view.physicalSize = Size(width * 3, 844 * 3);
@@ -237,6 +246,90 @@ void main() {
       await expectLater(
         find.byType(PlannerTab),
         matchesGoldenFile('goldens/calc-390.png'),
+      );
+    },
+  );
+
+  testWidgets(
+    'next paydays frame',
+    skip: Platform.environment['QA_SHOTS'] == null,
+    (tester) async {
+      const noto = '/usr/share/fonts/truetype/noto';
+      await _font('Roboto', [
+        '$noto/NotoSansArabic-Regular.ttf',
+        '$noto/NotoSansArabic-Bold.ttf',
+      ]);
+      await _font('LatinFallback', [
+        '$noto/NotoSans-Regular.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+      ]);
+      await _font('MaterialIcons', [
+        '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      ]);
+      SharedPreferences.setMockInitialValues({'locale': 'ar', 'payday': 25});
+      final store = await Store.open();
+      await store.setPaySchedule(
+        PaySchedule.fourWeekly(DateTime(2026, 10, 29)),
+      );
+      await store.setCategories([
+        const Category(
+          id: 'home',
+          nameEn: 'Home and bills',
+          nameAr: 'البيت والفواتير',
+          plannedCents: 180000,
+        ),
+        const Category(
+          id: 'saving',
+          nameEn: 'Saving',
+          nameAr: 'الادخار',
+          plannedCents: 40000,
+        ),
+      ]);
+      await store.setBills([
+        const Bill(
+          id: 'rent',
+          nameEn: 'Rent',
+          nameAr: 'الإيجار',
+          categoryId: 'home',
+          cents: 180000,
+          dayOfMonth: 26,
+        ),
+        const Bill(
+          id: 'phone',
+          nameEn: 'Phone',
+          nameAr: 'الهاتف',
+          categoryId: 'home',
+          cents: 4500,
+          dayOfMonth: 5,
+        ),
+      ]);
+      // The second payday is marked as the bonus, so the frame shows the label.
+      await store.setBonusPayday(
+        DateTime(2026, 12, 24),
+        categoryId: 'saving',
+        bonus: true,
+      );
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            fontFamily: 'Roboto',
+            fontFamilyFallback: const ['LatinFallback'],
+          ),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: PaydaysPage(store: store, s: S('ar'), today: DateTime.now()),
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await expectLater(
+        find.byType(PaydaysPage),
+        matchesGoldenFile('goldens/paydays-390.png'),
       );
     },
   );

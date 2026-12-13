@@ -4,6 +4,7 @@ import '../core/budget_math.dart';
 import '../core/period.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
+import 'paydays_page.dart';
 
 /// The pay-period screen: what this period plans, what it has spent, and what
 /// is left, category by category.
@@ -210,6 +211,41 @@ class _PeriodTabState extends State<PeriodTab> {
     if (parsed == null) return;
     setState(() => payday = clampPayday(parsed));
     await save();
+  }
+
+  /// The sentence about paydays in the period on screen.
+  String paydayLine() {
+    final schedule = widget.store.paySchedule;
+    final days = schedule.paydaysBetween(view.start, view.end);
+    String label(DateTime d) => _dateLabel(d);
+    if (days.isEmpty) {
+      final next = schedule.nextOnOrAfter(view.start);
+      return s.f('paydays_none', {'date': label(next)});
+    }
+    if (days.length == 1) {
+      return s.f('paydays_one', {'date': label(days.first)});
+    }
+    if (days.length == 2) {
+      return s.f('paydays_two', {
+        'date': label(days.first),
+        'second': label(days.last),
+      });
+    }
+    return s.f('paydays_more', {
+      'count': s.rtl ? _arabicDigits(days.length) : '${days.length}',
+      'dates': days.map(label).join(s.rtl ? ' و' : ', '),
+    });
+  }
+
+  Future<void> openPaydays() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            PaydaysPage(store: widget.store, s: s, today: DateTime.now()),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {});
   }
 
   /// The periods behind the one on screen, with the newest last.
@@ -484,6 +520,25 @@ class _PeriodTabState extends State<PeriodTab> {
                       }),
                     ),
                   ),
+                  // How many paydays land in this period, and which. A person
+                  // paid every four weeks has one period a year with two, and
+                  // nothing else on this screen could show them that.
+                  InkWell(
+                    onTap: openPaydays,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        paydayLine(),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -726,9 +781,11 @@ class _PeriodTabState extends State<PeriodTab> {
       'ديسمبر',
     ];
     final day = s.rtl ? _arabicDigits(d.day) : '${d.day}';
+    // A date is one unit: a non-breaking space keeps the day and its month
+    // together when the line wraps, which a narrow phone will otherwise do.
     return s.rtl
-        ? '$day ${monthsAr[d.month - 1]}'
-        : '$day ${monthsEn[d.month - 1]}';
+        ? '$day\u00A0${monthsAr[d.month - 1]}'
+        : '$day\u00A0${monthsEn[d.month - 1]}';
   }
 }
 

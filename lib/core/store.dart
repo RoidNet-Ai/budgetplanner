@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config.dart';
+import 'paydays.dart';
 import 'period.dart';
 
 /// On-device settings. Nothing leaves the phone.
@@ -59,6 +60,57 @@ class Store {
 
   Future<void> setBills(List<Bill> v) =>
       _p.setString('bills', jsonEncode([for (final b in v) b.toJson()]));
+
+  /// How the person is paid. Defaults to the period's own payday day, so an
+  /// app that has never been told still answers sensibly.
+  PaySchedule get paySchedule {
+    final raw = _p.getString('paySchedule');
+    if (raw == null) return PaySchedule.monthly(paydayDay);
+    return PaySchedule.fromJson(jsonDecode(raw) as Map<String, Object?>);
+  }
+
+  Future<void> setPaySchedule(PaySchedule v) =>
+      _p.setString('paySchedule', jsonEncode(v.toJson()));
+
+  /// Paydays the person marked as a bonus, by date. A label, not money: nothing
+  /// is added to or taken from any category by marking one.
+  Set<String> get bonusPaydays =>
+      (_p.getStringList('bonusPaydays') ?? const <String>[]).toSet();
+
+  /// The category a bonus payday was put towards, by date, for the person's own
+  /// reference. No amount is written anywhere.
+  Map<String, String> get bonusTargets {
+    final raw = _p.getString('bonusTargets');
+    if (raw == null) return const {};
+    return (jsonDecode(raw) as Map).map(
+      (k, v) => MapEntry(k as String, v as String),
+    );
+  }
+
+  Future<void> setBonusPayday(
+    DateTime payday, {
+    required String categoryId,
+    required bool bonus,
+  }) async {
+    final key = _dateKey(payday);
+    final days = bonusPaydays;
+    final targets = Map<String, String>.from(bonusTargets);
+    if (bonus) {
+      days.add(key);
+      targets[key] = categoryId;
+    } else {
+      days.remove(key);
+      targets.remove(key);
+    }
+    await _p.setStringList('bonusPaydays', days.toList());
+    await _p.setString('bonusTargets', jsonEncode(targets));
+  }
+
+  static String _dateKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-'
+      '${d.day.toString().padLeft(2, '0')}';
+
+  static String bonusKey(DateTime d) => _dateKey(d);
 
   /// Bills marked paid, keyed by the period they were paid in, so the same bill
   /// comes back unpaid in the next period.
