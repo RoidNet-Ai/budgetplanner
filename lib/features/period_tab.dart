@@ -28,6 +28,7 @@ class _PeriodTabState extends State<PeriodTab> {
   late int payday = widget.store.paydayDay;
   late List<Bill> bills = widget.store.bills;
   late Set<String> paidBills = widget.store.paidBills;
+  late PlanBook plans = widget.store.plans;
 
   /// The period on screen, moved by the arrows.
   late DateTime cursor = DateTime.now();
@@ -39,6 +40,7 @@ class _PeriodTabState extends State<PeriodTab> {
     entries: entries,
     paydayDay: payday,
     anyDay: cursor,
+    plans: plans,
   );
 
   Future<void> save() async {
@@ -54,9 +56,7 @@ class _PeriodTabState extends State<PeriodTab> {
 
   Future<void> editPlan(CategoryLine line) async {
     final controller = TextEditingController(
-      text: line.category.plannedCents == 0
-          ? ''
-          : fmt(line.category.plannedCents),
+      text: line.plannedCents == 0 ? '' : fmt(line.plannedCents),
     );
     final value = await showDialog<String>(
       context: context,
@@ -93,13 +93,16 @@ class _PeriodTabState extends State<PeriodTab> {
           .showSnackBar(SnackBar(content: Text(s.t('two_decimals'))));
       return;
     }
-    setState(() {
-      categories = [
-        for (final c in categories)
-          c.id == line.category.id ? c.copyWith(plannedCents: cents) : c,
-      ];
-    });
-    await save();
+    // Written against the period on screen, not against the category: a plan
+    // set while looking at an older period belongs to that period, and later
+    // periods inherit it until they are given one of their own.
+    await widget.store.setPlan(
+      line.category.id,
+      view.start,
+      cents: cents,
+    );
+    if (!mounted) return;
+    setState(() => plans = widget.store.plans);
   }
 
   /// The date a new entry is recorded on.
@@ -284,6 +287,7 @@ class _PeriodTabState extends State<PeriodTab> {
     paydayDay: payday,
     anyDay: cursor,
     count: 6,
+    plans: plans,
   );
 
   /// The bills that fall inside the period on screen, earliest first.
@@ -644,7 +648,7 @@ class _PeriodTabState extends State<PeriodTab> {
                 children: [
                   Text(
                     s.f('line_plan', {
-                      'planned': fmt(line.category.plannedCents),
+                      'planned': fmt(line.plannedCents),
                     }),
                   ),
                   Text(s.f('line_spent', {'spent': fmt(line.spentCents)})),

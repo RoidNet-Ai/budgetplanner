@@ -80,6 +80,55 @@ class Category {
   );
 }
 
+/// What each category planned for each period.
+///
+/// A plan used to be one number per category, shared by every period, so a
+/// person could not plan 900 this month and 700 the next without rewriting the
+/// plan for every period they had ever had. A plan now belongs to a period.
+///
+/// A period with no plan of its own inherits the most recent one before it,
+/// which is what makes a plan set once keep applying until it is changed, and
+/// what makes the periods before the first plan keep reading the number they
+/// were showing.
+class PlanBook {
+  const PlanBook(this.byPeriod);
+
+  /// Keyed by [planKey]: category id and the first day of the period.
+  final Map<String, int> byPeriod;
+
+  static String keyFor(String categoryId, DateTime periodStart) =>
+      '$categoryId@${periodStart.year}-'
+      '${periodStart.month.toString().padLeft(2, '0')}-'
+      '${periodStart.day.toString().padLeft(2, '0')}';
+
+  /// The plan for [categoryId] in the period that starts at [periodStart]:
+  /// its own if it has one, otherwise the most recent earlier one, otherwise
+  /// [fallback].
+  int planFor(
+    String categoryId,
+    DateTime periodStart, {
+    required int fallback,
+    required DateTime Function(DateTime) previousPeriod,
+  }) {
+    var cursor = periodStart;
+    for (var step = 0; step < 600; step++) {
+      final value = byPeriod[keyFor(categoryId, cursor)];
+      if (value != null) return value;
+      cursor = previousPeriod(cursor);
+    }
+    return fallback;
+  }
+
+  PlanBook withPlan(String categoryId, DateTime periodStart, int cents) =>
+      PlanBook({...byPeriod, keyFor(categoryId, periodStart): cents});
+
+  Map<String, Object?> toJson() => Map<String, Object?>.from(byPeriod);
+
+  static PlanBook fromJson(Map<String, Object?> json) => PlanBook({
+    for (final e in json.entries) e.key: (e.value as num).toInt(),
+  });
+}
+
 /// Money spent in a category on a date.
 class Entry {
   const Entry({
@@ -113,18 +162,23 @@ class Entry {
 class CategoryLine {
   const CategoryLine({
     required this.category,
+    required this.plannedCents,
     required this.carriedCents,
     required this.spentCents,
   });
 
   final Category category;
 
+  /// Planned for this period. It is the period's own plan when the person set
+  /// one, otherwise the most recent plan before it.
+  final int plannedCents;
+
   /// Balance carried in from the previous period, positive or negative.
   final int carriedCents;
   final int spentCents;
 
   /// What the category started this period with.
-  int get startCents => carriedCents + category.plannedCents;
+  int get startCents => carriedCents + plannedCents;
 
   /// What is left. Negative means the category is overspent.
   int get availableCents => startCents - spentCents;
@@ -145,7 +199,7 @@ class PeriodView {
   final List<CategoryLine> lines;
 
   int get plannedCents =>
-      lines.fold(0, (sum, line) => sum + line.category.plannedCents);
+      lines.fold(0, (sum, line) => sum + line.plannedCents);
   int get spentCents => lines.fold(0, (sum, line) => sum + line.spentCents);
   int get carriedCents => lines.fold(0, (sum, line) => sum + line.carriedCents);
   int get availableCents =>
@@ -175,9 +229,20 @@ PeriodView buildPeriod({
   required List<Entry> entries,
   required int paydayDay,
   required DateTime anyDay,
+  PlanBook? plans,
 }) {
   final start = periodStart(anyDay, paydayDay);
   final end = periodEnd(start, paydayDay);
+  DateTime previous(DateTime d) =>
+      periodStart(DateTime(d.year, d.month - 1, d.day), paydayDay);
+  int planAt(String categoryId, DateTime periodStartOf) =>
+      plans?.planFor(
+        categoryId,
+        periodStartOf,
+        fallback: _fallback(categories, categoryId),
+        previousPeriod: previous,
+      ) ??
+      _fallback(categories, categoryId);
 
   final lines = <CategoryLine>[];
   for (final category in categories) {
@@ -189,9 +254,11 @@ PeriodView buildPeriod({
         carried -= entry.cents;
       }
     }
-    // Every earlier period that started before this one also planned money.
-    final earlierPeriods = _periodsBefore(start, paydayDay, entries);
-    carried += earlierPeriods * category.plannedCents;
+    // Every earlier period that started before this one also planned money,
+    // each at its own plan rather than at today's.
+    for (final earlier in _earlierStarts(start, paydayDay, entries)) {
+      carried += planAt(category.id, earlier);
+    }
 
     final spent = entries
         .where(
@@ -205,6 +272,7 @@ PeriodView buildPeriod({
     lines.add(
       CategoryLine(
         category: category,
+        plannedCents: planAt(category.id, start),
         carriedCents: carried,
         spentCents: spent,
       ),
@@ -219,21 +287,35 @@ PeriodView buildPeriod({
 /// Counted from the earliest entry, so a new app with no history plans nothing
 /// for periods that never happened. With no entries there are no earlier
 /// periods and every category starts at zero.
-int _periodsBefore(DateTime start, int paydayDay, List<Entry> entries) {
-  if (entries.isEmpty) return 0;
+List<DateTime> _earlierStarts(
+  DateTime start,
+  int paydayDay,
+  List<Entry> entries,
+) {
+  if (entries.isEmpty) return const [];
   var earliest = entries.first.date;
   for (final entry in entries) {
     if (entry.date.isBefore(earliest)) earliest = entry.date;
   }
   final firstStart = periodStart(earliest, paydayDay);
-  var count = 0;
+  final starts = <DateTime>[];
   var cursor = firstStart;
   while (cursor.isBefore(start)) {
-    count++;
+    starts.add(cursor);
     cursor = periodEnd(cursor, paydayDay);
-    if (count > 600) break; // fifty years of periods is a corrupt date
+    if (starts.length > 600) break; // fifty years of periods is a corrupt date
   }
-  return count;
+  return starts;
+}
+
+/// The plan a category carries when it has never been given one for a period:
+/// the number on the category itself, which is what every period read before
+/// plans belonged to periods.
+int _fallback(List<Category> categories, String categoryId) {
+  for (final c in categories) {
+    if (c.id == categoryId) return c.plannedCents;
+  }
+  return 0;
 }
 
 /// A bill that comes back every month: rent, electricity, a phone plan.
@@ -343,6 +425,7 @@ List<PeriodView> periodHistory({
   required int paydayDay,
   required DateTime anyDay,
   int count = 6,
+  PlanBook? plans,
 }) {
   if (count < 1) return const [];
   final newest = periodStart(anyDay, paydayDay);
@@ -362,6 +445,7 @@ List<PeriodView> periodHistory({
         entries: entries,
         paydayDay: paydayDay,
         anyDay: start,
+        plans: plans,
       ),
   ];
   // Drop the periods that end before the first recorded spending. A plan with

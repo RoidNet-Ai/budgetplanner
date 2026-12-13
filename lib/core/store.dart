@@ -53,6 +53,62 @@ class Store {
   Future<void> setCategories(List<Category> v) =>
       _p.setString('categories', jsonEncode([for (final c in v) c.toJson()]));
 
+  /// The plan each category made for each period.
+  ///
+  /// On first read, the single number each category used to carry is migrated:
+  /// it becomes the plan for the period the person is in, and every period from
+  /// the first recorded spending to that one gets its own entry with the same
+  /// number. Nothing a person has already seen moves, which is the only
+  /// acceptable outcome for a migration of money.
+  PlanBook get plans {
+    final raw = _p.getString('plans');
+    if (raw != null) {
+      return PlanBook.fromJson(jsonDecode(raw) as Map<String, Object?>);
+    }
+    final migrated = _migratedPlans();
+    _p.setString('plans', jsonEncode(migrated.toJson()));
+    return migrated;
+  }
+
+  PlanBook _migratedPlans() {
+    final book = <String, int>{};
+    final now = DateTime.now();
+    final current = periodStart(now, paydayDay);
+    final starts = <DateTime>[];
+    final entries = this.entries;
+    if (entries.isNotEmpty) {
+      var earliest = entries.first.date;
+      for (final e in entries) {
+        if (e.date.isBefore(earliest)) earliest = e.date;
+      }
+      var cursor = periodStart(earliest, paydayDay);
+      var guard = 0;
+      while (!cursor.isAfter(current) && guard < 600) {
+        starts.add(cursor);
+        cursor = periodEnd(cursor, paydayDay);
+        guard++;
+      }
+    }
+    if (!starts.contains(current)) starts.add(current);
+    for (final c in categories) {
+      for (final start in starts) {
+        book[PlanBook.keyFor(c.id, start)] = c.plannedCents;
+      }
+    }
+    return PlanBook(book);
+  }
+
+  /// Set one category's plan for one period. Later periods inherit it until
+  /// they are given a plan of their own; earlier periods are untouched.
+  Future<void> setPlan(
+    String categoryId,
+    DateTime periodStart, {
+    required int cents,
+  }) async {
+    final next = plans.withPlan(categoryId, periodStart, cents);
+    await _p.setString('plans', jsonEncode(next.toJson()));
+  }
+
   List<Entry> get entries {
     final raw = _p.getString('entries');
     if (raw == null) return const [];
