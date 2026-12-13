@@ -57,6 +57,7 @@ jobs:
           name: appbundle
           path: build/app/outputs/bundle/release/app-release.aab
 
+
   emulator:
     # Every push and dispatch boots a device, launches the app and keeps a frame.
     # Gated behind a flag this job reported green while nothing ran, which is the
@@ -106,28 +107,21 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          # This runner hands every line of the script to its own shell, so a
+          # multi-line loop or a variable set on one line and read on the next
+          # dies with a syntax error. Keep each line self-contained.
           script: |
             set -u
             mkdir -p build/emulator-shots
             adb install -r build/app/outputs/flutter-apk/app-debug.apk
-            adb shell am start -W -n com.roidnet.budgetplanner/.MainActivity || true
-            # Wait for the app to own the window; a device that never shows the
-            # app is the failure this lane is here to catch, so it is fatal.
-            focused=no
-            for _ in $(seq 1 30); do
-              if adb shell dumpsys window | grep -q 'mCurrentFocus.*com.roidnet.budgetplanner'; then
-                focused=yes; break
-              fi
-              sleep 2
-            done
-            sleep 5
+            adb shell am start -n com.roidnet.budgetplanner/.MainActivity || true
+            sleep 12
             adb exec-out screencap -p > build/emulator-shots/01_home.png
             adb shell input swipe 540 1800 540 700 300 || true
             sleep 3
             adb exec-out screencap -p > build/emulator-shots/02_after_swipe.png
             adb shell dumpsys window | grep -m1 mCurrentFocus || true
-            echo "focused=${focused}"
-            [ "${focused}" = "yes" ] || { echo "the app never came to the foreground"; exit 1; }
+            for i in $(seq 1 20); do adb shell dumpsys window | grep -q "mCurrentFocus.*budgetplanner" && exit 0; sleep 2; done; echo "the app never came to the foreground"; exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
