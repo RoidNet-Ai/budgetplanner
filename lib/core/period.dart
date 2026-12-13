@@ -235,3 +235,98 @@ int _periodsBefore(DateTime start, int paydayDay, List<Entry> entries) {
   }
   return count;
 }
+
+/// A bill that comes back every month: rent, electricity, a phone plan.
+///
+/// A pay period does not line up with a calendar month, so a bill has to be
+/// placed inside the period rather than assumed to belong to it. With a payday
+/// of the 25th, the period runs 25 August to 25 September, and a bill due on
+/// the 5th belongs to the September side of that period while a bill due on the
+/// 26th belongs to the August side. Placing both in the first month would put
+/// half of every household's bills in the wrong period.
+class Bill {
+  const Bill({
+    required this.id,
+    required this.nameEn,
+    required this.nameAr,
+    required this.categoryId,
+    required this.cents,
+    required this.dayOfMonth,
+  });
+
+  final String id;
+  final String nameEn;
+  final String nameAr;
+  final String categoryId;
+  final int cents;
+
+  /// The day the bill falls due, 1 to 31. A month too short for it uses that
+  /// month's last day, which is how a bill on the 31st behaves in February.
+  final int dayOfMonth;
+
+  String name(String locale) => locale == 'ar' ? nameAr : nameEn;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'en': nameEn,
+    'ar': nameAr,
+    'cat': categoryId,
+    'cents': cents,
+    'day': dayOfMonth,
+  };
+
+  static Bill fromJson(Map<String, Object?> json) => Bill(
+    id: json['id'] as String,
+    nameEn: json['en'] as String,
+    nameAr: json['ar'] as String,
+    categoryId: json['cat'] as String,
+    cents: json['cents'] as int,
+    dayOfMonth: (json['day'] as int).clamp(1, 31),
+  );
+}
+
+/// The last day of the month that holds [date].
+int _lastDayOfMonth(DateTime date) => DateTime(date.year, date.month + 1, 0).day;
+
+/// The date [bill] falls due inside the period that starts at [start].
+///
+/// The day is clamped to the length of the month it lands in, so the answer is
+/// always a real date and never rolls into the next month.
+DateTime billDueIn(Bill bill, DateTime start) {
+  final day = bill.dayOfMonth.clamp(1, 31);
+  DateTime placeIn(DateTime month) {
+    final last = _lastDayOfMonth(month);
+    return DateTime(month.year, month.month, day.clamp(1, last));
+  }
+
+  final inStartMonth = placeIn(start);
+  if (!inStartMonth.isBefore(start)) return inStartMonth;
+  return placeIn(DateTime(start.year, start.month + 1, 1));
+}
+
+/// A bill and the date it falls due in one period.
+class DueBill {
+  const DueBill(this.bill, this.due);
+  final Bill bill;
+  final DateTime due;
+}
+
+/// Every bill of the period that starts at [start], earliest first.
+///
+/// A bill due on the payday itself belongs to the period that starts that day,
+/// not to the one that just ended: the money that pays it arrived that morning.
+List<DueBill> billsDueIn(
+  DateTime start,
+  int paydayDay,
+  List<Bill> bills,
+) {
+  final end = periodEnd(start, paydayDay);
+  final due = <DueBill>[];
+  for (final bill in bills) {
+    final date = billDueIn(bill, start);
+    if (!date.isBefore(end)) continue;
+    due.add(DueBill(bill, date));
+  }
+  due.sort((a, b) => a.due.compareTo(b.due));
+  return due;
+}

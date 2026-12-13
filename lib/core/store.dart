@@ -47,6 +47,37 @@ class Store {
 
   Future<void> setEntries(List<Entry> v) =>
       _p.setString('entries', jsonEncode([for (final e in v) e.toJson()]));
+
+  /// Bills that come back every month. Empty until the person adds one: a
+  /// guessed rent would be a number about their life that they never gave.
+  List<Bill> get bills {
+    final raw = _p.getString('bills');
+    if (raw == null) return const [];
+    final list = jsonDecode(raw) as List<dynamic>;
+    return list.map((e) => Bill.fromJson(e as Map<String, Object?>)).toList();
+  }
+
+  Future<void> setBills(List<Bill> v) =>
+      _p.setString('bills', jsonEncode([for (final b in v) b.toJson()]));
+
+  /// Bills marked paid, keyed by the period they were paid in, so the same bill
+  /// comes back unpaid in the next period.
+  Set<String> get paidBills =>
+      (_p.getStringList('paidBills') ?? const <String>[]).toSet();
+
+  static String paidKey(DateTime periodStart, String billId) =>
+      '${periodStart.year}-${periodStart.month}-$billId';
+
+  Future<void> setBillPaid(DateTime periodStart, String billId, bool paid) {
+    final next = paidBills;
+    final key = paidKey(periodStart, billId);
+    if (paid) {
+      next.add(key);
+    } else {
+      next.remove(key);
+    }
+    return _p.setStringList('paidBills', next.toList());
+  }
 }
 
 /// The categories a new planner starts with: the ones almost every household
