@@ -54,6 +54,39 @@ void main() {
     expect(saved.dayOfMonth, 20);
   });
 
+  testWidgets('a bill can be corrected without losing its paid mark', (
+    tester,
+  ) async {
+    final store = await openStore();
+    final start = periodStart(DateTime.now(), 25);
+    await store.setBills([
+      Bill(
+        id: 'net',
+        nameEn: 'Internet',
+        nameAr: 'الإنترنت',
+        categoryId: 'home',
+        cents: 25000,
+        dayOfMonth: start.day,
+      ),
+    ]);
+    await store.setBillPaid(start, 'net', true);
+    await pumpPeriod(tester, store);
+
+    // Open the bill itself and change its amount.
+    await tester.tap(find.text('الإنترنت'));
+    await tester.pumpAndSettle();
+    expect(find.text('عدّل هذه الفاتورة'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('billAmount')), '٣٠٠٫٠٠');
+    await tester.tap(find.text('حفظ'));
+    await tester.pumpAndSettle();
+
+    final reloaded = await Store.open();
+    expect(reloaded.bills.single.cents, 30000);
+    expect(reloaded.bills.single.id, 'net');
+    // The paid mark belongs to the bill, not to the amount, so it survives.
+    expect(reloaded.paidBills, contains(Store.paidKey(start, 'net')));
+  });
+
   testWidgets('the tick marks the bill paid and moves the total to zero', (
     tester,
   ) async {

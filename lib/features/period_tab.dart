@@ -234,14 +234,29 @@ class _PeriodTabState extends State<PeriodTab> {
     setState(() => paidBills = widget.store.paidBills);
   }
 
-  Future<void> addBill() async {
-    final name = TextEditingController();
-    final amount = TextEditingController();
-    final day = TextEditingController(text: s.rtl ? '١' : '1');
+  Future<void> addBill() => editBill(null);
+
+  /// Add a bill, or change one that exists. A bill you cannot correct is a bill
+  /// you delete and retype, which loses its paid mark for the period.
+  Future<void> editBill(Bill? existing) async {
+    final name = TextEditingController(text: existing?.name(s.code) ?? '');
+    final amount = TextEditingController(
+      text: existing == null ? '' : fmt(existing.cents),
+    );
+    final day = TextEditingController(
+      text: existing == null
+          ? (s.rtl ? '١' : '1')
+          : (s.rtl
+                ? '${existing.dayOfMonth}'.replaceAllMapped(
+                    RegExp('[0-9]'),
+                    (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)],
+                  )
+                : '${existing.dayOfMonth}'),
+    );
     final saved = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(s.t('add_bill')),
+        title: Text(s.t(existing == null ? 'add_bill' : 'edit_bill')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -300,14 +315,21 @@ class _PeriodTabState extends State<PeriodTab> {
     }
     if (label.isEmpty || cents <= 0 || dueDay < 1 || dueDay > 31) return;
     final bill = Bill(
-      id: 'bill${DateTime.now().microsecondsSinceEpoch}',
+      id: existing?.id ?? 'bill${DateTime.now().microsecondsSinceEpoch}',
       nameEn: label,
       nameAr: label,
-      categoryId: categories.isEmpty ? 'home' : categories.first.id,
+      categoryId:
+          existing?.categoryId ??
+          (categories.isEmpty ? 'home' : categories.first.id),
       cents: cents,
       dayOfMonth: dueDay,
     );
-    final next = [...bills, bill];
+    final next = existing == null
+        ? [...bills, bill]
+        : [
+            for (final b in bills)
+              if (b.id == existing.id) bill else b,
+          ];
     await widget.store.setBills(next);
     if (!mounted) return;
     setState(() => bills = next);
@@ -398,6 +420,7 @@ class _PeriodTabState extends State<PeriodTab> {
                       ),
                     ),
                   ),
+                  onTap: () => editBill(d.bill),
                   onLongPress: () => deleteBill(d.bill),
                 ),
               Padding(
