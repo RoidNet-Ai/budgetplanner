@@ -39,13 +39,28 @@ budget usable.
   the first recorded spending are left out. Carry compounds across the history
   rather than being recomputed per row, so the rows agree with the category
   cards. A row opens that period.
+- A pay schedule of its own: a day of the month, or a start date stepped every
+  28 days. It is arithmetic over dates and nothing else, so it never re-dates a
+  period and never moves a bill. The period screen states how many paydays fall
+  in the period it is showing, and a next-paydays view lists the four upcoming
+  paydays with the bills due before each and the total due before it.
+- A bonus label on a payday, with a category and the person's own planned
+  amount on it. The label moves no money: it is not added to any balance and
+  not counted in any category plan.
+- Spending recorded while an older period is open is dated inside that period,
+  not today, and the record dialog states the date before saving.
 
 ## Still open
 
-- The four-week cycle: Goodbudget handles 13 paychecks a year by budgeting from
-  one paycheck (https://goodbudget.com/help/customize-your-goodbudget/4-week-paycheck/).
-  This app still models a day of the month only, so a person paid every fourth
-  Friday is served by a monthly period that drifts against their paydays.
+- The four-week cycle, half done. The schedule exists and the payday count and
+  the next-paydays view read it, so a person paid every fourth Friday is told
+  which paydays fall where. The period itself still starts on a day of the
+  month, so their periods still drift against their paydays, and the 13-paycheck
+  case that Goodbudget answers by budgeting from one paycheck
+  (https://goodbudget.com/help/customize-your-goodbudget/4-week-paycheck/) is
+  not modelled in the period arithmetic.
 - Debts with interest: named as a category, not amortised.
-- Editing an older period. The history opens one, but the plan and the entries
-  are still edited as if every period were the current one.
+- Editing an older period, half done. Spending now lands in the period on
+  screen. A category's planned amount is still one number shared by every
+  period, so changing it while looking at an older period changes the plan
+  everywhere; a plan per period is a data-model change and is not done.

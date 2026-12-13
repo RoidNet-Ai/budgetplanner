@@ -102,16 +102,42 @@ class _PeriodTabState extends State<PeriodTab> {
     await save();
   }
 
+  /// The date a new entry is recorded on.
+  ///
+  /// Today when the period on screen holds today, which is the ordinary case.
+  /// When it does not, the first day of the period on screen: a spend recorded
+  /// while looking at an older period belongs to that period, and dating it
+  /// today would put it in a period the person was not looking at. The dialog
+  /// states the date, so the choice is visible before saving.
+  DateTime get entryDate {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (!today.isBefore(view.start) && today.isBefore(view.end)) return today;
+    return view.start;
+  }
+
   Future<void> addEntry() async {
     if (categories.isEmpty) return;
     var categoryId = categories.first.id;
     final amount = TextEditingController();
-    final when = DateTime.now();
+    final when = entryDate;
     final saved = await showDialog<bool>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialog) => AlertDialog(
-          title: Text(s.t('add_spending')),
+          // The date the entry lands on, in the title: without it a spend
+          // recorded while an older period is open silently lands in today's.
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(s.t('add_spending')),
+              Text(
+                s.f('recorded_on', {'date': _dateLabel(when)}),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -129,6 +155,9 @@ class _PeriodTabState extends State<PeriodTab> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: categoryId,
+                // The button stretches to the dialog and its row is 274 wide
+                // on a phone; a category name plus the arrow overflowed it.
+                isExpanded: true,
                 decoration: InputDecoration(labelText: s.t('category')),
                 items: [
                   for (final c in categories)
