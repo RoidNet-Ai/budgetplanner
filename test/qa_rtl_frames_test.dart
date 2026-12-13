@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:budgetplanner/core/paydays.dart';
 import 'package:budgetplanner/core/period.dart';
 import 'package:budgetplanner/core/store.dart';
 import 'package:budgetplanner/core/strings.dart';
@@ -123,6 +124,71 @@ void main() {
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/dialog-root-390.png'),
+      );
+    },
+  );
+
+  testWidgets(
+    'the two pay cycles, in Arabic',
+    skip: Platform.environment['QA_SHOTS'] == null,
+    (tester) async {
+      const noto = '/usr/share/fonts/truetype/noto';
+      await _font('Roboto', [
+        '$noto/NotoSansArabic-Regular.ttf',
+        '$noto/NotoSansArabic-Bold.ttf',
+      ]);
+      await _font('LatinFallback', [
+        '$noto/NotoSans-Regular.ttf',
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+      ]);
+      await _font('MaterialIcons', [
+        '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      ]);
+      SharedPreferences.setMockInitialValues({'locale': 'ar', 'payday': 25});
+      final store = await Store.open();
+      await store.setCategories([
+        const Category(
+          id: 'home',
+          nameEn: 'Home and bills',
+          nameAr: 'البيت والفواتير',
+          plannedCents: 180000,
+        ),
+      ]);
+      tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        BudgetPlanner(store: store, themeOverride: _theme()),
+      );
+      await tester.pumpAndSettle();
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      navigator.push(
+        MaterialPageRoute(
+          builder: (_) =>
+              PaydaysPage(store: store, s: S('ar'), today: DateTime.now()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(PaydaysPage),
+        matchesGoldenFile('goldens/schedule-monthly-390.png'),
+      );
+
+      await store.setPaySchedule(
+        PaySchedule.fourWeekly(DateTime(2026, 10, 29)),
+      );
+      navigator.pop();
+      await tester.pumpAndSettle();
+      navigator.push(
+        MaterialPageRoute(
+          builder: (_) =>
+              PaydaysPage(store: store, s: S('ar'), today: DateTime.now()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(PaydaysPage),
+        matchesGoldenFile('goldens/schedule-fourweekly-390.png'),
       );
     },
   );

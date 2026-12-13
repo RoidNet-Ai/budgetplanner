@@ -141,10 +141,47 @@ class Store {
   }
 
   /// Where periods begin and end for the schedule the person set.
-  PeriodFrame get frame => frameFor(paySchedule);
+  ///
+  /// If the person changed how they are paid, the frame before that change
+  /// still governs the periods they have already lived through: a switch must
+  /// not re-date the past.
+  PeriodFrame get frame {
+    final rawPrevious = _p.getString('paySchedulePrevious');
+    final changedOn = _p.getString('payScheduleChangedOn');
+    if (rawPrevious == null || changedOn == null) return frameFor(paySchedule);
+    final date = DateTime.tryParse(changedOn);
+    if (date == null) return frameFor(paySchedule);
+    return frameForSwitch(
+      previous: PaySchedule.fromJson(
+        jsonDecode(rawPrevious) as Map<String, Object?>,
+      ),
+      current: paySchedule,
+      changedOn: date,
+    );
+  }
 
-  Future<void> setPaySchedule(PaySchedule v) =>
-      _p.setString('paySchedule', jsonEncode(v.toJson()));
+  /// The date the person changed how they are paid, or null if never.
+  DateTime? get payScheduleChangedOn =>
+      DateTime.tryParse(_p.getString('payScheduleChangedOn') ?? '');
+
+  /// Store the schedule. A change of cycle keeps the schedule it replaced and
+  /// the date, so the periods before today keep the dates they were recorded
+  /// with; a change that keeps the cycle (a different day of the month) simply
+  /// replaces it, because the frame is the same shape.
+  Future<void> setPaySchedule(PaySchedule v) async {
+    final current = paySchedule;
+    if (current.cycle != v.cycle) {
+      await _p.setString(
+        'paySchedulePrevious',
+        jsonEncode(current.toJson()),
+      );
+      await _p.setString(
+        'payScheduleChangedOn',
+        DateTime.now().toIso8601String(),
+      );
+    }
+    await _p.setString('paySchedule', jsonEncode(v.toJson()));
+  }
 
   /// Paydays the person marked as a bonus, by date. A label, not money: nothing
   /// is added to or taken from any category by marking one.

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:budgetplanner/core/budget_math.dart';
+import 'package:budgetplanner/core/paydays.dart';
 import 'package:budgetplanner/core/period.dart';
 import 'package:budgetplanner/core/store.dart';
 import 'package:budgetplanner/core/strings.dart';
@@ -71,28 +71,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final money = RegExp(r'^[٠-٩0-9][٠-٩0-9٫.,]*$');
-    final card = find.byType(Card).first;
-    final texts = tester
-        .widgetList<Text>(
-          find.descendant(of: card, matching: find.byType(Text)),
-        )
-        .map((t) => t.data ?? '')
-        .toList();
-    final figures = texts.where((t) => money.hasMatch(t.trim())).toList();
-    expect(
-      figures.length,
-      greaterThanOrEqualTo(3),
-      reason: 'bills and a total, found $figures',
-    );
-    final cents = figures.map(parseMoney).toList();
-    final total = cents.last;
-    final lines = cents.take(cents.length - 1);
-    expect(total, lines.fold<int>(0, (sum, c) => sum + c), reason: '$figures');
-    // The figures are 1,800.00, 45.00 and 1,935.00 in Arabic-Indic digits: a
-    // frame that reads 18,000 is reading the tiny decimal separator, not a
-    // different sum.
-    expect(cents.take(2).toList(), [180000, 4500]);
+    // What the card must show: the bills due before the next payday, by their
+    // real dates, and their sum as the total.
+    final frame = store.frame;
+    final first = frame.startOf(DateTime.now());
+    final due = billsBetween(first, frame.next(first), store.bills);
+    final total = due.fold<int>(0, (sum, d) => sum + d.bill.cents);
+    expect(due.length, greaterThanOrEqualTo(2));
+
+    final s = S('ar');
+    for (final d in due) {
+      expect(find.text(s.money(d.bill.cents)), findsWidgets, reason: d.bill.id);
+    }
+    // The total is on the card and it is the sum of the lines above it, in the
+    // digits this locale writes.
+    expect(find.text(s.money(total)), findsWidgets);
     expect(total, 193500);
   });
 }

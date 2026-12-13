@@ -88,6 +88,52 @@ class FourWeeklyFrame implements PeriodFrame {
   DateTime previous(DateTime start) => addDays(start, -28);
 }
 
+/// A frame that changed on a date: the old one before the boundary, the new one
+/// from it.
+///
+/// Changing how you are paid must not rewrite the periods you have already
+/// lived through. The boundary is the first period start of the new frame, so
+/// the two frames meet exactly: no gap, no overlap, and every period before it
+/// still reads the dates it was recorded with.
+class SwitchedFrame implements PeriodFrame {
+  const SwitchedFrame({
+    required this.before,
+    required this.after,
+    required this.boundary,
+  });
+
+  final PeriodFrame before;
+  final PeriodFrame after;
+
+  /// The first period start under [after].
+  final DateTime boundary;
+
+  @override
+  DateTime startOf(DateTime date) =>
+      date.isBefore(boundary) ? before.startOf(date) : after.startOf(date);
+
+  @override
+  DateTime next(DateTime start) {
+    if (start.isBefore(boundary)) {
+      final candidate = before.next(start);
+      return candidate.isBefore(boundary) ? candidate : boundary;
+    }
+    return after.next(start);
+  }
+
+  @override
+  DateTime previous(DateTime start) {
+    if (start.isAfter(boundary)) {
+      final candidate = after.previous(start);
+      return candidate.isBefore(boundary) ? boundary : candidate;
+    }
+    if (start == boundary) {
+      return before.startOf(addDays(boundary, -1));
+    }
+    return before.previous(start);
+  }
+}
+
 /// The day of the month a pay period starts, 1 to 28.
 ///
 /// Capped at 28 on purpose: a period that starts on the 29th, 30th or 31st has

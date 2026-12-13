@@ -167,6 +167,8 @@ class _PaydaysPageState extends State<PaydaysPage> {
           children: [
             Text(s.t('paydays_view_intro'), style: theme.textTheme.bodySmall),
             const SizedBox(height: 12),
+            scheduleCard(theme),
+            const SizedBox(height: 12),
             for (var i = 0; i < days.length; i++)
               Card(
                 child: Padding(
@@ -267,6 +269,117 @@ class _PaydaysPageState extends State<PaydaysPage> {
   }
 
   /// The bills between this payday and the next one.
+  /// How the person is paid. The schedule is stored with the rest of their
+  /// plan, so it survives a restart, and a change of cycle keeps the schedule
+  /// it replaced so the periods already lived through keep their dates.
+  Widget scheduleCard(ThemeData theme) {
+    final schedule = widget.store.paySchedule;
+    final fourWeekly = schedule.cycle == PayCycle.fourWeekly;
+    final anchor = schedule.anchor;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(s.t('pay_schedule_title'), style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(s.t('pay_schedule_intro'), style: theme.textTheme.bodySmall),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  key: const ValueKey('cycle-monthly'),
+                  label: Text(s.t('pay_cycle_monthly')),
+                  selected: !fourWeekly,
+                  onSelected: (_) => chooseMonthly(),
+                ),
+                ChoiceChip(
+                  key: const ValueKey('cycle-four-weekly'),
+                  label: Text(s.t('pay_cycle_four_weekly')),
+                  selected: fourWeekly,
+                  onSelected: (_) => chooseFourWeekly(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              fourWeekly && anchor != null
+                  ? s.f('payday_cycle_28', {'date': dateLabel(anchor)})
+                  : s.f('payday_on', {
+                      'day': s.rtl
+                          ? '${schedule.dayOfMonth}'.split('').map((c) {
+                              final i = '٠١٢٣٤٥٦٧٨٩'.indexOf(c);
+                              return i >= 0 ? '٠١٢٣٤٥٦٧٨٩'[i] : c;
+                            }).join()
+                          : '${schedule.dayOfMonth}',
+                    }),
+              style: theme.textTheme.bodyMedium,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> chooseMonthly() async {
+    final schedule = widget.store.paySchedule;
+    final field = TextEditingController(text: '${schedule.dayOfMonth}');
+    final entered = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.t('payday_day')),
+        content: TextField(
+          key: const ValueKey('payday-day-field'),
+          controller: field,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: s.t('payday_day'),
+            helperText: s.t('payday_hint'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(s.t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(field.text),
+            child: Text(s.t('save')),
+          ),
+        ],
+      ),
+    );
+    if (entered == null) return;
+    final day = int.tryParse(
+      entered.trim().split('').map((c) {
+        final i = '٠١٢٣٤٥٦٧٨٩'.indexOf(c);
+        return i >= 0 ? '$i' : c;
+      }).join(),
+    );
+    if (day == null || day < 1 || day > 28) return;
+    await widget.store.setPaySchedule(PaySchedule.monthly(day));
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  Future<void> chooseFourWeekly() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: widget.store.paySchedule.anchor ?? now,
+      firstDate: DateTime(now.year - 5),
+      lastDate: DateTime(now.year + 5),
+      helpText: s.t('pay_cycle_four_weekly'),
+    );
+    if (picked == null) return;
+    await widget.store.setPaySchedule(PaySchedule.fourWeekly(picked));
+    if (!mounted) return;
+    setState(() {});
+  }
+
   List<Widget> _gap(ThemeData theme, List<DateTime> days, int i) {
     final next = i + 1 < days.length
         ? days[i + 1]

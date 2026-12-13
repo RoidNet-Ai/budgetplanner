@@ -109,6 +109,25 @@ PeriodFrame frameFor(PaySchedule schedule) {
   return MonthlyFrame(schedule.dayOfMonth);
 }
 
+/// The frame for a store that changed how it is paid on [changedOn]: the
+/// previous schedule's frame before that date, the current one from it.
+///
+/// The boundary is the first period start the new schedule produces on or after
+/// the change, so the two frames meet without a gap and without overlapping.
+PeriodFrame frameForSwitch({
+  required PaySchedule previous,
+  required PaySchedule current,
+  required DateTime changedOn,
+}) {
+  final after = frameFor(current);
+  final boundary = after.startOf(changedOn);
+  return SwitchedFrame(
+    before: frameFor(previous),
+    after: after,
+    boundary: boundary,
+  );
+}
+
 /// A bill and the date it falls due, for the payday view.
 class GapBill {
   const GapBill(this.bill, this.due);
