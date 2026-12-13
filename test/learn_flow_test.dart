@@ -1,0 +1,90 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:budgetplanner/core/store.dart';
+import 'package:budgetplanner/features/learn_tab.dart';
+import 'package:budgetplanner/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// The course one lesson at a time.
+///
+/// It used to be all eight lessons in one scroll with every answer button on
+/// screen at once, so nothing said where you were and nothing stopped you
+/// reading the answer before the question. Now the list carries the progress
+/// and a lesson fills the screen.
+void main() {
+  Future<Store> open(WidgetTester tester, {String locale = 'en'}) async {
+    SharedPreferences.setMockInitialValues({'locale': locale});
+    final store = await Store.open();
+    tester.view.physicalSize = const Size(1290, 2796);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(BudgetPlanner(store: store));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(locale == 'ar' ? 'الدورة' : 'Course'));
+    await tester.pumpAndSettle();
+    return store;
+  }
+
+  testWidgets('the list carries the progress and opens one lesson', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(find.byKey(const ValueKey('lesson-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('lesson-8')), findsOneWidget);
+    expect(find.text('0 / 8 lessons done'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('lesson-1')));
+    await tester.pumpAndSettle();
+    // The lesson screen, not the whole course.
+    expect(find.text('Lesson 1'), findsOneWidget);
+    expect(find.text('A closed budget example'), findsOneWidget);
+    // The answer is behind its button: the question comes first.
+    expect(find.byKey(const ValueKey('answer')), findsNothing);
+    await tester.tap(find.text('Show answer'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('answer')), findsOneWidget);
+    expect(find.text('1,500.00.'), findsOneWidget);
+  });
+
+  testWidgets('next marks the lesson done and lands on the one after', (
+    tester,
+  ) async {
+    final store = await open(tester);
+    await tester.tap(find.byKey(const ValueKey('lesson-1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next lesson'));
+    await tester.pumpAndSettle();
+    expect(store.done, contains('l1'));
+    expect(find.text('Lesson 2'), findsOneWidget);
+    expect(find.text('The split is a heuristic, not a rule'), findsOneWidget);
+    // A new question starts with its answer shut again.
+    expect(find.byKey(const ValueKey('answer')), findsNothing);
+  });
+
+  testWidgets('the last lesson ends the course and the list shows it', (
+    tester,
+  ) async {
+    final store = await open(tester);
+    await store.setDone({'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7'});
+    await tester.tap(find.byKey(const ValueKey('lesson-8')));
+    await tester.pumpAndSettle();
+    expect(find.text('Finish the course'), findsOneWidget);
+    await tester.tap(find.text('Finish the course'));
+    await tester.pumpAndSettle();
+    expect(store.done.length, lessonCount);
+    // Back on the list, which now reads eight of eight.
+    expect(find.text('8 / 8 lessons done'), findsOneWidget);
+    expect(find.byKey(const ValueKey('lesson-1')), findsOneWidget);
+  });
+
+  testWidgets('an Arabic lesson is laid out right to left', (tester) async {
+    await open(tester, locale: 'ar');
+    await tester.tap(find.byKey(const ValueKey('lesson-1')));
+    await tester.pumpAndSettle();
+    final direction = tester
+        .widgetList<Directionality>(find.byType(Directionality))
+        .map((d) => d.textDirection);
+    expect(direction, contains(TextDirection.rtl));
+    expect(find.text('الدرس ١'), findsOneWidget);
+  });
+}

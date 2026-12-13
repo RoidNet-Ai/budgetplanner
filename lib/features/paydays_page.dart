@@ -159,7 +159,11 @@ class _PaydaysPageState extends State<PaydaysPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final days = paydays;
-    return Scaffold(
+    return Directionality(
+      // A pushed route sits above the home screen's Directionality, so
+      // an Arabic paydays screen would otherwise be laid out left to right.
+      textDirection: s.rtl ? TextDirection.rtl : TextDirection.ltr,
+      child: Scaffold(
       appBar: AppBar(title: Text(s.t('paydays_view_title'))),
       body: SafeArea(
         child: ListView(
@@ -256,6 +260,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
           ],
         ),
       ),
+    ),
     );
   }
 
