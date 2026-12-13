@@ -31,6 +31,7 @@ void main() {
     }
     final readme = File('README.md');
     if (readme.existsSync()) files.add(readme);
+    expect(files, isNotEmpty, reason: 'the subject of this test must not be empty, or it passes over nothing');
     for (final f in files) {
       final text = f.readAsStringSync();
       for (final p in patterns) {

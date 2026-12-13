@@ -163,6 +163,7 @@ void placeholderGuard() {
       s.f('payday_on', {'day': '٢٥'}),
       s.f('over_few', {'count': '3'}),
     ];
+    expect(composed, isNotEmpty, reason: 'the subject of this test must not be empty, or it passes over nothing');
     for (final text in composed) {
       expect(text.contains('{'), isFalse, reason: text);
       expect(text.contains('}'), isFalse, reason: text);
