@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:budgetplanner/core/paydays.dart';
 import 'package:budgetplanner/core/period.dart';
 import 'package:budgetplanner/core/store.dart';
 
@@ -243,6 +244,62 @@ void main() {
     expect(line.carriedCents, -12000);
     expect(line.availableCents, -12000);
     expect(line.overspent, isTrue);
+  });
+
+  test('a four-weekly store migrates one plan per 28-day period', () async {
+    final now = DateTime.now();
+    final frame = FourWeeklyFrame(DateTime(2026, 1, 8));
+    final currentStart = frame.startOf(now);
+    SharedPreferences.setMockInitialValues({
+      'locale': 'en',
+      'payday': payday,
+      'paySchedule': jsonEncode(
+        PaySchedule.fourWeekly(DateTime(2026, 1, 8)).toJson(),
+      ),
+      'categories': jsonEncode([
+        for (final c in categories()) c.toJson(),
+      ]),
+      'entries': jsonEncode([
+        // One entry in each of the four periods ending with this one, walking
+        // back 28 days at a time.
+        for (final date in () {
+          final dates = <DateTime>[currentStart];
+          var d = currentStart;
+          for (var i = 0; i < 3; i++) {
+            d = frame.previous(d);
+            dates.add(d);
+          }
+          return dates;
+        }())
+          Entry(
+            id: 'f${date.millisecondsSinceEpoch}',
+            categoryId: 'home',
+            cents: 1000,
+            date: date,
+          ).toJson(),
+      ]),
+    });
+    final store = await Store.open();
+    expect(store.frame, isA<FourWeeklyFrame>());
+    final book = store.plans;
+
+    // Four distinct 28-day periods, each with a plan equal to the old number.
+    final starts = <DateTime>[currentStart];
+    var cursor = currentStart;
+    for (var i = 0; i < 3; i++) {
+      cursor = frame.previous(cursor);
+      starts.add(cursor);
+    }
+    for (final c in categories()) {
+      for (final start in starts) {
+        expect(
+          book.byPeriod[PlanBook.keyFor(c.id, start)],
+          c.plannedCents,
+          reason: 'no migrated plan for ${c.id} in the period of $start',
+        );
+      }
+    }
+    expect(book.byPeriod.length, starts.length * categories().length);
   });
 
   test('the history row and the period screen agree on the plan', () async {

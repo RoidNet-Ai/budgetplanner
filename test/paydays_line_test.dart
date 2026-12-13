@@ -28,23 +28,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('a four-weekly schedule shows the two-payday period', (
-    tester,
-  ) async {
+  testWidgets('a four-weekly period holds exactly one payday', (tester) async {
     SharedPreferences.setMockInitialValues({'locale': 'ar', 'payday': 25});
     final store = await Store.open();
     await store.setPaySchedule(PaySchedule.fourWeekly(DateTime(2026, 10, 29)));
-    // The period on screen is the one holding today; the schedule puts
-    // 26 November and 24 December inside it.
     await pumpPeriod(tester, store);
-    // The whole sentence, exactly, with the non-breaking space inside each
-    // date: that space is what stops a wrapped line splitting a day from its
-    // month on a narrow phone.
-    final expected = S('ar').f('paydays_two', {
-      'date': '٢٦\u00A0نوفمبر',
-      'second': '٢٤\u00A0ديسمبر',
-    });
-    expect(find.text(expected), findsOneWidget);
+    // The period now runs payday to payday, 28 days, so it holds the payday it
+    // starts on and no other. It used to be a calendar month holding two.
+    expect(find.textContaining('راتب واحد في هذه الفترة'), findsOneWidget);
+    expect(find.textContaining('راتبان في هذه الفترة'), findsNothing);
+    // And the screen does not say the period starts on a day of the month when
+    // it starts on a payday.
+    expect(find.textContaining('كل ٢٨ يومًا'), findsOneWidget);
+    expect(find.textContaining('تبدأ في اليوم'), findsNothing);
   });
 
   testWidgets('the line opens the next four paydays, the second in the next period', (
@@ -64,7 +60,7 @@ void main() {
       ),
     ]);
     await pumpPeriod(tester, store);
-    await tester.tap(find.textContaining('راتبان في هذه الفترة'));
+    await tester.tap(find.textContaining('راتب واحد في هذه الفترة'));
     await tester.pumpAndSettle();
 
     expect(find.text('الرواتب القادمة'), findsOneWidget);

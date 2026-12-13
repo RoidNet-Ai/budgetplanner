@@ -73,7 +73,8 @@ class Store {
   PlanBook _migratedPlans() {
     final book = <String, int>{};
     final now = DateTime.now();
-    final current = periodStart(now, paydayDay);
+    final f = frame;
+    final current = f.startOf(now);
     final starts = <DateTime>[];
     final entries = this.entries;
     if (entries.isNotEmpty) {
@@ -81,11 +82,11 @@ class Store {
       for (final e in entries) {
         if (e.date.isBefore(earliest)) earliest = e.date;
       }
-      var cursor = periodStart(earliest, paydayDay);
+      var cursor = f.startOf(earliest);
       var guard = 0;
       while (!cursor.isAfter(current) && guard < 600) {
         starts.add(cursor);
-        cursor = periodEnd(cursor, paydayDay);
+        cursor = f.next(cursor);
         guard++;
       }
     }
@@ -138,6 +139,9 @@ class Store {
     if (raw == null) return PaySchedule.monthly(paydayDay);
     return PaySchedule.fromJson(jsonDecode(raw) as Map<String, Object?>);
   }
+
+  /// Where periods begin and end for the schedule the person set.
+  PeriodFrame get frame => frameFor(paySchedule);
 
   Future<void> setPaySchedule(PaySchedule v) =>
       _p.setString('paySchedule', jsonEncode(v.toJson()));

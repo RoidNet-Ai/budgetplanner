@@ -16,6 +16,78 @@
 ///   account it can see; here the hole is the only record of it.
 library;
 
+/// Where periods begin and end.
+///
+/// A monthly period starts on a day of the month; a person paid every four weeks
+/// has a period that starts on a payday and is exactly 28 days long, so it does
+/// not line up with months at all. Everything that needs a boundary asks a
+/// frame instead of assuming a day of the month.
+abstract class PeriodFrame {
+  /// The start of the period that contains [date].
+  DateTime startOf(DateTime date);
+
+  /// The start of the period after the one that starts at [start].
+  DateTime next(DateTime start);
+
+  /// The start of the period before the one that starts at [start].
+  DateTime previous(DateTime start);
+}
+
+/// Days added on the calendar, not on the clock: adding a Duration across a
+/// daylight-saving change can land at 23:00 the day before.
+DateTime addDays(DateTime date, int days) =>
+    DateTime(date.year, date.month, date.day + days);
+
+class MonthlyFrame implements PeriodFrame {
+  const MonthlyFrame(this.paydayDay);
+  final int paydayDay;
+
+  @override
+  DateTime startOf(DateTime date) => periodStart(date, paydayDay);
+
+  @override
+  DateTime next(DateTime start) => periodEnd(start, paydayDay);
+
+  @override
+  DateTime previous(DateTime start) => periodStart(
+    DateTime(start.year, start.month - 1, start.day),
+    paydayDay,
+  );
+}
+
+/// A period of exactly 28 days, counted from a payday the person gave.
+class FourWeeklyFrame implements PeriodFrame {
+  const FourWeeklyFrame(this.anchor);
+
+  /// The first payday of the cycle, as a date.
+  final DateTime anchor;
+
+  DateTime get _first => DateTime(anchor.year, anchor.month, anchor.day);
+
+  @override
+  DateTime startOf(DateTime date) {
+    final first = _first;
+    final day = DateTime(date.year, date.month, date.day);
+    final steps = day.difference(first).inDays ~/ 28;
+    var start = addDays(first, steps * 28);
+    // Integer division truncates toward zero, so a date before the anchor needs
+    // the walk back done explicitly rather than trusted to the division.
+    while (start.isAfter(day)) {
+      start = addDays(start, -28);
+    }
+    while (!addDays(start, 28).isAfter(day)) {
+      start = addDays(start, 28);
+    }
+    return start;
+  }
+
+  @override
+  DateTime next(DateTime start) => addDays(start, 28);
+
+  @override
+  DateTime previous(DateTime start) => addDays(start, -28);
+}
+
 /// The day of the month a pay period starts, 1 to 28.
 ///
 /// Capped at 28 on purpose: a period that starts on the 29th, 30th or 31st has
@@ -230,11 +302,12 @@ PeriodView buildPeriod({
   required int paydayDay,
   required DateTime anyDay,
   PlanBook? plans,
+  PeriodFrame? frame,
 }) {
-  final start = periodStart(anyDay, paydayDay);
-  final end = periodEnd(start, paydayDay);
-  DateTime previous(DateTime d) =>
-      periodStart(DateTime(d.year, d.month - 1, d.day), paydayDay);
+  final f = frame ?? MonthlyFrame(paydayDay);
+  final start = f.startOf(anyDay);
+  final end = f.next(start);
+  DateTime previous(DateTime d) => f.previous(d);
   int planAt(String categoryId, DateTime periodStartOf) =>
       plans?.planFor(
         categoryId,
@@ -256,7 +329,7 @@ PeriodView buildPeriod({
     }
     // Every earlier period that started before this one also planned money,
     // each at its own plan rather than at today's.
-    for (final earlier in _earlierStarts(start, paydayDay, entries)) {
+    for (final earlier in _earlierStarts(start, f, entries)) {
       carried += planAt(category.id, earlier);
     }
 
@@ -289,7 +362,7 @@ PeriodView buildPeriod({
 /// periods and every category starts at zero.
 List<DateTime> _earlierStarts(
   DateTime start,
-  int paydayDay,
+  PeriodFrame frame,
   List<Entry> entries,
 ) {
   if (entries.isEmpty) return const [];
@@ -297,12 +370,11 @@ List<DateTime> _earlierStarts(
   for (final entry in entries) {
     if (entry.date.isBefore(earliest)) earliest = entry.date;
   }
-  final firstStart = periodStart(earliest, paydayDay);
   final starts = <DateTime>[];
-  var cursor = firstStart;
+  var cursor = frame.startOf(earliest);
   while (cursor.isBefore(start)) {
     starts.add(cursor);
-    cursor = periodEnd(cursor, paydayDay);
+    cursor = frame.next(cursor);
     if (starts.length > 600) break; // fifty years of periods is a corrupt date
   }
   return starts;
@@ -400,9 +472,10 @@ class DueBill {
 List<DueBill> billsDueIn(
   DateTime start,
   int paydayDay,
-  List<Bill> bills,
-) {
-  final end = periodEnd(start, paydayDay);
+  List<Bill> bills, {
+  PeriodFrame? frame,
+}) {
+  final end = (frame ?? MonthlyFrame(paydayDay)).next(start);
   final due = <DueBill>[];
   for (final bill in bills) {
     final date = billDueIn(bill, start);
@@ -426,16 +499,15 @@ List<PeriodView> periodHistory({
   required DateTime anyDay,
   int count = 6,
   PlanBook? plans,
+  PeriodFrame? frame,
 }) {
   if (count < 1) return const [];
-  final newest = periodStart(anyDay, paydayDay);
+  final f = frame ?? MonthlyFrame(paydayDay);
+  final newest = f.startOf(anyDay);
   final starts = <DateTime>[newest];
   var cursor = newest;
   while (starts.length < count) {
-    cursor = periodStart(
-      DateTime(cursor.year, cursor.month - 1, cursor.day),
-      paydayDay,
-    );
+    cursor = f.previous(cursor);
     starts.add(cursor);
   }
   final history = [
@@ -446,6 +518,7 @@ List<PeriodView> periodHistory({
         paydayDay: paydayDay,
         anyDay: start,
         plans: plans,
+        frame: f,
       ),
   ];
   // Drop the periods that end before the first recorded spending. A plan with
@@ -457,7 +530,7 @@ List<PeriodView> periodHistory({
   for (final entry in entries) {
     if (entry.date.isBefore(earliest)) earliest = entry.date;
   }
-  final firstSpend = periodStart(earliest, paydayDay);
+  final firstSpend = f.startOf(earliest);
   final first = history.indexWhere((p) => !p.start.isBefore(firstSpend));
   return first <= 0 ? history : history.sublist(first);
 }

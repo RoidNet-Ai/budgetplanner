@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/budget_math.dart';
+import '../core/paydays.dart';
 import '../core/period.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
@@ -30,6 +31,10 @@ class _PeriodTabState extends State<PeriodTab> {
   late Set<String> paidBills = widget.store.paidBills;
   late PlanBook plans = widget.store.plans;
 
+  /// Where this store's periods begin and end: a day of the month, or 28 days
+  /// from the payday the person gave.
+  PeriodFrame get frame => widget.store.frame;
+
   /// The period on screen, moved by the arrows.
   late DateTime cursor = DateTime.now();
 
@@ -41,6 +46,7 @@ class _PeriodTabState extends State<PeriodTab> {
     paydayDay: payday,
     anyDay: cursor,
     plans: plans,
+    frame: frame,
   );
 
   Future<void> save() async {
@@ -288,10 +294,12 @@ class _PeriodTabState extends State<PeriodTab> {
     anyDay: cursor,
     count: 6,
     plans: plans,
+    frame: frame,
   );
 
   /// The bills that fall inside the period on screen, earliest first.
-  List<DueBill> get billsDue => billsDueIn(view.start, payday, bills);
+  List<DueBill> get billsDue =>
+      billsDueIn(view.start, payday, bills, frame: frame);
 
   bool isPaid(Bill bill) =>
       paidBills.contains(Store.paidKey(view.start, bill.id));
@@ -530,7 +538,7 @@ class _PeriodTabState extends State<PeriodTab> {
           children: [
             IconButton(
               onPressed: () => setState(
-                () => cursor = DateTime(cursor.year, cursor.month - 1, 15),
+                () => cursor = frame.previous(view.start),
               ),
               // An icon is not mirrored by Directionality, so the arrow that
               // means "back" has to be chosen for the direction.
@@ -547,10 +555,20 @@ class _PeriodTabState extends State<PeriodTab> {
                   ),
                   TextButton(
                     onPressed: setPayday,
+                    // A four-weekly period does not start on a day of the
+                    // month, so saying "starts on day 25" beside a period that
+                    // starts on 26 November is the screen contradicting itself.
                     child: Text(
-                      s.f('payday_on', {
-                        'day': s.rtl ? _arabicDigits(payday) : '$payday',
-                      }),
+                      widget.store.paySchedule.cycle == PayCycle.fourWeekly &&
+                              widget.store.paySchedule.anchor != null
+                          ? s.f('payday_cycle_28', {
+                              'date': _dateLabel(
+                                widget.store.paySchedule.anchor!,
+                              ),
+                            })
+                          : s.f('payday_on', {
+                              'day': s.rtl ? _arabicDigits(payday) : '$payday',
+                            }),
                     ),
                   ),
                   // How many paydays land in this period, and which. A person
@@ -577,7 +595,7 @@ class _PeriodTabState extends State<PeriodTab> {
             ),
             IconButton(
               onPressed: () => setState(
-                () => cursor = DateTime(cursor.year, cursor.month + 1, 15),
+                () => cursor = frame.next(view.start),
               ),
               icon: Icon(s.rtl ? Icons.chevron_left : Icons.chevron_right),
               tooltip: s.t('next_period'),

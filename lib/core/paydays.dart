@@ -98,6 +98,17 @@ class PaySchedule {
   }
 }
 
+/// The frame the schedule implies: a day of the month, or 28 days from the
+/// anchor. A four-weekly schedule with no anchor cannot be walked, so it falls
+/// back to the day of the month rather than inventing a start.
+PeriodFrame frameFor(PaySchedule schedule) {
+  final anchor = schedule.anchor;
+  if (schedule.cycle == PayCycle.fourWeekly && anchor != null) {
+    return FourWeeklyFrame(anchor);
+  }
+  return MonthlyFrame(schedule.dayOfMonth);
+}
+
 /// A bill and the date it falls due, for the payday view.
 class GapBill {
   const GapBill(this.bill, this.due);
