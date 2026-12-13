@@ -598,40 +598,47 @@ class _PeriodTabState extends State<PeriodTab> {
             Text(s.t('history_intro'), style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
             for (final row in rows)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _dateLabel(row.start),
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: row.start == view.start
-                                  ? FontWeight.w700
-                                  : null,
+              InkWell(
+                key: ValueKey('history-${row.start.toIso8601String()}'),
+                // The arrows are not the only way back: a period in this list
+                // is a place the person can open, and the list is the only
+                // place that shows which periods exist.
+                onTap: () => setState(() => cursor = row.start),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _dateLabel(row.start),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: row.start == view.start
+                                    ? FontWeight.w700
+                                    : null,
+                              ),
                             ),
                           ),
-                        ),
-                        Directionality(
-                          textDirection: TextDirection.ltr,
-                          child: Text(
-                            '${fmt(row.spentCents)} / ${fmt(row.plannedCents)}',
-                            style: theme.textTheme.bodyMedium,
+                          Directionality(
+                            textDirection: TextDirection.ltr,
+                            child: Text(
+                              '${fmt(row.spentCents)} / ${fmt(row.plannedCents)}',
+                              style: theme.textTheme.bodyMedium,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    LinearProgressIndicator(
-                      value: (row.usedPercent / 100).clamp(0.0, 1.0),
-                      color: row.overspentCount > 0
-                          ? theme.colorScheme.error
-                          : null,
-                    ),
-                  ],
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      LinearProgressIndicator(
+                        value: (row.usedPercent / 100).clamp(0.0, 1.0),
+                        color: row.overspentCount > 0
+                            ? theme.colorScheme.error
+                            : null,
+                      ),
+                    ],
+                  ),
                 ),
               ),
           ],
