@@ -36,6 +36,7 @@ void main() {
     'ten': 10,
     'eleven': 11,
     'twelve': 12,
+    'اثنا عشر': 12,
     'واحد': 1,
     'اثنان': 2,
     'ثلاثة': 3,
@@ -91,8 +92,11 @@ void main() {
     });
 
     test('the $lang lesson count is the count the app teaches', () {
+      // The Arabic noun changes form with the count: "عشرة دروس" but
+      // "اثنا عشر درسًا". A two-word Arabic number is read as one count.
       final word = RegExp(
-        r'(?:(\d+)|([A-Za-z\u0600-\u06FF]+))\s+(?:original|دروس)',
+        r'(?:(\d+)|([A-Za-z\u0600-\u06FF]+(?:\s+[A-Za-z\u0600-\u06FF]+)?))'
+        r'\s+(?:original|دروس|درسًا|درسا)',
       ).firstMatch(text);
       expect(
         word,

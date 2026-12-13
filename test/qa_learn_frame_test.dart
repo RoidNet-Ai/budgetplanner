@@ -1,6 +1,8 @@
 // Frames of the course screen and one lesson, rendered locally.
 //   QA_SHOTS=1 flutter test --update-goldens test/qa_learn_frame_test.dart
-// Output: test/goldens/learn-<width>.png, lesson-390.png, lesson-answer-390.png
+// Output: test/goldens/learn-<width>.png, lesson-12-390.png,
+// lesson-12-answer-390.png. The lesson frame is the newest lesson, the one with
+// arithmetic in it, because that is the text most likely to be wrong.
 //
 // The course screen's layout was asserted structurally and never looked at, so
 // the frames exist: the list with two lessons ticked, one lesson with its
@@ -107,11 +109,18 @@ void main() {
       await tester.tap(find.byIcon(Icons.menu_book));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.byKey(const ValueKey('lesson-1')));
+      // The twelfth lesson is below the fold, so scroll to it the way a person
+      // would rather than resizing the frame to make it fit.
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('lesson-12')),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.byKey(const ValueKey('lesson-12')));
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(LessonPage),
-        matchesGoldenFile('goldens/lesson-390.png'),
+        matchesGoldenFile('goldens/lesson-12-390.png'),
       );
       // The same screen with the answer open, which is the other half of the
       // flow: the answer must read as part of the lesson, not as a stray line.
@@ -119,7 +128,7 @@ void main() {
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(LessonPage),
-        matchesGoldenFile('goldens/lesson-answer-390.png'),
+        matchesGoldenFile('goldens/lesson-12-answer-390.png'),
       );
     },
   );

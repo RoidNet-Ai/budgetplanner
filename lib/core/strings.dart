@@ -151,7 +151,7 @@ class S {
     'cancel': 'Cancel',
     'two_decimals': 'Two decimals at most, for example 12.50',
     'course_title': 'Budget split maths',
-    'course_intro': 'Ten original worked lessons. Sample figures only; the split is a heuristic.',
+    'course_intro': 'Twelve original worked lessons. Sample figures only; the split is a heuristic.',
     'lesson': 'Lesson',
     'practice': 'Practice',
     'show_answer': 'Show answer',
@@ -205,6 +205,14 @@ class S {
     'l10_b': 'A category that ends the period with money left keeps it: that is the point of planning in envelopes, and it is why the next period shows a carried line. A category that overspends carries too, marked in red, because this app cannot see your bank and a hidden hole would be a lie. Two categories overspent is not a rounding problem; it is a plan that needs one number moved.',
     'l10_q': 'What happens to money left in a category at the end of a period?',
     'l10_a': 'It carries into the next period; an overspend carries too, marked.',
+    'l11_t': 'Paid every four weeks is thirteen paydays',
+    'l11_b': 'Four weeks is 28 days, and a year holds thirteen of them, so a four-weekly earner is paid thirteen times, not twelve. Each payday also lands two or three days earlier in the month, and once a year a month carries two of them. A budget built on one monthly income quietly under-counts that year by a whole payday. Here the period is anchored on the actual payday and runs 28 days. The yearly reading on the planner screen is still twelve sample months, so for a four-weekly income it under-counts by one payday; the screen says twelve, and it means twelve.',
+    'l11_q': 'Paid every four weeks: how many paydays in a year?',
+    'l11_a': 'Thirteen. Fifty-two weeks is thirteen periods of four weeks, so one month a year carries two paydays.',
+    'l12_t': 'A debt with interest, worked month by month',
+    'l12_b': 'A debt of 1,200.00 at 12 per cent a year paying 110.00 a month clears in 12 months and costs 77.11 in interest. Interest is charged on the balance at the start of each month at one twelfth of the annual rate, and the payment comes off after it: that is how a consumer instalment is usually quoted, and it is the reading a person can check against their own statement. A flat rate on the original principal would quote a much smaller number for the same debt, which is why the debts screen states which convention it uses before it shows a figure.',
+    'l12_q': 'Interest on 1,200.00 at 12 per cent a year, paying 110.00 a month?',
+    'l12_a': '77.11, paid over 12 months. The last payment is smaller, 67.11, because the balance has run down.',
   };
 
   static const _ar = {
@@ -296,7 +304,7 @@ class S {
     'two_decimals': 'خانتان عشريتان على الأكثر، مثل ١٢٫٥٠',
     'course_title': 'حساب تقسيم الميزانية',
     'course_intro':
-        'عشرة دروس أصلية محلولة. أرقام مثال فقط والتقسيم قاعدة استرشادية.',
+        'اثنا عشر درسًا أصليًا محلولًا. أرقام مثال فقط والتقسيم قاعدة استرشادية.',
     'lesson': 'الدرس',
     'practice': 'تدريب',
     'show_answer': 'أظهر الجواب',
@@ -350,5 +358,13 @@ class S {
     'l10_b': 'الفئة التي تنتهي فترتها وفيها مال يبقى لها: هذا معنى التخطيط في مظاريف، ولهذا يعرض التالي سطر المرحّل. والفئة التي تتجاوز تبقى أيضًا وتُعلَّم بالأحمر، لأن التطبيق لا يرى حسابك، والعجز المخفي كذب. تجاوز فئتين ليس مشكلة تقريب، بل خطة تحتاج نقل رقم واحد.',
     'l10_q': 'ما مصير المال المتبقي في فئة عند نهاية الفترة؟',
     'l10_a': 'يُرحَّل إلى الفترة التالية، والتجاوز يُرحَّل أيضًا ويُعلَّم.',
+    'l11_t': 'الراتب كل أربعة أسابيع يعني ثلاثة عشر راتبًا',
+    'l11_b': 'أربعة أسابيع ٢٨ يومًا، والسنة تحمل ثلاثة عشر منها، فمن يُدفع له كل أربعة أسابيع يتقاضى ثلاثة عشر مرة لا اثنتي عشرة. وكل راتب يقع قبل سابقه بيومين أو ثلاثة في الشهر، ومرة في السنة يحمل شهر راتبين. والخطة المبنية على دخل شهري واحد تُنقص تلك السنة راتبًا كاملًا دون أن تشعر. هنا تُثبَّت الفترة على يوم الراتب الفعلي وتستمر ٢٨ يومًا. والقراءة السنوية في شاشة المخطط تبقى اثني عشر شهرًا نموذجيًا، فلدخل كل أربعة أسابيع تُنقص راتبًا واحدًا؛ والشاشة تقول اثني عشر وتعني اثني عشر.',
+    'l11_q': 'إذا كان راتبك كل أربعة أسابيع، فكم راتبًا في السنة؟',
+    'l11_a': 'ثلاثة عشر. اثنان وخمسون أسبوعًا هي ثلاثة عشر فترة من أربعة أسابيع، فشهر واحد في السنة يحمل راتبين.',
+    'l12_t': 'دين بفائدة، محسوب شهرًا بشهر',
+    'l12_b': 'دين قدره ١٢٠٠٫٠٠ بفائدة ١٢ بالمئة سنويًا ودفعة ١١٠٫٠٠ شهريًا يُسدَّد في ١٢ شهرًا ويكلّف ٧٧٫١١ فائدة. تُحتسب الفائدة على الرصيد في أول كل شهر بواحد على اثني عشر من المعدل السنوي، ثم تُخصم الدفعة بعدها: هكذا يُعرض القسط الاستهلاكي عادة، وهي القراءة التي يستطيع الشخص مقارنتها بكشف حسابه. والمعدل الثابت على أصل الدين يُظهر رقمًا أصغر بكثير للدين نفسه، ولهذا تذكر شاشة الديون أي طريقة تستخدم قبل أن تعرض أي رقم.',
+    'l12_q': 'كم فائدة ١٢٠٠٫٠٠ بمعدل ١٢ بالمئة سنويًا ودفعة ١١٠٫٠٠ شهريًا؟',
+    'l12_a': '٧٧٫١١ على ١٢ شهرًا. والدفعة الأخيرة أصغر، ٦٧٫١١، لأن الرصيد قد نزل.',
   };
 }

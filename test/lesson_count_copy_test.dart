@@ -60,7 +60,13 @@ void main() {
 
   test('the Arabic course intro states the same number, as a word', () {
     final intro = S('ar').t('course_intro');
-    final count = stated(intro, RegExp(r'(\d+)\s+دروس|([\u0600-\u06FF ]+?)\s+دروس'));
+    // After eleven the Arabic noun is singular accusative: "اثنا عشر درسًا",
+    // not "اثنا عشر دروس". The guard reads both forms, because the grammar
+    // changes with the count and the copy has to stay correct either way.
+    final count = stated(
+      intro,
+      RegExp(r'(\d+)\s+(?:دروس|درسًا|درسا)|([\u0600-\u06FF ]+?)\s+(?:دروس|درسًا|درسا)'),
+    );
     expect(count, isNotNull, reason: 'the intro no longer says how many: $intro');
     expect(count, lessonCount);
     // A digit in this sentence would also pick the wrong noun form.
