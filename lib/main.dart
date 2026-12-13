@@ -39,6 +39,15 @@ class BudgetPlanner extends StatelessWidget {
             brightness: Brightness.dark,
           ),
         ),
+        // The app states the languages it carries. Without this it never says
+        // what it is in, so nothing can check that the language it promises is
+        // the one it delivers, and a device set to a language we do not carry
+        // gets whatever the default happens to be.
+        supportedLocales: const [Locale('en'), Locale('ar')],
+        locale: Locale(s.code),
+        // The framework's own strings, in the language the app is in: the date
+        // picker, the text selection menu and the rest.
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         // One direction for the whole app, above the Navigator. A wrapper
         // inside a screen only covers that screen: every pushed page and every
         // dialog renders above it and would fall back to left to right.
