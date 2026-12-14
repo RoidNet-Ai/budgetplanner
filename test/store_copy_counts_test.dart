@@ -18,7 +18,7 @@ import 'package:budgetplanner/features/learn_tab.dart' show lessonCount;
 void main() {
   const copies = {
     'en': 'fastlane/metadata/android/en-US/full_description.txt',
-    'ar': 'fastlane/metadata/android/ar-SA/full_description.txt',
+    'ar': 'fastlane/metadata/android/ar/full_description.txt',
   };
 
   // The words this gate knows for the lesson count. A word it does not know is
