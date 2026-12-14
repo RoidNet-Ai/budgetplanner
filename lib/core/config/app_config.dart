@@ -12,9 +12,9 @@ class AppConfig {
   static const bool isReligiousApp = false;
   static const String feedbackCollection = 'feedback';
   static String get privacyPolicyUrl =>
-      'https://roidnet.com/links/app-privacy.html?utm_source=$packageSuffix';
+      'https://roidnet-ai.github.io/roidnet-dashboard/legal/app-privacy.html?utm_source=$packageSuffix';
   static String get termsOfUseUrl =>
-      'https://roidnet.com/links/app-terms.html?utm_source=$packageSuffix';
+      'https://roidnet-ai.github.io/roidnet-dashboard/legal/app-terms.html?utm_source=$packageSuffix';
   static String get iqraUrl =>
       'https://roidnet.com/links/iqra.html?utm_source=$packageSuffix';
   static String get ourAppsUrl =>

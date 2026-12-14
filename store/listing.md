@@ -17,7 +17,8 @@ Default language on both stores: English (United States). Arabic is an additiona
 | Category | Finance |  |
 | Contains ads | yes. Every ad answer on both stores is the ads-on set (see `docs/store/store-forms.md`) |  |
 | In-app purchases | **no**. No billing code in this app. |  |
-| Privacy policy | https://roidnet.com/links/app-privacy.html |  |
+| Privacy policy | https://roidnet-ai.github.io/roidnet-dashboard/legal/app-privacy.html |  |
+| Terms of use | https://roidnet-ai.github.io/roidnet-dashboard/legal/app-terms.html |  |
 | Support email | info@roidnet.com |  |
 
 ## App Store
@@ -33,13 +34,14 @@ Default language on both stores: English (United States). Arabic is an additiona
 | --- | --- |
 | Category | Finance |
 | Age rating | 4+ |
-| Privacy policy URL | https://roidnet.com/links/app-privacy.html |
+| Privacy policy URL | https://roidnet-ai.github.io/roidnet-dashboard/legal/app-privacy.html |
 | Support URL | https://roidnet.com/ |
 | Default language | English (United States) |
 
 ## Contact in the listing
 
-- Privacy policy: https://roidnet.com/links/app-privacy.html (returns 200; the general RoidNet policy, in Arabic).
+- Privacy policy: https://roidnet-ai.github.io/roidnet-dashboard/legal/app-privacy.html (English and Arabic on one page, written for these ten apps).
+- Terms of use: https://roidnet-ai.github.io/roidnet-dashboard/legal/app-terms.html (English and Arabic, same page pair).
 - Support email: info@roidnet.com, the address the app itself shows in Settings.
 - Support URL for the App Store record: https://roidnet.com/ (the company site, which carries the contact address).
 - No phone number goes in any listing field. The app shows +963 933 025 098 in Settings; the listing still does not print it, because the stores take a support email and not a number.
