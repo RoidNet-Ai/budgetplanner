@@ -9,9 +9,10 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:budgetplanner/core/strings.dart';
 
-/// The codepoints a TrueType file maps, read straight from its cmap table.
-/// Formats 4 and 12 are the ones a font with these two scripts uses; a codepoint
-/// is treated as covered when a segment or group claims it.
+/// The codepoints a TrueType file actually maps, read from its cmap table.
+/// Format 4 is read through its idRangeOffset rather than as a flat range: a
+/// segment can claim a block of codepoints and map them all to .notdef, and a
+/// checker that ignored that would pass text the font cannot draw.
 Set<int> coverage(String path) {
   final bytes = ByteData.sublistView(File(path).readAsBytesSync());
   final covered = <int>{};
@@ -35,22 +36,38 @@ Set<int> coverage(String path) {
     final format = bytes.getUint16(sub);
     if (format == 4) {
       final segX2 = bytes.getUint16(sub + 6);
+      final segments = segX2 ~/ 2;
       final ends = sub + 14;
       final starts = ends + segX2 + 2;
-      for (var s = 0; s < segX2 ~/ 2; s++) {
+      final deltas = starts + segX2;
+      final rangeOffsets = deltas + segX2;
+      for (var s = 0; s < segments; s++) {
         final start = bytes.getUint16(starts + s * 2);
         final end = bytes.getUint16(ends + s * 2);
         if (start == 0xFFFF) continue;
+        final delta = bytes.getInt16(deltas + s * 2);
+        final rangeOffset = bytes.getUint16(rangeOffsets + s * 2);
         for (var c = start; c <= end; c++) {
-          covered.add(c);
+          int glyph;
+          if (rangeOffset == 0) {
+            glyph = (c + delta) & 0xFFFF;
+          } else {
+            final at = rangeOffsets + s * 2 + rangeOffset + 2 * (c - start);
+            if (at + 1 >= bytes.lengthInBytes) continue;
+            glyph = bytes.getUint16(at);
+            if (glyph != 0) glyph = (glyph + delta) & 0xFFFF;
+          }
+          if (glyph != 0) covered.add(c);
         }
       }
     } else if (format == 12) {
       final groups = bytes.getUint32(sub + 12);
       for (var g = 0; g < groups; g++) {
-        final rec2 = sub + 16 + g * 12;
-        final start = bytes.getUint32(rec2);
-        final end = bytes.getUint32(rec2 + 4);
+        final at = sub + 16 + g * 12;
+        final start = bytes.getUint32(at);
+        final end = bytes.getUint32(at + 4);
+        final glyph = bytes.getUint32(at + 8);
+        if (glyph == 0) continue;
         for (var c = start; c <= end; c++) {
           covered.add(c);
         }

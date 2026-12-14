@@ -33,9 +33,11 @@ class BudgetPlanner extends StatelessWidget {
               colorScheme: ColorScheme.fromSeed(seedColor: AppConfig.seed),
               // The app draws with a face it carries, not with whatever the
               // device falls back to: a system face that lacks a glyph the app's
-              // own copy emits shows the reader a box.
-              fontFamily: 'Almarai',
-              fontFamilyFallback: const ['Noto Sans'],
+              // own copy emits shows the reader a box. Arabic in the Arabic
+              // face, Latin in the Latin face, each with the other behind it,
+              // so the fleet does not render its Latin two ways.
+              fontFamily: s.rtl ? 'Almarai' : 'Noto Sans',
+              fontFamilyFallback: const ['Almarai', 'Noto Sans'],
             ),
         darkTheme: ThemeData(
           useMaterial3: true,
@@ -43,8 +45,8 @@ class BudgetPlanner extends StatelessWidget {
             seedColor: AppConfig.seed,
             brightness: Brightness.dark,
           ),
-          fontFamily: 'Almarai',
-          fontFamilyFallback: const ['Noto Sans'],
+          fontFamily: s.rtl ? 'Almarai' : 'Noto Sans',
+          fontFamilyFallback: const ['Almarai', 'Noto Sans'],
         ),
         // The app states the languages it carries. Without this it never says
         // what it is in, so nothing can check that the language it promises is
