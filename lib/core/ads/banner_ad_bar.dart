@@ -73,6 +73,7 @@ class _BannerAdBarState extends State<BannerAdBar> {
     // device the listener path left the banner sitting at nothing with no
     // request ever logged, which is the silent no-ads shape this whole change
     // exists to remove. This reacts to the flag in the build itself.
+    debugPrint('${AdsInit.logTag}: banner build ready=${AdsInit.adsReady.value}');
     return ValueListenableBuilder<bool>(
       valueListenable: AdsInit.adsReady,
       builder: (context, ready, _) {

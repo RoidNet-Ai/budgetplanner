@@ -76,6 +76,9 @@ class AdsInit {
       debugPrint(logLine);
       return state;
     }
+    // The value the bootstrap acted on, so a run never has to infer it from
+    // which state line appeared.
+    debugPrint('$logTag: canRequestAds=$allowed');
     try {
       await (initialize ?? MobileAds.instance.initialize)();
     } catch (e) {
