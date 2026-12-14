@@ -4,6 +4,20 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// The AdMob application id, injected into the manifest through the same
+// placeholder mechanism the unit ids use. It is committed in
+// android/gradle.properties. A build whose id is missing or is Google's test
+// publisher fails here, because the alternative is an SDK that refuses to
+// initialise at runtime and an app that silently earns nothing.
+val admobAppId: String =
+    (project.findProperty("ADMOB_APP_ID_ANDROID") as String?)
+        ?.trim()
+        ?.takeIf { it.startsWith("ca-app-pub-") && !it.startsWith("ca-app-pub-3940256099942544") }
+        ?: throw GradleException(
+            "ADMOB_APP_ID_ANDROID is missing or points at Google's test publisher. " +
+                "Set the app's real AdMob application id in android/gradle.properties."
+        )
+
 android {
     namespace = "com.roidnet.budgetplanner"
     compileSdk = flutter.compileSdkVersion
@@ -27,6 +41,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["admobAppId"] = admobAppId
     }
 
     buildTypes {

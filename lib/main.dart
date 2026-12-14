@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import 'core/ads/ads_init.dart';
 import 'core/config.dart';
 import 'core/store.dart';
 import 'core/strings.dart';
@@ -7,7 +10,12 @@ import 'features/home_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(BudgetPlanner(store: await Store.open()));
+  final store = await Store.open();
+  // Consent and the ads SDK run beside the first frame, never in front of it.
+  // start() does not throw: a build that cannot initialise ads runs with them
+  // off instead of taking the app down.
+  unawaited(AdsInit.start());
+  runApp(BudgetPlanner(store: store));
 }
 
 class BudgetPlanner extends StatelessWidget {

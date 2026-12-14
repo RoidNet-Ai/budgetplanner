@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/ads/banner_ad_bar.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 import 'learn_tab.dart';
@@ -36,7 +37,16 @@ class _HomePageState extends State<HomePage> {
     // left to right in Arabic.
     return Scaffold(
       appBar: AppBar(title: Text(s.t('app_name'))),
-      body: SafeArea(child: pages[tab]),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(child: pages[tab]),
+            // Collapses to nothing until an ad has loaded, so the layout is
+            // the same when ads are off, unfilled or unconfigured.
+            const BannerAdBar(),
+          ],
+        ),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: (v) => setState(() => tab = v),
