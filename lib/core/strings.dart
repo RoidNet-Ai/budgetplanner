@@ -9,7 +9,10 @@ class S {
   String t(String k) => _tables[code]?[k] ?? _tables['en']![k] ?? k;
   String f(String k, Map<String, Object> v) {
     var s = t(k);
-    v.forEach((a, b) => s = s.replaceAll('{$a}', '$b'));
+    // Every value goes through the digit formatter, so a figure cannot reach an
+    // Arabic sentence in Latin digits by being interpolated here. That is how
+    // "تبدأ في اليوم 25" shipped: the call site passed a bare int.
+    v.forEach((a, b) => s = s.replaceAll('{$a}', digits(b)));
     return s;
   }
 
@@ -58,6 +61,15 @@ class S {
     final d = int.tryParse(c);
     return d == null ? c : '٠١٢٣٤٥٦٧٨٩'[d];
   }).join();
+
+  /// A whole number in the digits this locale writes.
+  ///
+  /// One place, because a screen that writes its own figures reads as two
+  /// numeral systems on one page: the paydays screen said "تبدأ في اليوم 25"
+  /// beside "٢٥ ديسمبر", and the cause was a second conversion written inline
+  /// that looked up the Arabic digits by an ASCII character, found nothing and
+  /// passed the Latin figure through unchanged.
+  String digits(Object value) => rtl ? _toArabicDigits('$value') : '$value';
 
   /// An Arabic count agrees with its noun: one, two, three to ten, and eleven
   /// and up each take a different form. The few and many forms follow the last

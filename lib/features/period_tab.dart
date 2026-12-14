@@ -271,7 +271,7 @@ class _PeriodTabState extends State<PeriodTab> {
       });
     }
     return s.f('paydays_more', {
-      'count': s.rtl ? _arabicDigits(days.length) : '${days.length}',
+      'count': s.digits(days.length),
       'dates': days.map(label).join(s.rtl ? ' و' : ', '),
     });
   }
@@ -333,13 +333,8 @@ class _PeriodTabState extends State<PeriodTab> {
     );
     final day = TextEditingController(
       text: existing == null
-          ? (s.rtl ? '١' : '1')
-          : (s.rtl
-                ? '${existing.dayOfMonth}'.replaceAllMapped(
-                    RegExp('[0-9]'),
-                    (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)],
-                  )
-                : '${existing.dayOfMonth}'),
+          ? s.digits(1)
+          : s.digits(existing.dayOfMonth),
     );
     final saved = await showDialog<bool>(
       context: context,
@@ -578,7 +573,7 @@ class _PeriodTabState extends State<PeriodTab> {
                               ),
                             })
                           : s.f('payday_on', {
-                              'day': s.rtl ? _arabicDigits(payday) : '$payday',
+                              'day': s.digits(payday),
                             }),
                     ),
                   ),
@@ -848,7 +843,7 @@ class _PeriodTabState extends State<PeriodTab> {
       'نوفمبر',
       'ديسمبر',
     ];
-    final day = s.rtl ? _arabicDigits(d.day) : '${d.day}';
+    final day = s.digits(d.day);
     // A date is one unit: a non-breaking space keeps the day and its month
     // together when the line wraps, which a narrow phone will otherwise do.
     return s.rtl
@@ -857,7 +852,3 @@ class _PeriodTabState extends State<PeriodTab> {
   }
 }
 
-String _arabicDigits(int value) => '$value'.split('').map((c) {
-  final d = int.tryParse(c);
-  return d == null ? c : '٠١٢٣٤٥٦٧٨٩'[d];
-}).join();

@@ -308,12 +308,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
               fourWeekly && anchor != null
                   ? s.f('payday_cycle_28', {'date': dateLabel(anchor)})
                   : s.f('payday_on', {
-                      'day': s.rtl
-                          ? '${schedule.dayOfMonth}'.split('').map((c) {
-                              final i = '٠١٢٣٤٥٦٧٨٩'.indexOf(c);
-                              return i >= 0 ? '٠١٢٣٤٥٦٧٨٩'[i] : c;
-                            }).join()
-                          : '${schedule.dayOfMonth}',
+                      'day': s.digits(schedule.dayOfMonth),
                     }),
               style: theme.textTheme.bodyMedium,
             ),

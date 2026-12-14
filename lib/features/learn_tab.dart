@@ -166,9 +166,4 @@ class _LessonPageState extends State<LessonPage> {
 
 /// The number in the digits this locale writes: an Arabic sentence with Latin
 /// figures reads as two systems on one screen.
-String digits(S s, int value) => s.rtl
-    ? '$value'.split('').map((c) {
-        final d = int.tryParse(c);
-        return d == null ? c : '٠١٢٣٤٥٦٧٨٩'[d];
-      }).join()
-    : '$value';
+String digits(S s, int value) => s.digits(value);
