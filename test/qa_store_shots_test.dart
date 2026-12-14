@@ -20,7 +20,7 @@ import 'package:budgetplanner/core/period.dart';
 import 'package:budgetplanner/core/store.dart';
 import 'package:budgetplanner/core/strings.dart';
 import 'package:budgetplanner/features/debts_page.dart';
-import 'package:budgetplanner/features/learn_tab.dart';
+import 'package:budgetplanner/features/paydays_page.dart';
 import 'package:budgetplanner/main.dart';
 
 import 'frame_edges.dart';
@@ -187,26 +187,20 @@ void main() {
     await alignFrameEdges(tester, label: '03-course');
     await shot('03-course');
 
-    // The last lesson, whose body is a worked example, pushed the way the
-    // course list opens it.
+    // The payday plan: the next four paydays and what falls due before each.
+    // It takes the slot the lesson page held, because this is the screen that
+    // makes the app different from a budget app, and a half-empty lesson page
+    // does not sell that.
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     navigator.push(
       MaterialPageRoute(
-        builder: (_) => LessonPage(s: s, store: store, number: 12),
+        builder: (_) =>
+            PaydaysPage(store: store, s: s, today: DateTime.now()),
       ),
     );
     await tester.pumpAndSettle();
-    // The body is long enough that the practice button starts below the fold.
-    await tester.scrollUntilVisible(
-      find.text(s.t('show_answer')),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text(s.t('show_answer')));
-    await tester.pumpAndSettle();
-    // From the end, so the frame carries the answer and the button under it.
-    await alignFrameEdges(tester, label: '04-lesson', fromEnd: true);
-    await shot('04-lesson');
+    await alignFrameEdges(tester, label: '04-paydays');
+    await shot('04-paydays');
 
     // Back to the period screen, then into the debts page the way the app
     // opens it.

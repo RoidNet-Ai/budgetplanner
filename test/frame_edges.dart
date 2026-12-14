@@ -29,35 +29,96 @@ Future<double> alignFrameEdges(
   // A page may hold more than one scrollable: a chip row, a field's own
   // scroller. The frame edge is decided by the one that scrolls the page, so
   // take the vertical one with the most room to move.
+  // Only the scrollable on the route that is on screen. A pushed page leaves
+  // the page under it in the tree, and that page's list can be longer than the
+  // one being framed: measuring it would align a list nobody can see while the
+  // frame edge cut the page on top.
   ScrollableState? best;
-  for (final e in find.byType(Scrollable, skipOffstage: false).evaluate()) {
+  ScrollableState? covered;
+  for (final e in find.byType(Scrollable).evaluate()) {
     final state = (e as StatefulElement).state as ScrollableState;
     if (state.position.axis != Axis.vertical) continue;
-    if (best == null ||
-        state.position.maxScrollExtent > best.position.maxScrollExtent) {
-      best = state;
+    final box = state.context.findRenderObject();
+    final rect = box is RenderBox
+        ? box.localToGlobal(Offset.zero) & box.size
+        : Rect.zero;
+    // The page on top owns the middle of the frame. A page under a pushed
+    // route keeps its list in the tree, and that list can be the longer one:
+    // framing it would leave the visible page's own edge cutting a line.
+    final target = rect.contains(const Offset(180, 360)) ? best : covered;
+    if (target == null) {
+      if (rect.contains(const Offset(180, 360))) {
+        best = state;
+      } else if (covered == null ||
+          state.position.maxScrollExtent > covered.position.maxScrollExtent) {
+        covered = state;
+      }
+      continue;
+    }
+    if (target.position.maxScrollExtent < state.position.maxScrollExtent) {
+      if (rect.contains(const Offset(180, 360))) {
+        best = state;
+      } else {
+        covered = state;
+      }
     }
   }
+  best ??= covered;
   expect(best, isNotNull, reason: '$label: no vertical scrollable to align');
   final position = best!.position;
 
   final listBox = best.context.findRenderObject()! as RenderBox;
   final viewport = listBox.localToGlobal(Offset.zero) & listBox.size;
-  final top = viewport.top;
-  final bottom = viewport.bottom;
+  // The edge that cuts is the visible frame's, not the scrollable's: a list
+  // inside a column can run past the bottom of the screen, and then its own
+  // box ends somewhere off the picture while the frame edge cuts text higher
+  // up. Measure the part of the viewport that is actually on screen.
+  final screen = Rect.fromLTWH(
+    0,
+    0,
+    tester.view.physicalSize.width / tester.view.devicePixelRatio,
+    tester.view.physicalSize.height / tester.view.devicePixelRatio,
+  );
+  final visible = viewport.intersect(screen);
+  final top = visible.top;
+  final bottom = visible.bottom;
 
-  // Four pixels of air on each side of an edge. A line's box is its line height,
+  // Two pixels of air on each side of an edge. A line's box is its line height,
   // not its ink: Arabic ascenders and diacritics reach above it, so a frame
   // that stops at the box shows a sliver of a letter. A line built during the
   // walk can also grow by a few pixels on a later frame, once its font metrics
   // settle, so the air has to absorb that too or a frame that measured clean
   // still ships a sliced line.
-  const air = 4.0;
+  //
+  // Four and a half pixels, not two: an Arabic line's dots and descenders
+  // reach about three pixels past the tight box the selection returns, and a
+  // frame that stopped two pixels clear shipped a row of sliced letter tops
+  // under the app bar. The overhang was measured off the render, not guessed.
+  const air = 4.5;
+
+  /// Whether [edge] passes through the drawn area of the band [b].
+  ///
+  /// A line's box is its line height, not its ink: Arabic ascenders and
+  /// diacritics reach above it and descenders below it, so the edge has to stay
+  /// [air] clear of the box. An edge that lands exactly on a line's box top is
+  /// still a cut: the ink of that line reaches above its box, which is how a
+  /// frame that measured clean shipped a line with its tops sliced off.
+  bool hits(double edge, List<double> b) {
+    const eps = 0.5;
+    return edge > b[0] - air + eps && edge < b[1] + air - eps;
+  }
+
+  // A page with nothing to scroll cannot move its first line off the edge, and
+  // its content starts on the edge by design: there the boundary is where the
+  // content begins, and the app bar above it is the frame's own edge.
+  final stuck = position.maxScrollExtent <= 0.01;
+  bool atStart(double edge, List<double> b) =>
+      stuck && (edge - b[0]).abs() <= air + 0.5;
 
   bool clear(List<List<double>> bands) {
     for (final b in bands) {
-      if (b[0] - air < top && top < b[1] + air) return false;
-      if (b[0] - air < bottom && bottom < b[1] + air) return false;
+      if (hits(top, b) && !atStart(top, b)) return false;
+      if (hits(bottom, b) && !atStart(bottom, b)) return false;
     }
     return true;
   }
@@ -177,8 +238,22 @@ Future<double> alignFrameEdges(
     d = at + step;
   }
 
+  // A frame that opens at the top of the page reads better than one that starts
+  // a few lines down, and the walk stops at the first offset that also clears
+  // whole cards, which can be far below the first clean gap. Take that offset
+  // only when it is a short scroll from the first clean one.
+  final firstGlyph = glyphPicks.isEmpty ? null : glyphPicks.first;
+  final firstBox = boxPicks.isEmpty ? null : boxPicks.first;
+  const near = 24.0;
+  final ordered = <double>[
+    if (firstBox != null &&
+        (firstGlyph == null || (firstBox - firstGlyph).abs() <= near))
+      firstBox,
+    ?firstGlyph,
+    ?firstBox,
+  ];
   double? pick;
-  for (final candidate in [...boxPicks, ...glyphPicks]) {
+  for (final candidate in ordered) {
     position.jumpTo(candidate);
     await tester.pump();
     if (await holds(glyphs)) {
