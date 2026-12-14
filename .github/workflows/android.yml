@@ -113,6 +113,14 @@ jobs:
           script: |
             set -u
             mkdir -p build/emulator-shots
+            # The launcher is starved on this software emulator, and Android
+            # puts its "isn't responding" dialog over whatever is in front,
+            # which is our app: in the other app that dialog filled the frame
+            # and failed the foreground check. Error dialogs off is the
+            # runner's own switch; stopping the launcher is what clears one
+            # that is already up, because an ANR dialog ignores back.
+            adb shell settings put global hide_error_dialogs 1
+            adb shell am force-stop com.google.android.apps.nexuslauncher || true
             adb install -r build/app/outputs/flutter-apk/app-debug.apk
             adb shell am start -n com.roidnet.budgetplanner/.MainActivity || true
             # The launch frame, kept before anything is waited for. It is the
