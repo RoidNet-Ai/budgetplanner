@@ -83,6 +83,11 @@ void main() {
       // Distinct third state: moving 5 points to savings changes the amounts.
       await tester.drag(find.byType(ListView).first, const Offset(0, 2400));
       await settle();
+      // The amount inputs live on the calculator tab, and the app opens on the
+      // period tab: without this tap the finders below match nothing and the run
+      // dies with "Bad state: No element".
+      await tester.tap(find.byIcon(Icons.calculate_outlined));
+      await settle();
       await tester.enterText(find.byKey(const ValueKey('input2')), '35');
       await tester.enterText(find.byKey(const ValueKey('input3')), '15');
       await tester.testTextInput.receiveAction(TextInputAction.done);
