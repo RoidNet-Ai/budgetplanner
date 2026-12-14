@@ -330,7 +330,7 @@ class S {
     'next_lesson': 'الدرس التالي',
     'finish_course': 'أنهِ الدورة',
     'mark_done': 'علّم الدرس كمنجز',
-    'done_line': '{done} من {total} دروس منجزة',
+    'done_line': 'أنجزت {done} من {total} درسًا',
     'language': 'اللغة',
     'privacy': 'الخصوصية',
     'privacy_note': 'كل شيء يبقى على هذا الهاتف. بلا حساب وبلا تسجيل.',
