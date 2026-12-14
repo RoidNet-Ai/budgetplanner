@@ -49,6 +49,8 @@ class AdsInit {
       debugPrint(logLine);
       return state;
     }
+    // iOS: non-personalised only, so no prompt and no identifier.
+    AdConfig.nonPersonalized = defaultTargetPlatform == TargetPlatform.iOS;
     final bool allowed;
     try {
       allowed = await (askConsent ?? _askConsent)();

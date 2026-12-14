@@ -24,6 +24,11 @@ class AdConfig {
       'ca-app-pub-1953373847953177/5675269865';
   static const String iosBannerUnitId = 'ca-app-pub-1953373847953177/8907937863';
 
+  /// Ads are non-personalised on iOS, always: no tracking permission is asked
+  /// for and no advertising identifier is used, so the app needs no prompt and
+  /// no tracking declaration.
+  static bool nonPersonalized = false;
+
   static bool get isIos => defaultTargetPlatform == TargetPlatform.iOS;
 
   static String get appId => isIos ? iosAppId : androidAppId;
