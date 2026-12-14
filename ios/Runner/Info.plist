@@ -22,7 +22,7 @@
 		<string>ar</string>
 	</array>
 	<key>CFBundleName</key>
-	<string>batterycalc</string>
+	<string>Budget Planner</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
