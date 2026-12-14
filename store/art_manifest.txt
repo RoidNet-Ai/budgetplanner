@@ -1,0 +1,6 @@
+# Feature graphics the store uploads, written by store/make_feature_graphic.py.
+# path<TAB>sha256<TAB>painted count. test/art_manifest_test.dart fails when a
+# shipping file does not match its hash, or the painted count is not the bank
+# floored above a hundred and stated exactly below it.
+fastlane/metadata/android/en-US/images/featureGraphic.png	40d307ad6604ebcb2005bf16747c6ca43d309c16cecd4e7085a29e97c09f0fc1	12
+fastlane/metadata/android/ar/images/featureGraphic.png	1e9ef1781f9eff8cd96f0052ade4e31b39581775fbdecfb2554f59b6fa4bedf1	12
