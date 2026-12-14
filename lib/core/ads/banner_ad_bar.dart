@@ -40,38 +40,40 @@ class _BannerAdBarState extends State<BannerAdBar> {
   Future<void> _load() async {
     if (_requested || !mounted || kIsWeb) return;
     _requested = true;
-    final width = MediaQuery.of(context).size.width.truncate();
-    final AdSize? size = await AdSize.getLargeAnchoredAdaptiveBannerAdSizeWithOrientation(
-      MediaQuery.of(context).orientation,
-      width,
-    );
-    if (!mounted) return;
-    // A null size used to return here and say nothing, which is another way an
-    // ad can go missing with no failure anywhere. Fall back to a standard
-    // banner and say so.
-    var chosen = size;
-    if (chosen == null) {
-      debugPrint('${AdsInit.logTag}: banner size unavailable, using 320x50');
-      chosen = AdSize.banner;
+    try {
+      // A fixed 320x50 banner, not an anchored adaptive one. The adaptive size
+      // comes from a platform call made before the request, and a device run that
+      // drew no ad also logged nothing at all after ready: exactly what a call
+      // that hangs or throws there looks like from the outside. A fixed size has
+      // nothing to hang on.
+      const chosen = AdSize.banner;
+      final ad = BannerAd(
+        adUnitId: AdConfig.bannerUnitId,
+        size: chosen,
+        request: AdRequest(nonPersonalizedAds: AdConfig.nonPersonalized),
+        listener: BannerAdListener(
+          onAdLoaded: (_) {
+            debugPrint(
+              '${AdsInit.logTag}: banner loaded ${_ad?.size.width}x${_ad?.size.height}',
+            );
+            if (mounted) setState(() => _loaded = true);
+          },
+          onAdFailedToLoad: (ad, error) {
+            debugPrint(
+              '${AdsInit.logTag}: banner ${error.code} ${error.message}',
+            );
+            ad.dispose();
+          },
+        ),
+      );
+      _ad = ad;
+      debugPrint(
+        '${AdsInit.logTag}: banner requesting ${AdConfig.bannerUnitId}',
+      );
+      await ad.load();
+    } catch (e) {
+      debugPrint('${AdsInit.logTag}: banner load threw $e');
     }
-    final ad = BannerAd(
-      adUnitId: AdConfig.bannerUnitId,
-      size: chosen,
-      request: AdRequest(nonPersonalizedAds: AdConfig.nonPersonalized),
-      listener: BannerAdListener(
-        onAdLoaded: (_) {
-          debugPrint('${AdsInit.logTag}: banner loaded ${_ad?.size.width}x${_ad?.size.height}');
-          if (mounted) setState(() => _loaded = true);
-        },
-        onAdFailedToLoad: (ad, error) {
-          debugPrint('${AdsInit.logTag}: banner ${error.code} ${error.message}');
-          ad.dispose();
-        },
-      ),
-    );
-    _ad = ad;
-    debugPrint('${AdsInit.logTag}: banner requesting ${AdConfig.bannerUnitId}');
-    await ad.load();
   }
 
   @override
