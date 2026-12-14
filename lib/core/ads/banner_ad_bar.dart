@@ -41,14 +41,22 @@ class _BannerAdBarState extends State<BannerAdBar> {
     if (_requested || !mounted || kIsWeb) return;
     _requested = true;
     final width = MediaQuery.of(context).size.width.truncate();
-    final size = await AdSize.getLargeAnchoredAdaptiveBannerAdSizeWithOrientation(
+    final AdSize? size = await AdSize.getLargeAnchoredAdaptiveBannerAdSizeWithOrientation(
       MediaQuery.of(context).orientation,
       width,
     );
-    if (size == null || !mounted) return;
+    if (!mounted) return;
+    // A null size used to return here and say nothing, which is another way an
+    // ad can go missing with no failure anywhere. Fall back to a standard
+    // banner and say so.
+    var chosen = size;
+    if (chosen == null) {
+      debugPrint('${AdsInit.logTag}: banner size unavailable, using 320x50');
+      chosen = AdSize.banner;
+    }
     final ad = BannerAd(
       adUnitId: AdConfig.bannerUnitId,
-      size: size,
+      size: chosen,
       request: AdRequest(nonPersonalizedAds: AdConfig.nonPersonalized),
       listener: BannerAdListener(
         onAdLoaded: (_) {
@@ -62,6 +70,7 @@ class _BannerAdBarState extends State<BannerAdBar> {
       ),
     );
     _ad = ad;
+    debugPrint('${AdsInit.logTag}: banner requesting ${AdConfig.bannerUnitId}');
     await ad.load();
   }
 
