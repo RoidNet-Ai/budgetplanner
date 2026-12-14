@@ -1,0 +1,5 @@
+/* The name under the icon on an Arabic phone. It matches the Android
+   app_name in values-ar and the store title, because a phone that shows one
+   name on the icon and another in the store reads as two products. */
+"CFBundleDisplayName" = "مخطط الميزانية";
+"CFBundleName" = "مخطط الميزانية";
