@@ -183,7 +183,6 @@ class S {
     'privacy_note':
         'Everything stays on this phone. No account and no sign-up.',
     'disclaimer': 'Income times each percent in exact hundredths, any split summing to one hundred, rounding artifact shown, yearly reading as twelve sample months. Taxes, debts and tracking excluded.',
-    'ar_note': 'The Arabic text has not yet been reviewed by a native speaker.',
     'l1_t': 'A closed budget example',
     'l1_b': 'A monthly income of 3,000.00 in a two-decimal currency split 50, 30 and 20 per cent gives 1,500.00 for needs, 900.00 for wants and 600.00 for savings. This planner computes the three amounts and a yearly reading. Every figure, including the percents, is editable.',
     'l1_q': 'Needs amount on 3,000.00 at 50 per cent?',
@@ -335,7 +334,6 @@ class S {
     'privacy': 'الخصوصية',
     'privacy_note': 'كل شيء يبقى على هذا الهاتف. بلا حساب وبلا تسجيل.',
     'disclaimer': 'الدخل في كل نسبة بأجزاء مئة دقيقة وأي تقسيم مجموعه مئة وبيان أثر التقريب وقراءة سنوية لاثني عشر شهراً نموذجياً. الضرائب والديون والتتبع مستثناة.',
-    'ar_note': 'النص العربي لم يراجعه بعد متحدث أصلي.',
     'l1_t': 'مثال ميزانية مغلق',
     'l1_b': 'دخل شهري ٣٠٠٠٫٠٠ بعملة من منزلتين مقسم ٥٠ و٣٠ و٢٠ في المئة يعطي ١٥٠٠٫٠٠ للحاجات و٩٠٠٫٠٠ للرغبات و٦٠٠٫٠٠ للادخار. يحسب المخطط المبالغ الثلاثة وقراءة سنوية. كل الأرقام بما فيها النسب قابلة للتعديل.',
     'l1_q': 'كم مبلغ الحاجات من ٣٠٠٠٫٠٠ بنسبة ٥٠ في المئة؟',

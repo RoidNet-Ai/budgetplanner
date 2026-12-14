@@ -40,10 +40,6 @@ class SettingsTab extends StatelessWidget {
         ),
         const Divider(height: 32),
         Text(s.t('disclaimer')),
-        if (s.code == 'ar') ...[
-          const SizedBox(height: 6),
-          Text(s.t('ar_note'), style: theme.textTheme.bodySmall),
-        ],
         const Divider(height: 32),
         Text(s.t('privacy'), style: theme.textTheme.titleMedium),
         const SizedBox(height: 6),

@@ -20,7 +20,10 @@ import 'package:budgetplanner/core/period.dart';
 import 'package:budgetplanner/core/store.dart';
 import 'package:budgetplanner/core/strings.dart';
 import 'package:budgetplanner/features/debts_page.dart';
+import 'package:budgetplanner/features/learn_tab.dart';
 import 'package:budgetplanner/main.dart';
+
+import 'frame_edges.dart';
 
 Future<void> _font(String family, List<String> paths) async {
   final loader = FontLoader(family);
@@ -116,8 +119,22 @@ void main() {
         annualBps: 1200,
         paymentCents: 11000,
       ),
+      const Debt(
+        id: 'd2',
+        name: 'قرض سيارة',
+        principalCents: 4800000,
+        annualBps: 950,
+        paymentCents: 145000,
+      ),
+      const Debt(
+        id: 'd3',
+        name: 'تقسيط هاتف',
+        principalCents: 240000,
+        annualBps: 0,
+        paymentCents: 20000,
+      ),
     ]);
-    await store.setDone({'l1', 'l2'});
+    await store.setDone({'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9', 'l10', 'l11'});
 
     tester.view.physicalSize = const Size(1080, 2160);
     tester.view.devicePixelRatio = 3;
@@ -153,6 +170,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await alignFrameEdges(tester, label: '01-period');
     await shot('01-period');
 
     Future<void> tab(String label) async {
@@ -161,20 +179,33 @@ void main() {
     }
 
     await tab(s.t('tab_calc'));
-    // The result card sits below the four inputs; a listing frame that cuts it
-    // in half shows the form and hides the answer.
-    // Scrolled to the end, so the frame ends on the answer card and the note
-    // under it instead of slicing an input field behind the app bar.
-    await tester.drag(find.byType(ListView).first, const Offset(0, -175));
-    await tester.pumpAndSettle();
+    // From the end of the list, so the frame carries the result card rather
+    // than the form alone.
+    await alignFrameEdges(tester, label: '02-calculator', fromEnd: true);
     await shot('02-calculator');
     await tab(s.t('tab_course'));
+    await alignFrameEdges(tester, label: '03-course');
     await shot('03-course');
 
-    await tester.tap(find.byKey(const ValueKey('lesson-1')));
+    // The last lesson, whose body is a worked example, pushed the way the
+    // course list opens it.
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    navigator.push(
+      MaterialPageRoute(
+        builder: (_) => LessonPage(s: s, store: store, number: 12),
+      ),
+    );
     await tester.pumpAndSettle();
+    // The body is long enough that the practice button starts below the fold.
+    await tester.scrollUntilVisible(
+      find.text(s.t('show_answer')),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text(s.t('show_answer')));
     await tester.pumpAndSettle();
+    // From the end, so the frame carries the answer and the button under it.
+    await alignFrameEdges(tester, label: '04-lesson', fromEnd: true);
     await shot('04-lesson');
 
     // Back to the period screen, then into the debts page the way the app
@@ -182,11 +213,11 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     await tab(s.t('tab_period'));
-    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     navigator.push(
       MaterialPageRoute(builder: (_) => DebtsPage(store: store, s: s)),
     );
     await tester.pumpAndSettle();
+    await alignFrameEdges(tester, label: '05-debts');
     await shot('05-debts');
   });
 }
