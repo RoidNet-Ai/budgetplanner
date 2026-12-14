@@ -131,7 +131,7 @@ jobs:
             # is why this compares pixels on a grid and asks whether enough of
             # the screen changed to be a different picture.
             drawn=0
-            for i in $(seq 1 20); do adb exec-out screencap -p > build/emulator-shots/candidate.png; if python3 tool/screenshot_guard.py build/emulator-shots/00_launch.png build/emulator-shots/candidate.png --min-diff 0.12; then mv build/emulator-shots/candidate.png build/emulator-shots/01_home.png; drawn=1; break; fi; sleep 3; done
+            t0=$(date +%s); for i in $(seq 1 20); do adb exec-out screencap -p > build/emulator-shots/candidate.png; if python3 tool/screenshot_guard.py build/emulator-shots/00_launch.png build/emulator-shots/candidate.png --min-diff 0.12; then echo "first drawn frame $(( $(date +%s) - t0 ))s after the launch frame, on iteration $i"; mv build/emulator-shots/candidate.png build/emulator-shots/01_home.png; drawn=1; break; fi; sleep 3; done
             if [ "$drawn" -ne 1 ]; then echo "::error::the app never drew a screen: every frame for a minute was still the launch image"; exit 1; fi
             if [ "$(stat -c%s build/emulator-shots/01_home.png)" -lt 40960 ]; then echo "::error::the frame is $(stat -c%s build/emulator-shots/01_home.png) bytes, too small to be a drawn screen"; exit 1; fi
             adb shell input swipe 540 1800 540 700 300 || true
