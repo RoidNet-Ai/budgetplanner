@@ -63,6 +63,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           # Every line stands alone: this runner gives each line its own shell.
+          # Every line is handed to its own shell, so nothing may be set on one
+          # line and read on the next: the first version of this check compared
+          # an unset variable, took the false branch and reported a pass while
+          # the app had logged consentFailed and drawn no ad. Each check below
+          # is one self-contained line whose failure stops the step.
           script: |
             set -u
             mkdir -p build/ads-shots
@@ -73,18 +78,15 @@ jobs:
             adb shell am start -n com.roidnet.budgetplanner/.MainActivity || true
             for i in $(seq 1 30); do adb shell dumpsys window | grep -q "mCurrentFocus.*budgetplanner" && break; sleep 2; done
             if ! adb shell dumpsys window | grep -q "mCurrentFocus.*budgetplanner"; then echo "::error::the app never came to the foreground"; exit 1; fi
-            ready=0
-            for i in $(seq 1 45); do adb logcat -d | grep -q "AdsInit: ready" && ready=1 && break; sleep 2; done
-            if [ "$ready" -ne 1 ]; then echo "::error::the ads SDK never reached ready with the committed ids"; adb logcat -d | grep -i "AdsInit\|ads" | tail -30; exit 1; fi
+            adb exec-out screencap -p > build/ads-shots/00_before.png
+            timeout 150 sh -c 'while ! adb logcat -d | grep -q "AdsInit: ready"; do sleep 3; done' || { echo "::error::the ads SDK never reached ready with the committed ids"; adb logcat -d | grep -i AdsInit | tail -20; exit 1; }
             echo "the ads SDK reported ready"
-            loaded=0
-            for i in $(seq 1 45); do adb logcat -d | grep -q "AdsInit: banner loaded" && loaded=1 && break; sleep 2; done
-            adb logcat -d | grep -i "AdsInit" | tail -20 || true
-            if [ "$loaded" -ne 1 ]; then echo "::error::no creative was drawn: the banner never loaded"; exit 1; fi
+            timeout 150 sh -c 'while ! adb logcat -d | grep -q "AdsInit: banner loaded"; do sleep 3; done' || { echo "::error::no creative was drawn: the banner never loaded"; adb logcat -d | grep -i AdsInit | tail -20; exit 1; }
             echo "a creative was drawn"
-            sleep 2
+            sleep 3
             adb exec-out screencap -p > build/ads-shots/01_home_with_ad.png
-            if [ "$(stat -c%s build/ads-shots/01_home_with_ad.png)" -lt 40960 ]; then echo "::error::the frame is too small to be a drawn screen"; exit 1; fi
+            adb logcat -d | grep -i AdsInit | tail -10 || true
+            python3 tool/screenshot_guard.py build/ads-shots/00_before.png build/ads-shots/01_home_with_ad.png --min-diff 0.01 || { echo "::error::the frame is the same before and after the banner loaded, so no ad was drawn"; exit 1; }
             adb shell dumpsys window | grep -m1 mCurrentFocus || true
       - uses: actions/upload-artifact@v4
         if: always()

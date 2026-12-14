@@ -116,14 +116,36 @@ void main() {
       expect(AdsInit.adsReady.value, isFalse);
     });
 
-    test('a consent call that throws keeps ads off', () async {
+    test('a consent call that throws and holds no stored consent keeps ads off',
+        () async {
       final state = await AdsInit.start(
         configured: true,
         askConsent: () async => throw StateError('no network'),
+        canRequestAds: () async => false,
         initialize: () async {},
       );
-      expect(state, AdsState.consentFailed);
+      expect(state, AdsState.consentDenied);
+      expect(AdsInit.error, contains('no network'));
       expect(AdsInit.adsReady.value, isFalse);
+    });
+
+    test('a consent update that errors still serves when the SDK holds consent',
+        () async {
+      var initialised = false;
+      final state = await AdsInit.start(
+        configured: true,
+        askConsent: () async => throw StateError('consent 3: timeout'),
+        canRequestAds: () async => true,
+        initialize: () async {
+          initialised = true;
+        },
+      );
+      expect(state, AdsState.ready,
+          reason: 'Google says to check canRequestAds() when consent gathering '
+              'errors, not to assume no consent');
+      expect(initialised, isTrue);
+      expect(AdsInit.adsReady.value, isTrue);
+      expect(AdsInit.error, contains('consent 3'));
     });
 
     test('consent then a successful initialize turns ads on', () async {
