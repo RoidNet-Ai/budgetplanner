@@ -115,13 +115,25 @@ jobs:
             mkdir -p build/emulator-shots
             adb install -r build/app/outputs/flutter-apk/app-debug.apk
             adb shell am start -n com.roidnet.budgetplanner/.MainActivity || true
-            sleep 12
+            # The launch frame, kept before anything is waited for. It is the
+            # reference the real frame has to differ from: a capture taken too
+            # early is byte-identical to this one, which is how a splash screen
+            # reached an artifact while the window check passed, because a
+            # splash belongs to our package too.
+            adb exec-out screencap -p > build/emulator-shots/00_launch.png
+            # Wait for our window to hold the focus, and fail if it never does.
+            # Each line stands alone: this runner gives every line its own shell.
+            for i in $(seq 1 30); do adb shell dumpsys window | grep -q "mCurrentFocus.*budgetplanner" && break; sleep 2; done
+            if ! adb shell dumpsys window | grep -q "mCurrentFocus.*budgetplanner"; then echo "::error::the app never came to the foreground, so the frame below would be whatever was on screen"; exit 1; fi
+            sleep 8
             adb exec-out screencap -p > build/emulator-shots/01_home.png
+            if cmp -s build/emulator-shots/00_launch.png build/emulator-shots/01_home.png; then echo "::error::the capture is byte-identical to the launch frame, so it is the splash and not the screen it is meant to prove"; exit 1; fi
+            if [ "$(stat -c%s build/emulator-shots/01_home.png)" -lt 40960 ]; then echo "::error::the frame is $(stat -c%s build/emulator-shots/01_home.png) bytes, too small to be a drawn screen"; exit 1; fi
             adb shell input swipe 540 1800 540 700 300 || true
             sleep 3
             adb exec-out screencap -p > build/emulator-shots/02_after_swipe.png
+            if cmp -s build/emulator-shots/01_home.png build/emulator-shots/02_after_swipe.png; then echo "::error::the swipe left the screen byte-identical, so the app is not taking input"; exit 1; fi
             adb shell dumpsys window | grep -m1 mCurrentFocus || true
-            for i in $(seq 1 20); do adb shell dumpsys window | grep -q "mCurrentFocus.*budgetplanner" && exit 0; sleep 2; done; echo "the app never came to the foreground"; exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
