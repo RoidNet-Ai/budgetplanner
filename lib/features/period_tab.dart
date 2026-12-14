@@ -555,7 +555,10 @@ class _PeriodTabState extends State<PeriodTab> {
               child: Column(
                 children: [
                   Text(
-                    '${_dateLabel(p.start)} - ${_dateLabel(p.end)}',
+                    // En dash, not a hyphen: it is the mark for a range, and
+                    // the bundled face carries it (checked in
+                    // test/glyph_coverage_test.dart).
+                    '${_dateLabel(p.start)} \u2013 ${_dateLabel(p.end)}',
                     style: theme.textTheme.titleMedium,
                     textAlign: TextAlign.center,
                   ),
