@@ -132,12 +132,16 @@ def convert(usd):
 
 
 def fetch_products():
-    st, subs = http("GET", f"{BASE}/applications/{PKG}/subscriptions")
-    print("SUBS_LIST", st)
-    st2, otps = http("GET", f"{BASE}/applications/{PKG}/oneTimeProducts")
-    print("OTPS_LIST", st2)
-    return ({s["productId"]: s for s in subs.get("subscriptions", [])},
-            {o["productId"]: o for o in otps.get("oneTimeProducts", [])})
+    # The list endpoints answer 204 with no body here; read each known
+    # product directly instead (404 = does not exist yet).
+    subs, otps = {}, {}
+    for pid, (kind, period, usd) in PRODUCTS.items():
+        coll = "subscriptions" if kind == "sub" else "oneTimeProducts"
+        st, data = http("GET", f"{BASE}/applications/{PKG}/{coll}/{pid}")
+        print("FETCH", pid, st)
+        if st < 400 and data.get("productId"):
+            (subs if kind == "sub" else otps)[pid] = data
+    return subs, otps
 
 
 def describe(subs, otps):
@@ -231,7 +235,8 @@ def products():
                 st, data = http(
                     "POST",
                     f"{BASE}/applications/{PKG}/subscriptions"
-                    "?regionsVersion.version=2025/03", body)
+                    f"?productId={pid}&regionsVersion.version=2025/03",
+                    body)
                 print("SUB_CREATE", pid, st,
                       json.dumps(data)[:300] if st >= 400 else usd)
                 if st < 400:
@@ -260,21 +265,31 @@ def products():
                         "availability": "AVAILABLE"},
                 }],
             }
-            if pid in have_otps:
-                st, data = http(
-                    "PATCH",
-                    f"{BASE}/applications/{PKG}/oneTimeProducts/{pid}"
-                    "?updateMask=listings,purchaseOptions"
-                    "&regionsVersion.version=2025/03", body)
-                print("OTP_PATCH", pid, st,
-                      json.dumps(data)[:300] if st >= 400 else usd)
-            else:
-                st, data = http(
+            # One-time products are created/upserted via batchUpdate
+            # with allowMissing; a plain POST 404s.
+            st, data = http(
+                "POST",
+                f"{BASE}/applications/{PKG}/oneTimeProducts:batchUpdate",
+                {"requests": [{
+                    "oneTimeProduct": body,
+                    "updateMask": "listings,purchaseOptions",
+                    "regionsVersion": {"version": "2025/03"},
+                    "allowMissing": True,
+                    "latencyTolerance":
+                        "PRODUCT_UPDATE_LATENCY_TOLERANCE_LATENCY_TOLERANT",
+                }]})
+            print("OTP_UPSERT", pid, st,
+                  json.dumps(data)[:300] if st >= 400 else usd)
+            if st < 400:
+                st2, data2 = http(
                     "POST",
-                    f"{BASE}/applications/{PKG}/oneTimeProducts"
-                    "?regionsVersion.version=2025/03", body)
-                print("OTP_CREATE", pid, st,
-                      json.dumps(data)[:300] if st >= 400 else usd)
+                    f"{BASE}/applications/{PKG}/oneTimeProducts/{pid}"
+                    "/purchaseOptions:batchUpdateStates",
+                    {"requests": [{"activatePurchaseOptionRequest": {
+                        "packageName": PKG, "productId": pid,
+                        "purchaseOptionId": "buy"}}]})
+                print("OTP_ACTIVATE", pid, st2,
+                      json.dumps(data2)[:200] if st2 >= 400 else "ok")
     subs, otps = fetch_products()
     ok = describe(subs, otps)
     print("RESULT", "done" if ok else "incomplete")

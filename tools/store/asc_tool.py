@@ -9,6 +9,7 @@ base price per product; Apple equalises the other territories.
 Pricing: weekly $2.99, monthly $4.99, yearly $24.99, lifetime $49.99.
 """
 import base64
+import hashlib
 import json
 import os
 import sys
@@ -144,7 +145,7 @@ def describe(aid):
                   "locs", [l["attributes"].get("locale")
                            for l in locs.get("data", [])],
                   "reviewNote", bool(a.get("reviewNote")))
-    st, iaps = http("GET", f"/v2/apps/{aid}/inAppPurchases?limit=50")
+    st, iaps = http("GET", f"/v1/apps/{aid}/inAppPurchasesV2?limit=50")
     for i in iaps.get("data", []):
         a = i["attributes"]
         st, locs = http(
@@ -186,15 +187,94 @@ def state():
     print("RESULT ok")
 
 
+def getall(path):
+    out, url = [], path
+    while url:
+        st, data = http("GET", url)
+        if st >= 400:
+            print("GETALL_FAIL", url, st, json.dumps(data)[:200])
+            break
+        out.extend(data.get("data", []))
+        url = (data.get("links") or {}).get("next")
+    return out
+
+
 def price_point(path, usd):
-    st, data = http("GET", f"{path}?filter[territory]=USA&limit=200")
-    for p in data.get("data", []):
+    # Price points paginate from the cheapest; $24.99/$49.99 are pages in.
+    for p in getall(f"{path}?filter[territory]=USA&limit=200"):
         if p["attributes"].get("customerPrice") == usd:
             return p["id"]
-    print("PRICE_POINT_NOT_FOUND", path, usd, st,
-          [p["attributes"].get("customerPrice")
-           for p in data.get("data", [])][:20])
+    print("PRICE_POINT_NOT_FOUND", path, usd)
     return None
+
+
+def territory_of(point):
+    terr = (point.get("attributes", {}).get("territory")
+            or (point.get("relationships", {}).get("territory", {})
+                .get("data") or {}).get("id"))
+    if not terr:
+        try:
+            pad = "=" * (-len(point["id"]) % 4)
+            terr = json.loads(
+                base64.urlsafe_b64decode(point["id"] + pad)).get("t")
+        except Exception:
+            terr = None
+    return terr
+
+
+REVIEW_SHOT = ("fastlane/screenshots/en-US/designed-1179x2556/01.png")
+
+
+def ensure_review_screenshot(kind, pid, rid):
+    """A product stays MISSING_METADATA without a review screenshot.
+    Reuse the existing store screenshot file read-only."""
+    if kind == "sub":
+        get_path = f"/v1/subscriptions/{rid}/appStoreReviewScreenshot"
+        post_path = "/v1/subscriptionAppStoreReviewScreenshots"
+        type_name = "subscriptionAppStoreReviewScreenshots"
+        rel = {"subscription": {"data": {"type": "subscriptions",
+                                         "id": rid}}}
+    else:
+        get_path = f"/v2/inAppPurchases/{rid}/appStoreReviewScreenshot"
+        post_path = "/v1/inAppPurchaseAppStoreReviewScreenshots"
+        type_name = "inAppPurchaseAppStoreReviewScreenshots"
+        rel = {"inAppPurchaseV2": {"data": {"type": "inAppPurchases",
+                                            "id": rid}}}
+    st, data = http("GET", get_path)
+    if st < 400 and data.get("data"):
+        print("REVIEW_SHOT_EXISTS", pid)
+        return
+    root = os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))))
+    path = os.path.join(root, REVIEW_SHOT)
+    if not os.path.exists(path):
+        print("REVIEW_SHOT_FILE_MISSING", pid, REVIEW_SHOT)
+        return
+    raw = open(path, "rb").read()
+    st, data = http("POST", post_path, {"data": {
+        "type": type_name,
+        "attributes": {"fileName": "01.png", "fileSize": len(raw)},
+        "relationships": rel}})
+    if st >= 400:
+        print("REVIEW_SHOT_RESERVE_FAIL", pid, st,
+              json.dumps(data)[:200])
+        return
+    shot = data["data"]
+    for op in shot["attributes"].get("uploadOperations", []):
+        headers = {h["name"]: h["value"]
+                   for h in op.get("requestHeaders", [])}
+        chunk = raw[op["offset"]:op["offset"] + op["length"]]
+        req = urllib.request.Request(op["url"], data=chunk,
+                                     method=op["method"],
+                                     headers=headers)
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            resp.read()
+    st, data = http("PATCH", f"{post_path}/{shot['id']}", {"data": {
+        "type": type_name, "id": shot["id"],
+        "attributes": {"uploaded": True,
+                       "sourceFileChecksum": hashlib.md5(raw).hexdigest()}}})
+    print("REVIEW_SHOT", pid, st,
+          json.dumps(data)[:200] if st >= 400 else "ok")
 
 
 def territories():
@@ -315,49 +395,24 @@ def products():
                 print("SUB_LOC", pid, locale, st,
                       json.dumps(data)[:200] if st >= 400 else "ok")
         ensure_availability("sub", pid, sid)
-        # Prices: set USA + equalizations only when no USA price exists.
+        ensure_review_screenshot("sub", pid, sid)
+        # Prices: USA base + Apple equalizations for every territory
+        # that has no price row yet.
         st, prices = http(
             "GET", f"/v1/subscriptions/{sid}/prices"
             "?include=territory&limit=200")
-        has_usa = any(
-            (pr.get("relationships", {}).get("territory", {})
-             .get("data") or {}).get("id") == "USA"
-            for pr in prices.get("data", []))
-        if has_usa:
-            print("SUB_PRICE_EXISTS", pid, len(prices.get("data", [])))
-            continue
+        have_ter = {(pr.get("relationships", {}).get("territory", {})
+                     .get("data") or {}).get("id")
+                    for pr in prices.get("data", [])}
         pp = price_point(f"/v1/subscriptions/{sid}/pricePoints", usd)
         if not pp:
             continue
-        st, data = http("POST", "/v1/subscriptionPrices", {"data": {
-            "type": "subscriptionPrices",
-            "attributes": {"startDate": None,
-                           "preserveCurrentPrice": False},
-            "relationships": {
-                "subscription": {"data": {"type": "subscriptions",
-                                          "id": sid}},
-                "subscriptionPricePoint": {"data": {
-                    "type": "subscriptionPricePoints", "id": pp}},
-                "territory": {"data": {"type": "territories",
-                                       "id": "USA"}},
-            }}})
-        print("SUB_PRICE_USA", pid, usd, st,
-              json.dumps(data)[:300] if st >= 400 else "ok")
-        st, data = http(
-            "GET", f"/v1/subscriptionPricePoints/{pp}"
-            "/equalizations?limit=200")
-        eq = data.get("data", [])
-        print("SUB_EQUALIZATIONS", pid, st, len(eq))
-        failed = 0
-        for e in eq:
-            terr = ((e.get("relationships", {}).get("territory", {})
-                     .get("data") or {}).get("id"))
-            if not terr:
-                # Equalization rows carry the territory in attributes
-                # on some API versions; skip rows we cannot place.
-                terr = e.get("attributes", {}).get("territory")
-            if not terr:
-                failed += 1
+        eq = getall(f"/v1/subscriptionPricePoints/{pp}"
+                    "/equalizations?limit=200")
+        targets = [(pp, "USA")] + [(e["id"], territory_of(e)) for e in eq]
+        created = failed = 0
+        for point_id, terr in targets:
+            if not terr or terr in have_ter:
                 continue
             st2, d2 = http("POST", "/v1/subscriptionPrices", {"data": {
                 "type": "subscriptionPrices",
@@ -368,17 +423,20 @@ def products():
                                               "id": sid}},
                     "subscriptionPricePoint": {"data": {
                         "type": "subscriptionPricePoints",
-                        "id": e["id"]}},
+                        "id": point_id}},
                     "territory": {"data": {"type": "territories",
                                            "id": terr}},
                 }}})
-            if st2 >= 400:
+            if st2 < 400:
+                created += 1
+            else:
                 failed += 1
                 if failed <= 2:
-                    print("SUB_PRICE_EQ_FAIL", pid, terr, st2,
+                    print("SUB_PRICE_FAIL", pid, terr, st2,
                           json.dumps(d2)[:200])
-        print("SUB_PRICES_ALL", pid, "rows", len(eq) + 1, "failed", failed)
-    st, iaps = http("GET", f"/v2/apps/{aid}/inAppPurchases?limit=50")
+        print("SUB_PRICES", pid, "usd", usd, "existing", len(have_ter),
+              "created", created, "failed", failed)
+    st, iaps = http("GET", f"/v1/apps/{aid}/inAppPurchasesV2?limit=50")
     have_iaps = {i["attributes"]["productId"]: i
                  for i in iaps.get("data", [])}
     for pid, (usd, en, ar) in IAPS.items():
@@ -423,10 +481,14 @@ def products():
                 print("IAP_LOC", pid, locale, st,
                       json.dumps(data)[:200] if st >= 400 else "ok")
         ensure_availability("iap", pid, iid)
+        ensure_review_screenshot("iap", pid, iid)
         st, sched = http(
-            "GET", f"/v2/inAppPurchases/{iid}/iapPriceSchedule")
-        if st < 400 and sched.get("data"):
-            print("IAP_PRICE_EXISTS", pid)
+            "GET", f"/v2/inAppPurchases/{iid}/iapPriceSchedule"
+            "?include=manualPrices")
+        manual = [i for i in sched.get("included", [])
+                  if i["type"] == "inAppPurchasePrices"]
+        if manual:
+            print("IAP_PRICE_EXISTS", pid, len(manual))
             continue
         pp = price_point(f"/v2/inAppPurchases/{iid}/pricePoints", usd)
         if pp:
