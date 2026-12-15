@@ -106,6 +106,7 @@ class _ForecastPageState extends State<ForecastPage> {
       await widget.store.setExpectedIncomeCents(cents);
       if (mounted) setState(() {});
     } on ArgumentError {
+      if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(s.t('two_decimals'))));
