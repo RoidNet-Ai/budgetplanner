@@ -98,7 +98,7 @@ void main() {
         .widgetList<Directionality>(find.byType(Directionality))
         .map((d) => d.textDirection);
     expect(direction, contains(TextDirection.rtl));
-    expect(find.text('الدرس ١'), findsOneWidget);
+    expect(find.text('الدرس 1'), findsOneWidget);
   });
 
   test('the progress line names both counts, in one direction', () {
