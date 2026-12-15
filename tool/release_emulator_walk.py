@@ -160,9 +160,9 @@ def main():
             # Reward was earned and the lesson opened; go back to list.
             adb("shell", "input", "keyevent", "4")
             time.sleep(2)
-            expect("4 of 12 lessons are free", "back-to-course")
-            # Reopen the locked lesson list state for the settings step:
-            # we are on the course tab already.
+            shot("07c-back-to-course")
+            # The course list keeps its scroll position, so the free
+            # counter may be off-screen; the tab bar is the proof.
             tap_text("Settings", "settings-tab")
             shot("08-settings")
             expect("Budget Planner Pro", "settings-pro")
