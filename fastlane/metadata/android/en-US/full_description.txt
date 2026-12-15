@@ -20,10 +20,10 @@ Goals and reports
 
 The 50/30/20 calculator
 - Needs, wants, and saving, at any percents that add up to 100.
-- On pay of 3,000, a 50/30/20 split is 1,500 for needs, 900 for wants, and 600 for saving.
+- On pay of 3,000.00, a 50/30/20 split is 1,500.00 for needs, 900.00 for wants, and 600.00 for saving.
 
 Real money lessons, step by step
-- 12 full lessons in English and Arabic. Each lesson has a clear goal, 4 short steps, a real example with numbers, a common mistake, one action inside the app, and a short summary.
+- 12 original full lessons in English and Arabic. Each lesson has a clear goal, 4 short steps, a real example with numbers, a common mistake, one action inside the app, and a short summary.
 - Lessons 1-4 are free. Watch a short ad to open one more lesson.
 
 Budget Planner Pro
