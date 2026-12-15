@@ -1,7 +1,36 @@
-Budget Planner splits one monthly income into three buckets.
+Budget Planner helps you turn one month's take-home pay into a plan for needs, wants and savings. Use the split calculator to check each share, or open the period view to plan spending around payday and record what you actually spent.
 
-Enter a net monthly income and three percents for needs, wants and savings; the planner accepts any split summing to one hundred. The sample 3,000.00 at 50, 30 and 20 reads 1,500.00, 900.00 and 600.00, with a yearly reading of twelve sample months and the rounding artifact shown when the buckets sum a hundredth off the income.
+💰 Start with the money you have
+✅ Use net income, not the figure before taxes and other deductions. The calculator starts with a single monthly amount.
+✅ Try the 50/30/20 split if you want a starting example. You can change all three percentages, as long as they add up to 100.
+✅ Read the amounts next to their percentages so you can compare how different splits would affect the same income.
+✅ Check the annual savings estimate for twelve months at the same savings rate. It is an illustration, not a forecast.
 
-The 50, 30, 20 split is a teaching heuristic, not advice. Budget from net income, not gross. Taxes, debts, irregular income and spending tracking are outside the model. Twelve original EN+AR worked lessons. Offline, no account. Arabic unreviewed by a native speaker.
+🧮 Follow an example from start to finish
+With a monthly income of 3,000.00, a split of 50, 30 and 20 gives 1,500.00 for needs, 900.00 for wants and 600.00 for savings. If those amounts do not suit your circumstances, change the shares. The point is to see the effect of a decision before trying to apply it to real spending.
 
-Contains ads (Google AdMob).
+Money amounts are shown to two decimal places. Depending on the split, the rounded pieces can add up to a cent more or less than the starting amount. The app shows that difference, so you can tell a rounding effect from a change in the income you entered.
+
+📚 Learn what a split can and cannot tell you
+Twelve original worked lessons take you through the idea behind the calculator in English and Arabic. You can read an example before doing your own calculation or use the lessons as a reference when you come back to the planner.
+
+✅ Needs are the expenses you consider necessary. Decide what belongs there for your own household rather than assuming a category fits everyone.
+✅ Wants are the things you are willing to adjust. Compare the amount the split gives you with a realistic idea of what you spend.
+✅ Savings is a planned allocation, not money that is moved into an account. The result helps you see what the share would be if you followed it.
+
+🗓️ Plan between paydays
+✅ Set the day your budget period starts. Plan amounts by category and record spending yourself with a date and category.
+✅ Check planned, spent and remaining balances. Surplus and overspending carry into the next period; review the past six periods where you have spending records.
+✅ Track recurring bills and mark them paid for the current period. See the next four paydays and the bills due before each.
+✅ Set paydays by day of the month or on a four-week schedule. That is a payday reminder, not a change to the start of the budget period.
+
+📝 Read the three amounts together
+If a larger share goes to one category, less is available to the other two. A split that is easy to remember is not always easy to live on. Use the amounts to tell whether changing a percentage makes a material difference to what you expect to save or have available for flexible spending.
+
+📱 A calculator, not a bank connection
+The tools work offline and do not need a bank connection. You type the amounts and record transactions yourself. The debt tool estimates interest and payoff time using the balance, annual rate and monthly payment you enter. It warns when that payment does not cover the interest. Check any result against the terms of your loan; the app does not know your lender’s actual calculation or fees.
+
+ℹ️ An educational example, not financial advice
+The 50/30/20 rule is a way to think about a budget. It is not a requirement or a recommendation tailored to you. Your actual obligations may leave a different amount for savings and wants, and you can put those differences into the calculator yourself.
+
+For support and inquiries: info@roidnet.com

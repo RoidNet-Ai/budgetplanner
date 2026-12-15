@@ -9,11 +9,11 @@ Default language on both stores: English (United States). Arabic is an additiona
 | Field | Value | Characters |
 | --- | --- | --- |
 | App name, en-US (limit 30) | `Budget Planner` | 14 / 30 |
-| Short description, en-US (limit 80) | `Split a monthly income into needs, wants and savings.` | 53 / 80 |
-| Full description, en-US (limit 4,000) | `fastlane/metadata/android/en-US/full_description.txt` | 688 / 4,000 |
+| Short description, en-US (limit 80) | `Budget Planner: split monthly pay, track spending and check bills by payday.` | 76 / 80 |
+| Full description, en-US (limit 4,000) | `fastlane/metadata/android/en-US/full_description.txt` | 3698 / 4,000 |
 | App name, ar (limit 30) | `مخطط الميزانية` | 14 / 30 |
-| Short description, ar (limit 80) | `قسم الدخل الشهري إلى حاجات ورغبات وادخار.` | 41 / 80 |
-| Full description, ar (limit 4,000) | `fastlane/metadata/android/ar/full_description.txt` | 603 / 4,000 |
+| Short description, ar (limit 80) | `مخطط الميزانية: قسّم دخلك وتابع المصروفات والفواتير حتى موعد الراتب.` | 68 / 80 |
+| Full description, ar (limit 4,000) | `fastlane/metadata/android/ar/full_description.txt` | 2861 / 4,000 |
 | Category | Finance |  |
 | Contains ads | yes. Every ad answer on both stores is the ads-on set (see `docs/store/store-forms.md`) |  |
 | In-app purchases | **no**. No billing code in this app. |  |

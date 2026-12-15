@@ -1,1 +1,1 @@
-Split a monthly income into needs, wants and savings.
+Budget Planner: split monthly pay, track spending and check bills by payday.
