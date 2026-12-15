@@ -41,8 +41,8 @@ NAMES = {
     },
 }
 BENEFIT = {
-    "en-US": "All 12 budgeting lessons open and every ad removed.",
-    "ar": "دروس الميزانية الاثنا عشر كلها مفتوحة مع إزالة كل الإعلانات.",
+    "en-US": "All 12 lessons open, no ads.",
+    "ar": "كل الدروس مفتوحة، بلا إعلانات.",
 }
 BASE_PLAN = {"P1W": "weekly", "P1M": "monthly", "P1Y": "yearly"}
 
