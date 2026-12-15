@@ -9,6 +9,7 @@ import 'add_expense.dart';
 import 'bills_page.dart';
 import 'date_label.dart';
 import 'debts_page.dart';
+import 'expenses_page.dart';
 import 'forecast_page.dart';
 import 'goals_page.dart';
 import 'learn_tab.dart';
@@ -210,6 +211,12 @@ class _TodayPageState extends State<TodayPage> {
           ),
         ],
         const SizedBox(height: 20),
+        _section(
+          theme,
+          Icons.list_alt_outlined,
+          s.t('expenses_title'),
+          () => _open(ExpensesPage(store: store, s: s)),
+        ),
         _section(
           theme,
           Icons.receipt_long_outlined,

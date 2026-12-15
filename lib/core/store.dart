@@ -37,6 +37,24 @@ class Store {
       (_p.getStringList('done') ?? const <String>[]).toSet();
   Future<void> setDone(Set<String> v) => _p.setStringList('done', v.toList());
 
+  /// Where the person stopped inside a lesson (page 0..8), so leaving a
+  /// lesson and coming back lands on the same page.
+  int lessonStep(int number) {
+    final map = _decodeMap('lessonSteps');
+    final v = map?['l$number'];
+    return v is int ? v : 0;
+  }
+
+  Future<void> setLessonStep(int number, int page) async {
+    final map = Map<String, Object?>.from(_decodeMap('lessonSteps') ?? {});
+    if (page <= 0) {
+      map.remove('l$number');
+    } else {
+      map['l$number'] = page;
+    }
+    await _p.setString('lessonSteps', jsonEncode(map));
+  }
+
   /// Lessons opened one at a time by a rewarded ad. Persisted, so a reward
   /// the person earned is not taken back on the next launch.
   Set<String> get rewardedLessons =>
@@ -436,6 +454,7 @@ class Store {
     'bonusAmounts',
     'paidBills',
     'done',
+    'lessonSteps',
     'rewardedLessons',
     'onboardingSeen',
     'paywallShown',
@@ -502,6 +521,51 @@ class Store {
     }
     localeChanges.value++;
     return true;
+  }
+
+  /// Clear expenses recorded inside [start, end) only. Bills, goals,
+  /// debts, plans and lesson progress stay. The caller saves a backup
+  /// file first and asks for explicit confirmation.
+  Future<int> resetPeriod(DateTime start, DateTime end) async {
+    final before = entries;
+    final kept = [
+      for (final e in before)
+        if (e.date.isBefore(start) || !e.date.isBefore(end)) e,
+    ];
+    await setEntries(kept);
+    return before.length - kept.length;
+  }
+
+  /// Clear all budget data: expenses, categories, plans, bills, goals,
+  /// debts, pay schedule, bonuses, paid marks and lesson progress.
+  /// Language, currency and the cached Pro entitlement stay, so the
+  /// person is not locked out of what they paid for. The caller saves a
+  /// backup file first and asks for explicit confirmation.
+  Future<void> resetAllData() async {
+    const keys = [
+      'payday',
+      'expectedIncome',
+      'categories',
+      'plans',
+      'entries',
+      'bills',
+      'goals',
+      'debts',
+      'paySchedule',
+      'payScheduleEras',
+      'paySchedulePrevious',
+      'payScheduleChangedOn',
+      'bonusPaydays',
+      'bonusTargets',
+      'bonusAmounts',
+      'paidBills',
+      'done',
+      'lessonSteps',
+      'rewardedLessons',
+    ];
+    for (final key in keys) {
+      await _p.remove(key);
+    }
   }
 
   bool isBillPaid(DateTime periodStart, String billId) =>

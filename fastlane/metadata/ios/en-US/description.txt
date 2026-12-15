@@ -1,27 +1,39 @@
 Budget Planner answers one question every morning: what is safe to spend today?
 
-The Today screen takes what is left in your pay period, subtracts the bills still due, and divides it over the days until payday. Add an expense in two steps — amount, then category — and the number updates at once.
+Start your day with one clear number
+- Safe to spend today: money left until payday, minus bills still due, divided by the days left.
+- Spent today and your next bill, right on the home screen.
+- Add an expense in 2 steps: amount, then group. The number updates at once.
+- Edit or delete any expense. Search, filter, and sort your expenses. Your data is always yours, free.
 
-Plan by payday, not just by calendar month:
-- Safe to spend today, spent today, and your next bill at a glance
-- Categories with planned versus spent, surplus and overspending carried into the next period
-- Recurring bills with due dates, marked paid for the current period
-- Next paydays with the bills due before each one (monthly or every 28 days)
-- A savings goal with progress you can watch grow
-- A month report of where the money went, with free CSV export
-- The 50/30/20 split calculator: needs, wants and savings at any percentages that add up to 100
-- Debt payoff estimates from the balance, annual rate and monthly payment you enter
+Plan by payday, not only by calendar month
+- Groups with plan against spent. What is left, or over, moves to the next period.
+- Bills that come back every period. Mark them paid. Edit or delete them any time.
+- Your next paydays, with the bills due before each one. Monthly, or every 28 days.
+- Add, rename, or delete groups. Change your pay. Start again with a clear reset: we save a backup file first, and ask you before anything is cleared.
+- No bank link. No account. You write the numbers yourself.
 
-Learn as you go: 12 original lessons in English and Arabic, each with a worked example and a practice question. Lessons 1-4 are free; a rewarded ad can unlock one more lesson.
+Goals and reports
+- A savings goal with progress you can watch grow. Edit it any time.
+- A month report that shows where the money went. Free CSV export.
+- Debt payoff: see when a debt ends and what interest costs.
 
-Budget Planner Pro opens unlimited savings goals, the cash-flow forecast, snowball and avalanche debt payoff plans, all 12 lessons, and removes all ads. It is a weekly, monthly or yearly auto-renewable subscription, or a one-time lifetime purchase. Closing the first Pro offer shows a one-time welcome offer with discounted yearly and lifetime prices. Your data, bills, reports and CSV export stay free either way. Prices are shown in the app before purchase, and Restore Purchases is on the paywall.
+The 50/30/20 calculator
+- Needs, wants, and saving, at any percents that add up to 100.
+- On pay of 3,000, a 50/30/20 split is 1,500 for needs, 900 for wants, and 600 for saving.
 
-No bank connection and no account: you enter the numbers yourself, everything stays on your phone, and the app works offline in English and Arabic. The 50/30/20 split is a teaching heuristic, not financial advice; budget from net (take-home) income.
+Real money lessons, step by step
+- 12 full lessons in English and Arabic. Each lesson has a clear goal, 4 short steps, a real example with numbers, a common mistake, one action inside the app, and a short summary.
+- Lessons 1-4 are free. Watch a short ad to open one more lesson.
+
+Budget Planner Pro
+Pro opens all 12 lessons, more savings goals, the money forecast, debt payoff plans, and removes all ads. Weekly, monthly, or yearly subscription, or one lifetime payment. Closing the first Pro offer shows a one-time welcome offer with lower yearly and lifetime prices. Your data, bills, reports, backup, and CSV export stay free either way.
+
+Private and simple
+Everything stays on your phone. Works offline. English and Arabic, with clear 0-9 digits. The 50/30/20 split is a simple teaching idea, not financial advice. Plan with the pay that really arrives in your hand.
 
 Contains ads (Google AdMob).
 
 Support: info@roidnet.com
 Privacy Policy: https://roidnet.com/links/app-privacy.html
 Terms of Use (EULA): https://roidnet.com/links/app-terms.html
-
-Better where it counts: no bank link and no account, so no sync failures; free CSV export and free one-file backup/restore, so your data is never a hostage; full Arabic RTL with clear 0-9 digits; a clear full price for every period, manage or cancel in your store account any time, and lifetime is one payment with no renewal. The free app contains ads; Pro removes them.

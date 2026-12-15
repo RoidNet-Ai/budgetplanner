@@ -6,7 +6,9 @@ import '../core/period.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 import 'add_expense.dart';
+import 'categories_page.dart';
 import 'date_label.dart';
+import 'expenses_page.dart';
 import 'paydays_page.dart';
 
 /// The budget page: one period, its categories and plans, and the way to
@@ -378,6 +380,52 @@ class _PeriodTabState extends State<PeriodTab> {
             onPressed: addEntry,
             icon: const Icon(Icons.add, size: 28),
             label: Text(s.t('add_spending')),
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            key: const ValueKey('budget-expenses-open'),
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      ExpensesPage(store: widget.store, s: s),
+                ),
+              );
+              if (mounted) {
+                setState(() {
+                  entries = widget.store.entries;
+                  categories = widget.store.categories;
+                });
+              }
+            },
+            icon: const Icon(Icons.list_alt_outlined),
+            label: Text(s.t('expenses_open')),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            key: const ValueKey('budget-categories-open'),
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) =>
+                      CategoriesPage(store: widget.store, s: s),
+                ),
+              );
+              if (mounted) {
+                setState(() {
+                  entries = widget.store.entries;
+                  categories = widget.store.categories;
+                });
+              }
+            },
+            icon: const Icon(Icons.category_outlined),
+            label: Text(s.t('categories_open')),
           ),
         ),
         const SizedBox(height: 20),

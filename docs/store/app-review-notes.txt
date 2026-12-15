@@ -5,7 +5,8 @@ days until payday), spent today and the next bill, with two-step
 expense entry. It also has category budgets per pay period, recurring
 bills, next paydays, one free savings goal, a month report with free
 CSV export, a 50/30/20 split calculator, debt payoff estimates and 12
-short lessons. No account, no bank connection; all figures are entered
+full step-by-step lessons (goal, 4 steps, real example, common
+mistake, one action inside the app, summary and question). No account, no bank connection; all figures are entered
 by the user and stored on the device.
 
 How to review: launch the app, finish the short introduction, and the
@@ -14,14 +15,14 @@ Closing it (X or "Continue free") immediately shows a one-time welcome
 offer with discounted yearly and lifetime prices; closing that goes
 home. Neither offer repeats. Today, Budget, bills, paydays, the first
 savings goal, reports, CSV export, calculator, debts and settings are
-free. In the Course tab, lessons 1-4 of 12 are free; lessons 5-12 are
+free. In the Lessons tab, lessons 1-4 of 12 are free; lessons 5-12 are
 locked and show a lock screen with a rewarded-ad option (one lesson
 per reward) and the Pro paywall. No demo account exists because the
 app has no accounts.
 
 Purchases: Budget Planner Pro (RevenueCat entitlement "pro") opens
-unlimited savings goals, the cash-flow forecast, snowball/avalanche
-debt payoff plans, all 12 lessons and removes all ads. Products:
+unlimited savings goals, the money forecast, debt payoff
+plans (smallest debt first / highest interest first), all 12 lessons and removes all ads. Products:
 budgetplanner_weekly ($2.99), budgetplanner_monthly ($4.99) and
 budgetplanner_yearly ($24.99) auto-renewable subscriptions in the Pro
 group, budgetplanner_lifetime ($49.99) one-time; the welcome offer
@@ -31,7 +32,7 @@ regular weekly/monthly. Prices are shown from the store on the
 paywall; no price is hardcoded. Restore Purchases is on the paywall.
 Terms of Use (EULA): https://roidnet.com/links/app-terms.html
 Privacy Policy: https://roidnet.com/links/app-privacy.html
-Contact: info@roidnet.com, +905510185488
+Contact: info@roidnet.com
 
 External services: Google AdMob (banner above the bottom bar,
 interstitial, app-open, native, rewarded for lesson unlocks) behind
@@ -41,6 +42,7 @@ analytics, no crash reporting, no backend of ours.
 
 Regional differences: none in features or content. The app is in
 English and Arabic (RTL) with the same lessons and arithmetic in
-both. The 50/30/20 split is labelled a teaching heuristic, not
-financial advice; taxes and bank data are outside the model and the
-app says so.
+both. The 50/30/20 split is a simple teaching idea, not financial
+advice, and the app says so. Users can edit and delete their own
+expenses, groups, goals, bills and income for free, and reset a
+period or all data after saving a backup file and confirming.

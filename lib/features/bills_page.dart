@@ -193,12 +193,29 @@ class _BillsPageState extends State<BillsPage> {
                       s.f('bill_due_on', {'date': dateLabel(s, d.due)}),
                       style: theme.textTheme.bodyMedium,
                     ),
-                    trailing: Directionality(
-                      textDirection: TextDirection.ltr,
-                      child: Text(
-                        s.money(d.bill.cents),
-                        style: theme.textTheme.titleLarge,
-                      ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: Text(
+                            s.money(d.bill.cents),
+                            style: theme.textTheme.titleLarge,
+                          ),
+                        ),
+                        IconButton(
+                          key: ValueKey('bill-edit-${d.bill.id}'),
+                          tooltip: s.t('edit'),
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: () => editBill(d.bill),
+                        ),
+                        IconButton(
+                          key: ValueKey('bill-delete-${d.bill.id}'),
+                          tooltip: s.t('delete'),
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: () => deleteBill(d.bill),
+                        ),
+                      ],
                     ),
                     onTap: () => editBill(d.bill),
                     onLongPress: () => deleteBill(d.bill),

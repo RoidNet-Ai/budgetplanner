@@ -298,6 +298,45 @@ def main():
     expect("Safe to spend today", "home-after-expense")
     shot("08b-home-after-expense")
 
+    # Full expense control, free: edit the expense, then delete it with
+    # an explicit confirmation, then add a fresh one for the report.
+    tap_text_scroll("Your expenses", "expenses-open")
+    expect("12.50", "expenses-list")
+    shot("08c-expenses-list")
+    tap_text("Food and groceries", "expense-edit-open")
+    expect("Change this expense", "expense-edit-dialog")
+    shot("08d-expense-edit")
+    adb("shell", "input", "keyevent", "123")  # move to end
+    for _ in range(8):
+        adb("shell", "input", "keyevent", "67")  # delete
+    adb("shell", "input", "text", "20.00")
+    time.sleep(1)
+    tap_text("Save", "expense-edit-save")
+    expect("20.00", "expense-edited")
+    shot("08e-expense-edited")
+    print("EXPENSE_EDIT_OK", flush=True)
+    tap_text("Food and groceries", "expense-reopen-for-delete")
+    back()  # close edit dialog without saving
+    # Delete via the row delete icon area (right side of the row).
+    pos = find("20.00", timeout=5)
+    if pos:
+        tap(990, pos[1])
+    expect("Delete this expense?", "expense-delete-confirm-dialog")
+    shot("08f-expense-delete-confirm")
+    tap_text("Delete", "expense-delete-confirm")
+    time.sleep(2)
+    shot("08g-expense-deleted")
+    print("EXPENSE_DELETE_TEXTS", texts(), flush=True)
+    back()
+    expect("Safe to spend today", "home-after-expense-control")
+    tap_text("Add an expense", "add-expense-again")
+    expect("How much?", "add-expense-again-amount")
+    adb("shell", "input", "text", "9.99")
+    time.sleep(1)
+    tap_text("Next", "add-expense-again-next")
+    tap_text("Food and groceries", "add-expense-again-save")
+    expect("Safe to spend today", "home-after-second-expense")
+
     # One free savings goal.
     tap_text_scroll("Savings goals", "goals-open")
     expect("One goal is free", "goals-intro")
@@ -350,14 +389,15 @@ def main():
         back()
 
     # Forecast is Pro-locked for a free user.
-    tap_text_scroll("Cash-flow forecast", "forecast-open")
+    tap_text_scroll("Money forecast", "forecast-open")
     expect("The forecast is part of Pro", "forecast-locked")
     shot("13-forecast-locked")
     back()
 
-    # Course: native ad at the free/locked boundary, then three free
-    # lessons; the third completion is the interstitial's natural break.
-    tap_text("Course", "course-tab")
+    # Lessons: native ad at the free/locked boundary, then 3 free
+    # lessons walked page by page (goal, 4 steps, example, mistake,
+    # try it, summary). The third completion is the interstitial break.
+    tap_text("Lessons", "lessons-tab")
     expect("4 of 12 lessons are free", "course-free-counter")
     shot("13b-course")
     for _ in range(3):
@@ -366,21 +406,41 @@ def main():
     shot("13c-course-native")
     print("COURSE_TEXTS", texts(), flush=True)
     for _ in range(4):
-        if find("A closed budget example", timeout=3):
+        if find("Where does my money go?", timeout=3):
             break
         swipe_down()
-    tap_text_scroll("A closed budget example", "lesson1-open")
-    expect("Show answer", "lesson1")
-    for i in range(3):
-        tap_text("Next lesson", f"lesson-next-{i + 1}")
-        time.sleep(3)
-        shot(f"13d-after-lesson-{i + 1}")
+    tap_text_scroll("Where does my money go?", "lesson1-open")
+    expect("Your goal", "lesson1-goal")
+    shot("13d-lesson1-goal")
+    for page in range(8):
+        tap_text("Continue", f"lesson1-continue-{page + 1}")
+        time.sleep(1)
+        shot(f"13e-lesson1-page-{page + 2}")
+        if page == 4:
+            expect("A real example", "lesson1-example")
+        if page == 6:
+            expect("Try it in the app", "lesson1-try")
+    expect("Remember this", "lesson1-summary")
+    tap_text_scroll("Show answer", "lesson1-show-answer")
+    shot("13f-lesson1-answer")
+    tap_text("Finish lesson", "lesson1-finish")
+    expect("Lesson 2", "lesson2-open")
+    shot("13g-lesson2-goal")
+    # Finish lessons 2 and 3 the same way; the third completion is the
+    # interstitial's natural break (shown only if an ad loaded).
+    for lesson in (2, 3):
+        for page in range(8):
+            tap_text("Continue", f"lesson{lesson}-continue-{page + 1}")
+            time.sleep(1)
+        tap_text("Finish lesson", f"lesson{lesson}-finish")
+        time.sleep(4)
+        shot(f"13h-after-lesson-{lesson}")
         ts = texts()
-        if not any("Show answer" in t or "Lesson" in t for t in ts):
-            print(f"interstitial appears after lesson {i + 1}; closing",
+        if not any("Lesson" in x or "Your goal" in x for x in ts):
+            print(f"interstitial appears after lesson {lesson}; closing",
                   flush=True)
             for _ in range(10):
-                if any("Show answer" in t for t in texts()):
+                if any("Your goal" in x for x in texts()):
                     break
                 pos = find("Close", timeout=2)
                 if pos:
@@ -389,6 +449,8 @@ def main():
                     tap(1020, 90)
                     back()
                 time.sleep(2)
+    expect("Lesson 4", "lesson4-open")
+    shot("13i-lesson4-goal")
     back()
     tap_text("Today", "today-tab-after-course")
 
@@ -420,7 +482,7 @@ def main():
             if any("Locked lesson" in t for t in ts):
                 closed = True
                 break
-            if any("Show answer" in t for t in ts):
+            if any("Your goal" in t for t in ts):
                 print("ok rewarded: reward earned, lesson opened", flush=True)
                 closed = True
                 break
@@ -463,7 +525,40 @@ def main():
     expect("Manage or cancel subscription", "settings-manage-subscription")
     expect("Restore purchases", "settings-restore-purchases")
     shot("15b-settings-subscription")
-    for _ in range(4):
+    # Reset: backup first, explicit confirmation, dismissing the backup
+    # share clears nothing.
+    for _ in range(6):
+        if find("Start again", timeout=3):
+            break
+        swipe_up()
+    expect("Start again", "settings-reset-title")
+    shot("15d-settings-reset")
+    tap_text_scroll("Clear this period", "reset-period-open")
+    expect("Save backup first, then clear", "reset-backup-first-dialog")
+    shot("15e-reset-dialog")
+    tap_text("Save backup first, then clear", "reset-backup-first-tap")
+    time.sleep(4)
+    shot("15f-reset-backup-share")
+    print("RESET_SHARE_TEXTS", texts(), flush=True)
+    back()  # dismiss share: nothing is cleared
+    time.sleep(2)
+    shot("15g-reset-dismissed")
+    print("RESET_AFTER_DISMISS_TEXTS", texts(), flush=True)
+    # WhatsApp contact button, with no phone number shown anywhere.
+    for _ in range(6):
+        if find("Message us on WhatsApp", timeout=3):
+            break
+        swipe_up()
+    expect("Message us on WhatsApp", "settings-whatsapp")
+    shot("15h-settings-whatsapp")
+    settings_texts = texts()
+    print("SETTINGS_TEXTS", settings_texts, flush=True)
+    import re as _re
+    phones = [x for x in settings_texts if _re.search(r"\+\d[\d ]{7,}\d", x)]
+    print("VISIBLE_PHONE_NUMBERS", phones, flush=True)
+    if phones:
+        raise SystemExit(f"FAIL visible phone number in settings {phones}")
+    for _ in range(6):
         if find("العربية", timeout=3):
             break
         swipe_down()
@@ -482,6 +577,23 @@ def main():
     if bad:
         raise SystemExit(f"FAIL latin-digits: Arabic-Indic digits on home {bad}")
     print("ok latin-digits: Arabic home uses 0-9 only", flush=True)
+    # Arabic lesson, RTL, Latin digits.
+    tap_text("الدروس", "arabic-lessons-tab")
+    expect("دروس المال", "arabic-course")
+    shot("17-course-arabic")
+    tap_text_scroll("أين يذهب مالي؟", "arabic-lesson1-open")
+    expect("هدفك", "arabic-lesson1-goal")
+    shot("17b-lesson1-arabic-goal")
+    tap_text("تابع", "arabic-lesson1-continue")
+    time.sleep(1)
+    shot("17c-lesson1-arabic-step")
+    ar_texts = texts()
+    print("ARABIC_LESSON_TEXTS", ar_texts, flush=True)
+    bad = [x for x in ar_texts if any("\u0660" <= ch <= "\u0669" for ch in x)]
+    if bad:
+        raise SystemExit(f"FAIL latin-digits: Arabic-Indic digits in lesson {bad}")
+    print("ok latin-digits: Arabic lesson uses 0-9 only", flush=True)
+    back()
 
     finish()
 
