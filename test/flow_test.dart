@@ -49,7 +49,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'The three percents must sum to exactly 100. Adjust one of them.',
+        'The 3 percents must add up to 100. Change one of them.',
       ),
       findsOneWidget,
     );
