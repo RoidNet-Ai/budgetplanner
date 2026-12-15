@@ -50,8 +50,8 @@ NAMES = {
     },
 }
 BENEFIT = {
-    "en-US": "Unlimited goals, forecast, debt plans, all lessons, no ads.",
-    "ar": "أهداف غير محدودة وتوقّع ومخططات سداد وكل الدروس، بلا إعلانات.",
+    "en-US": "Unlimited goals, forecast, no ads.",
+    "ar": "أهداف غير محدودة وتوقّع، بلا إعلانات.",
 }
 BASE_PLAN = {"P1W": "weekly", "P1M": "monthly", "P1Y": "yearly"}
 
