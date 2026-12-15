@@ -44,16 +44,16 @@ void main() {
 
   testWidgets('a dialog inherits the app direction', (tester) async {
     await open(tester);
-    final add = find.text(S('ar').t('add_spending'));
+    final add = find.text(S('ar').t('add_expense'));
     await tester.scrollUntilVisible(add, 400);
     await tester.tap(add);
     await tester.pumpAndSettle();
-    final label = find.text(S('ar').t('amount'));
+    final label = find.text(S('ar').t('add_expense_amount'));
     expect(label, findsOneWidget);
     expect(
       Directionality.of(tester.element(label)),
       TextDirection.rtl,
-      reason: 'the record-spending dialog fell back to left to right',
+      reason: 'the add-expense sheet fell back to left to right',
     );
   });
 

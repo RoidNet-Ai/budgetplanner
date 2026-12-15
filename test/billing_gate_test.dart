@@ -57,9 +57,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('onboarding-start')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('paywall-unavailable')), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('+905510185488'), 200);
     expect(find.text('+905510185488'), findsOneWidget);
-    // Closing the first paywall shows the welcome offer once.
-    await tester.tap(find.byKey(const ValueKey('paywall-continue-free')));
+    // Closing the first paywall (X here; Continue free is covered in
+    // upgrade_flow_test) shows the welcome offer once.
+    await tester.tap(find.byKey(const ValueKey('paywall-close')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('paywall-welcome-title')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('paywall-continue-free')));

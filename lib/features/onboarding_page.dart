@@ -141,22 +141,18 @@ class _OnboardingPageState extends State<OnboardingPage> {
       const SizedBox(height: 24),
       Text(s.t('onb_payday'), style: theme.textTheme.titleLarge),
       const SizedBox(height: 12),
-      SizedBox(
-        height: 56,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: 28,
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemBuilder: (context, i) {
-            final day = i + 1;
-            return ChoiceChip(
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (var day = 1; day <= 28; day++)
+            ChoiceChip(
               key: ValueKey('onboarding-payday-$day'),
               label: Text(s.digits(day)),
               selected: _payday == day,
               onSelected: (_) => setState(() => _payday = day),
-            );
-          },
-        ),
+            ),
+        ],
       ),
       const SizedBox(height: 24),
       Text(s.t('onb_currency'), style: theme.textTheme.titleLarge),

@@ -94,7 +94,7 @@ void main() {
         period: period(planned: 10000, spent: 0),
         entries: const [],
         upcoming: [
-          UpcomingBill(bill: bill('rent', 10007, 16), due: DateTime(2026, 12, 16)),
+          UpcomingBill(bill: bill('rent', 10007, 31), due: DateTime(2026, 12, 31)),
         ],
         today: DateTime(2026, 12, 30),
       );
