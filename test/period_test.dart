@@ -174,7 +174,7 @@ void placeholderGuard() {
 }
 
 void moneyDigitsGuard() {
-  test('money follows the digits and the separator of its locale', () {
+  test('money is Latin digits with Latin separators in every locale', () {
     final ar = S('ar');
     final en = S('en');
     expect(ar.money(60000), '600.00');
@@ -188,13 +188,11 @@ void moneyDigitsGuard() {
     expect(ar.money(1234567), '12,345.67');
     expect(en.money(100000), '1,000.00');
     expect(ar.money(100000), '1,000.00');
-    // The group separator is not the decimal separator, in either language.
-    expect(ar.money(1234567).contains('\u066C'), isTrue);
-    expect(ar.money(1234567).contains('\u066B'), isTrue);
-    // The separator is the Arabic one, not a full stop: between Arabic-Indic
-    // digits a full stop ends the sentence.
-    expect(ar.money(60000).contains('\u066B'), isTrue);
-    expect(ar.money(60000).contains('.'), isFalse);
+    // Latin digits and separators in Arabic too (2026-12-15 rule): no
+    // Arabic decimal or thousands separator ever reaches the screen.
+    expect(ar.money(1234567).contains('\u066C'), isFalse);
+    expect(ar.money(1234567).contains('\u066B'), isFalse);
+    expect(ar.money(60000).contains('.'), isTrue);
   });
 }
 
