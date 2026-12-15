@@ -1,0 +1,306 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/billing.dart';
+import '../core/daily_budget.dart';
+import '../core/period.dart';
+import '../core/store.dart';
+import '../core/strings.dart';
+import 'add_expense.dart';
+import 'bills_page.dart';
+import 'date_label.dart';
+import 'debts_page.dart';
+import 'forecast_page.dart';
+import 'goals_page.dart';
+import 'learn_tab.dart';
+import 'paydays_page.dart';
+import 'planner_tab.dart';
+import 'reports_page.dart';
+
+/// The daily home: one number (safe to spend today), what was spent
+/// today, the next bill, and one big action. Everything else is a
+/// section tile into its own one-job page.
+class TodayPage extends StatefulWidget {
+  const TodayPage({super.key, required this.store, required this.s});
+  final Store store;
+  final S s;
+
+  @override
+  State<TodayPage> createState() => _TodayPageState();
+}
+
+class _TodayPageState extends State<TodayPage> {
+  S get s => widget.s;
+  Store get store => widget.store;
+
+  DailyBudget get daily {
+    final now = DateTime.now();
+    final period = buildPeriod(
+      categories: store.categories,
+      entries: store.entries,
+      paydayDay: store.paydayDay,
+      anyDay: now,
+      plans: store.plans,
+      frame: store.frame,
+    );
+    final upcoming = [
+      for (final d in billsDueIn(
+        period.start,
+        store.paydayDay,
+        store.bills,
+        frame: store.frame,
+      ))
+        if (!store.isBillPaid(period.start, d.bill.id))
+          UpcomingBill(bill: d.bill, due: d.due),
+    ];
+    return dailyBudget(
+      period: period,
+      entries: store.entries,
+      upcoming: upcoming,
+      today: now,
+    );
+  }
+
+  Future<void> _addExpense() async {
+    final result = await showAddExpense(
+      context,
+      s: s,
+      categories: store.categories,
+      date: DateTime.now(),
+    );
+    if (result == null || !mounted) return;
+    final now = DateTime.now();
+    await store.setEntries([
+      ...store.entries,
+      Entry(
+        id: 'e${now.microsecondsSinceEpoch}',
+        categoryId: result.categoryId,
+        cents: result.cents,
+        date: DateTime(now.year, now.month, now.day),
+      ),
+    ]);
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(s.t('expense_saved'))));
+  }
+
+  Future<void> _open(Widget page) async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+    if (mounted) setState(() {});
+  }
+
+  int? get _nextLockedLesson {
+    if (Billing.isPro.value) return null;
+    for (var i = 1; i <= lessonCount; i++) {
+      if (!lessonOpen(store, i)) return i;
+    }
+    return null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final d = daily;
+    final currency = store.currency;
+    final locked = _nextLockedLesson;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+      children: [
+        Card(
+          color: theme.colorScheme.primaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s.t('safe_today'), style: theme.textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    currency.isEmpty
+                        ? s.money(d.safeTodayCents)
+                        : '${s.money(d.safeTodayCents)} $currency',
+                    key: const ValueKey('safe-today-amount'),
+                    style: theme.textTheme.displaySmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: d.safeTodayCents < 0
+                          ? theme.colorScheme.error
+                          : null,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  s.f('safe_today_note', {'days': s.digits(d.daysRemaining)}),
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _mini(
+                        theme,
+                        s.t('spent_today'),
+                        s.money(d.spentTodayCents),
+                      ),
+                    ),
+                    Expanded(
+                      child: _mini(
+                        theme,
+                        s.t('left_period_short'),
+                        s.money(d.availableCents),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            key: const ValueKey('today-add-expense'),
+            onPressed: _addExpense,
+            icon: const Icon(Icons.add, size: 28),
+            label: Text(s.t('add_expense')),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Card(
+          child: ListTile(
+            key: const ValueKey('today-next-bill'),
+            leading: const Icon(Icons.receipt_long_outlined, size: 32),
+            title: Text(s.t('next_bill'), style: theme.textTheme.titleMedium),
+            subtitle: Text(
+              d.nextBill == null
+                  ? s.t('no_next_bill')
+                  : s.f('next_bill_line', {
+                      'name': d.nextBill!.bill.name(s.code),
+                      'amount': s.money(d.nextBill!.bill.cents),
+                      'date': dateLabel(s, d.nextBill!.due),
+                    }),
+              style: theme.textTheme.bodyLarge,
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _open(BillsPage(store: store, s: s)),
+          ),
+        ),
+        if (locked != null) ...[
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              key: const ValueKey('today-rewarded-card'),
+              leading: const Icon(Icons.ondemand_video_outlined, size: 32),
+              title: Text(
+                s.t('rewarded_card_title'),
+                style: theme.textTheme.titleMedium,
+              ),
+              subtitle: Text(
+                s.t('rewarded_card_body'),
+                style: theme.textTheme.bodyMedium,
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () =>
+                  _open(LessonPage(s: s, store: store, number: locked)),
+            ),
+          ),
+        ],
+        const SizedBox(height: 20),
+        _section(
+          theme,
+          Icons.receipt_long_outlined,
+          s.t('section_bills'),
+          () => _open(BillsPage(store: store, s: s)),
+        ),
+        _section(
+          theme,
+          Icons.savings_outlined,
+          s.t('section_goals'),
+          () => _open(GoalsPage(store: store, s: s)),
+        ),
+        _section(
+          theme,
+          Icons.bar_chart_outlined,
+          s.t('section_reports'),
+          () => _open(ReportsPage(store: store, s: s)),
+        ),
+        _section(
+          theme,
+          Icons.trending_up_outlined,
+          s.t('section_forecast'),
+          () => _open(ForecastPage(store: store, s: s)),
+          pro: true,
+        ),
+        _section(
+          theme,
+          Icons.account_balance_outlined,
+          s.t('section_debts'),
+          () => _open(DebtsPage(store: store, s: s)),
+        ),
+        _section(
+          theme,
+          Icons.calendar_month_outlined,
+          s.t('section_paydays'),
+          () => _open(
+            PaydaysPage(store: store, s: s, today: DateTime.now()),
+          ),
+        ),
+        _section(
+          theme,
+          Icons.calculate_outlined,
+          s.t('section_calc'),
+          () => _open(
+            Scaffold(
+              appBar: AppBar(title: Text(s.t('tab_calc'))),
+              body: PlannerTab(s: s),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _mini(ThemeData theme, String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: theme.textTheme.bodyMedium),
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Text(value, style: theme.textTheme.titleLarge),
+        ),
+      ],
+    );
+  }
+
+  Widget _section(
+    ThemeData theme,
+    IconData icon,
+    String label,
+    VoidCallback onTap, {
+    bool pro = false,
+  }) {
+    return Card(
+      child: ListTile(
+        leading: Icon(icon, size: 30),
+        title: Text(label, style: theme.textTheme.titleMedium),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (pro)
+              Chip(
+                label: Text(s.t('pro_tag')),
+                visualDensity: VisualDensity.compact,
+              ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
+        onTap: onTap,
+      ),
+    );
+  }
+}

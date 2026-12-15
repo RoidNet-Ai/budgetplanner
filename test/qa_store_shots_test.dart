@@ -1,7 +1,7 @@
 // Store listing screenshots at 1080 by 2160, which is 2:1, the tallest a Play
 // listing screenshot may be.
 //   QA_SHOTS=1 flutter test test/qa_store_shots_test.dart
-// Output: /downloads/bp-01-period.png ... bp-05-debts.png
+// Output: /downloads/bp-01-today.png ... bp-07-debts.png
 //
 // The frames go through the real app root, so what they show is the app's own
 // theme, direction and debug-banner setting rather than a harness's. A frame
@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:budgetplanner/core/daily_budget.dart';
 import 'package:budgetplanner/core/debt.dart';
 import 'package:budgetplanner/core/period.dart';
 import 'package:budgetplanner/core/store.dart';
@@ -135,6 +136,15 @@ void main() {
       ),
     ]);
     await store.setDone({'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9', 'l10', 'l11'});
+    await store.setGoals(const [
+      SavingsGoal(
+        id: 'trip',
+        name: 'رحلة العائلة',
+        targetCents: 300000,
+        savedCents: 185000,
+      ),
+    ]);
+    await store.setCurrency('SAR');
 
     tester.view.physicalSize = const Size(1080, 2160);
     tester.view.devicePixelRatio = 3;
@@ -170,22 +180,35 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await alignFrameEdges(tester, label: '01-period');
-    await shot('01-period');
+    await alignFrameEdges(tester, label: '01-today');
+    await shot('01-today');
 
     Future<void> tab(String label) async {
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
     }
 
-    await tab(s.t('tab_calc'));
-    // From the end of the list, so the frame carries the result card rather
-    // than the form alone.
-    await alignFrameEdges(tester, label: '02-calculator', fromEnd: true);
-    await shot('02-calculator');
+    await tab(s.t('tab_budget'));
+    await alignFrameEdges(tester, label: '02-budget');
+    await shot('02-budget');
+    await tab(s.t('tab_today'));
+    await tester.scrollUntilVisible(find.text(s.t('section_goals')), 300);
+    await tester.tap(find.text(s.t('section_goals')));
+    await tester.pumpAndSettle();
+    await alignFrameEdges(tester, label: '03-goals');
+    await shot('03-goals');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text(s.t('section_reports')), 300);
+    await tester.tap(find.text(s.t('section_reports')));
+    await tester.pumpAndSettle();
+    await alignFrameEdges(tester, label: '04-reports');
+    await shot('04-reports');
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
     await tab(s.t('tab_course'));
-    await alignFrameEdges(tester, label: '03-course');
-    await shot('03-course');
+    await alignFrameEdges(tester, label: '05-course');
+    await shot('05-course');
 
     // The payday plan: the next four paydays and what falls due before each.
     // It takes the slot the lesson page held, because this is the screen that
@@ -199,19 +222,18 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await alignFrameEdges(tester, label: '04-paydays');
-    await shot('04-paydays');
+    await alignFrameEdges(tester, label: '06-paydays');
+    await shot('06-paydays');
 
-    // Back to the period screen, then into the debts page the way the app
-    // opens it.
+    // Back home, then into the debts page the way the app opens it.
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    await tab(s.t('tab_period'));
+    await tab(s.t('tab_today'));
     navigator.push(
       MaterialPageRoute(builder: (_) => DebtsPage(store: store, s: s)),
     );
     await tester.pumpAndSettle();
-    await alignFrameEdges(tester, label: '05-debts');
-    await shot('05-debts');
+    await alignFrameEdges(tester, label: '07-debts');
+    await shot('07-debts');
   });
 }

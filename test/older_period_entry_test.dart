@@ -25,6 +25,8 @@ void main() {
 
     final currentStart = periodStart(DateTime.now(), store.paydayDay);
 
+    await tester.tap(find.text('Budget'));
+    await tester.pumpAndSettle();
     // Step back one period, the way the history card does.
     await tester.tap(find.byTooltip('Previous period'));
     await tester.pumpAndSettle();
@@ -33,11 +35,18 @@ void main() {
     await tester.tap(find.text('Record spending'));
     await tester.pumpAndSettle();
 
-    // The dialog states the date before the entry is saved.
+    // The sheet states the date before the entry is saved.
     expect(find.textContaining('Recorded on'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField).first, '12.50');
-    await tester.tap(find.text('Save'));
+    await tester.enterText(
+      find.byKey(const ValueKey('add-expense-amount')),
+      '12.50',
+    );
+    await tester.tap(find.byKey(const ValueKey('add-expense-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('add-expense-category-home')),
+    );
     await tester.pumpAndSettle();
 
     final entry = store.entries.single;

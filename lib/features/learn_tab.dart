@@ -49,7 +49,7 @@ class _LearnTabState extends State<LearnTab> {
       children: [
         Text(s.t('course_title'), style: theme.textTheme.titleLarge),
         const SizedBox(height: 4),
-        Text(s.t('course_intro'), style: theme.textTheme.bodySmall),
+        Text(s.t('course_intro'), style: theme.textTheme.bodyMedium),
         const SizedBox(height: 4),
         // "٢ من ٨", not "٢ / ٨": two slashed numerals in a right-to-left line
         // can be read in either direction, and the wrong reading says eight of
@@ -59,7 +59,7 @@ class _LearnTabState extends State<LearnTab> {
             'done': digits(s, done.length),
             'total': digits(s, lessonCount),
           }),
-          style: theme.textTheme.bodySmall,
+          style: theme.textTheme.bodyMedium,
         ),
         Text(
           s.f('lesson_free_line', {
@@ -67,9 +67,35 @@ class _LearnTabState extends State<LearnTab> {
             'total': digits(s, lessonCount),
           }),
           key: const ValueKey('lesson-free-line'),
-          style: theme.textTheme.bodySmall,
+          style: theme.textTheme.bodyMedium,
         ),
         const SizedBox(height: 12),
+        // The rewarded way in is visible before the free lessons run out,
+        // not only behind a locked lesson's door.
+        if (!Billing.isPro.value &&
+            [for (var i = 1; i <= lessonCount; i++) i]
+                .any((i) => !lessonOpen(widget.store, i)))
+          Card(
+            child: ListTile(
+              key: const ValueKey('learn-rewarded-card'),
+              leading: const Icon(Icons.ondemand_video_outlined, size: 32),
+              title: Text(s.t('rewarded_card_title')),
+              subtitle: Text(s.t('rewarded_card_body')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                final locked = [
+                  for (var i = 1; i <= lessonCount; i++) i,
+                ].firstWhere((i) => !lessonOpen(widget.store, i));
+                await Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        LessonPage(s: s, store: widget.store, number: locked),
+                  ),
+                );
+                if (mounted) setState(() {});
+              },
+            ),
+          ),
         for (var i = 1; i <= lessonCount; i++) ...[
           Card(
             child: ListTile(

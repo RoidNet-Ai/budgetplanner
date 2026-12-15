@@ -149,7 +149,9 @@ void main() {
             'The shipping image was changed without the generator, or a stale '
             'copy was left here.');
       }
-      if (painted != floor) {
+      // 0 means the art makes no count claim at all, which cannot drift.
+      // Any other painted count must state the bank exactly as floored.
+      if (painted != 0 && painted != floor) {
         bad.add('$path: the image paints $painted but the bank of $bank states '
             '$floor. Regenerate the art.');
       }

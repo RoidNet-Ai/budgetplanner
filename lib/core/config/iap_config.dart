@@ -22,12 +22,37 @@ class IAPConfig {
   static const String yearlyId = 'budgetplanner_yearly';
   static const String lifetimeId = 'budgetplanner_lifetime';
 
+  /// Welcome-offer products: the same Pro entitlement at welcome prices
+  /// (yearly $14.99, lifetime $29.99 in the US base price), shown once
+  /// after the first paywall is closed. Separate store products, so the
+  /// regular prices are never touched.
+  static const String yearlyDiscountId = 'budgetplanner_yearly_discount';
+  static const String lifetimeDiscountId = 'budgetplanner_lifetime_discount';
+
+  static const String defaultOfferingId = 'default';
+  static const String welcomeOfferingId = 'welcome';
+
+  /// The regular paywall: weekly, monthly, yearly, lifetime.
   static const List<String> productIds = [
     weeklyId,
     monthlyId,
     yearlyId,
     lifetimeId,
   ];
+
+  /// The welcome paywall: weekly and monthly at their regular prices,
+  /// yearly and lifetime at the welcome prices. The regular yearly and
+  /// lifetime are deliberately absent, so the offer is real.
+  static const List<String> welcomeProductIds = [
+    weeklyId,
+    monthlyId,
+    yearlyDiscountId,
+    lifetimeDiscountId,
+  ];
+
+  /// Product ids for one RevenueCat offering lookup key.
+  static List<String> productIdsFor(String offeringId) =>
+      offeringId == welcomeOfferingId ? welcomeProductIds : productIds;
 
   static const String premiumStatusKey = 'is_premium';
 }

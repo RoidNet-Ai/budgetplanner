@@ -13,7 +13,9 @@ class AppConfig {
   static String get packageSuffix =>
       packageName.replaceFirst('com.roidnet.', '');
   static const bool isReligiousApp = false;
-  static const Color seed = Color(0xFF946B2D);
+  // Deep teal-green: this app's own identity (daily money, calm), not a
+  // shared fleet colour.
+  static const Color seed = Color(0xFF0B6E4F);
   static const String defaultLocale = 'en';
   static const String feedbackCollection = 'feedback';
   static String get privacyPolicyUrl =>

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'config/app_config.dart';
+import 'daily_budget.dart';
 import 'debt.dart';
 import 'paydays.dart';
 import 'period.dart';
@@ -49,6 +50,32 @@ class Store {
   Future<void> setOnboardingSeen() => _p.setBool('onboardingSeen', true);
   bool get paywallShown => _p.getBool('paywallShown') ?? false;
   Future<void> setPaywallShown() => _p.setBool('paywallShown', true);
+
+  /// The welcome (discount) paywall shown once right after the first
+  /// paywall is closed. Its own flag, so the pair can never repeat.
+  bool get welcomePaywallShown => _p.getBool('welcomePaywallShown') ?? false;
+  Future<void> setWelcomePaywallShown() =>
+      _p.setBool('welcomePaywallShown', true);
+
+  /// Currency label the person picked in onboarding (a code like USD or
+  /// SAR), shown beside amounts. Empty until picked; amounts themselves
+  /// are unitless hundredths either way.
+  String get currency => _p.getString('currency') ?? '';
+  Future<void> setCurrency(String v) => _p.setString('currency', v);
+
+  /// Expected pay on the next payday, for the Pro cash-flow forecast.
+  /// The person's own number; 0 means they have not given one.
+  int get expectedIncomeCents => _p.getInt('expectedIncome') ?? 0;
+  Future<void> setExpectedIncomeCents(int v) =>
+      _p.setInt('expectedIncome', v < 0 ? 0 : v);
+
+  /// Savings goals. One is free, more are Pro; goals already created stay
+  /// fully usable when Pro ends, so this list is never filtered by the
+  /// entitlement.
+  List<SavingsGoal> get goals => _decodeList('goals', SavingsGoal.fromJson);
+
+  Future<void> setGoals(List<SavingsGoal> v) =>
+      _p.setString('goals', jsonEncode([for (final g in v) g.toJson()]));
 
   /// Cached Pro entitlement. Read before RevenueCat answers (and kept when
   /// it cannot), so a subscriber is never locked out by a network failure

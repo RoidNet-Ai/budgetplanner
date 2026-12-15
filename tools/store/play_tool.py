@@ -8,6 +8,9 @@ JSON in env (first known name that is set); secrets are never printed.
 Prices are one US base price per product; Play converts per region.
 Competitor-based best-value pricing (manual offline planner, no bank
 linking): weekly $2.99, monthly $4.99, yearly $24.99, lifetime $49.99.
+Welcome offer (shown once after the first paywall is closed):
+yearly_discount $14.99 (subscription, base plan yearly),
+lifetime_discount $29.99 (one-time product, like lifetime).
 """
 import base64
 import json
@@ -25,6 +28,8 @@ PRODUCTS = {
     "budgetplanner_monthly": ("sub", "P1M", "4.99"),
     "budgetplanner_yearly": ("sub", "P1Y", "24.99"),
     "budgetplanner_lifetime": ("otp", None, "49.99"),
+    "budgetplanner_yearly_discount": ("sub", "P1Y", "14.99"),
+    "budgetplanner_lifetime_discount": ("otp", None, "29.99"),
 }
 NAMES = {
     "en-US": {
@@ -32,17 +37,21 @@ NAMES = {
         "budgetplanner_monthly": "Pro Monthly",
         "budgetplanner_yearly": "Pro Yearly",
         "budgetplanner_lifetime": "Pro Lifetime",
+        "budgetplanner_yearly_discount": "Pro Yearly Welcome",
+        "budgetplanner_lifetime_discount": "Pro Lifetime Welcome",
     },
     "ar": {
         "budgetplanner_weekly": "برو أسبوعي",
         "budgetplanner_monthly": "برو شهري",
         "budgetplanner_yearly": "برو سنوي",
         "budgetplanner_lifetime": "برو مدى الحياة",
+        "budgetplanner_yearly_discount": "برو سنوي ترحيبي",
+        "budgetplanner_lifetime_discount": "برو مدى الحياة ترحيبي",
     },
 }
 BENEFIT = {
-    "en-US": "All 12 lessons open, no ads.",
-    "ar": "كل الدروس مفتوحة، بلا إعلانات.",
+    "en-US": "Unlimited goals, forecast, debt plans, all lessons, no ads.",
+    "ar": "أهداف غير محدودة وتوقّع ومخططات سداد وكل الدروس، بلا إعلانات.",
 }
 BASE_PLAN = {"P1W": "weekly", "P1M": "monthly", "P1Y": "yearly"}
 

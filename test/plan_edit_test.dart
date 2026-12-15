@@ -24,6 +24,8 @@ void main() {
       store.paydayDay,
     );
 
+    await tester.tap(find.text('Budget'));
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Previous period'));
     await tester.pumpAndSettle();
 

@@ -16,9 +16,9 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(BudgetPlanner(store: store));
     await tester.pumpAndSettle();
-    // The app opens on the pay period, which is the screen a payday budget
-    // lives on. The calculator is the second tab.
-    await tester.tap(find.text('Calculator'));
+    // The app opens on Today. The calculator is a section there.
+    await tester.scrollUntilVisible(find.text('50/30/20 calculator'), 300);
+    await tester.tap(find.text('50/30/20 calculator'));
     await tester.pumpAndSettle();
     // Default sample: 3000 split 50/30/20 -> 1,500.00 / 900.00 / 600.00, with
     // the grouping the locale writes.
@@ -57,12 +57,17 @@ void main() {
     // Restore and switch language.
     await tester.enterText(find.byKey(const ValueKey('input3')), '15');
     await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(localeNames['ar']!));
     await tester.pumpAndSettle();
     expect(find.text(S('ar').t('app_name')), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.calculate_outlined));
+    await tester.tap(find.text(S('ar').t('tab_today')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text(S('ar').t('section_calc')), 300);
+    await tester.tap(find.text(S('ar').t('section_calc')));
     await tester.pumpAndSettle();
     expect(find.text('تقسيم الدخل الشهري'), findsOneWidget);
   });

@@ -7,6 +7,8 @@ are never touched here, and nothing is submitted for review. Auth:
 ASC_KEY_P8 + ASC_KEY_ID + ASC_ISSUER_ID from env, never printed. One US
 base price per product; Apple equalises the other territories.
 Pricing: weekly $2.99, monthly $4.99, yearly $24.99, lifetime $49.99.
+Welcome offer: yearly_discount $14.99 (subscription, same Pro group),
+lifetime_discount $29.99 (non-consumable IAP, like lifetime).
 """
 import base64
 import hashlib
@@ -25,17 +27,24 @@ SUBS = {
                               "برو شهري"),
     "budgetplanner_yearly": ("ONE_YEAR", "24.99", "Pro Yearly",
                              "برو سنوي"),
+    "budgetplanner_yearly_discount": ("ONE_YEAR", "14.99",
+                                      "Pro Yearly Welcome",
+                                      "برو سنوي ترحيبي"),
 }
 IAPS = {
     "budgetplanner_lifetime": ("49.99", "Pro Lifetime", "برو مدى الحياة"),
+    "budgetplanner_lifetime_discount": ("29.99", "Pro Lifetime Welcome",
+                                        "برو مدى الحياة ترحيبي"),
 }
-BENEFIT = {"en-US": "All 12 lessons open, every ad removed.",
-           "ar-SA": "كل الدروس مفتوحة وبلا إعلانات."}
+BENEFIT = {"en-US": "Unlimited goals, forecast, debt plans, all lessons, no ads.",
+           "ar-SA": "أهداف غير محدودة وتوقّع ومخططات سداد وكل الدروس، بلا إعلانات."}
 GROUP_NAME = "Pro"
 REVIEW_NOTE = (
     "Unlocks the same Pro entitlement as the other budgetplanner "
-    "products: all 12 budgeting lessons open (4 are free) and every ad "
-    "removed. No account needed; the paywall is in Settings and on any "
+    "products: unlimited savings goals, cash-flow forecast, debt payoff "
+    "plans, all 12 budgeting lessons open (4 are free) and every ad "
+    "removed. One goal, bills, reports and CSV export are free. No "
+    "account needed; the paywall is in Settings and on any "
     "locked lesson. RevenueCat validates purchases.")
 
 

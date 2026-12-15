@@ -5,9 +5,12 @@ import '../core/store.dart';
 import '../core/strings.dart';
 import 'learn_tab.dart';
 import 'period_tab.dart';
-import 'planner_tab.dart';
 import 'settings_tab.dart';
+import 'today_page.dart';
 
+/// Four tabs: Today (the daily number), Budget (the period), Course and
+/// Settings. The banner sits above the bottom navigation bar, never
+/// behind it.
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.store, this.initialTab = 0});
   final Store store;
@@ -26,23 +29,17 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final st = widget.store;
     final pages = [
+      TodayPage(store: st, s: s),
       PeriodTab(store: st, s: s),
-      PlannerTab(s: s),
       LearnTab(s: s, store: st),
       SettingsTab(store: st, s: s, onChanged: refresh),
     ];
-    // No Directionality here: the app root builds one above the Navigator, so
-    // pushed pages and dialogs inherit it too. A wrapper at this level only
-    // covers this Scaffold, and everything opened on top of it falls back to
-    // left to right in Arabic.
     return Scaffold(
       appBar: AppBar(title: Text(s.t('app_name'))),
       body: SafeArea(
         child: Column(
           children: [
             Expanded(child: pages[tab]),
-            // Collapses to nothing until an ad has loaded, so the layout is
-            // the same when ads are off, unfilled or unconfigured.
             const BannerAdBar(),
           ],
         ),
@@ -52,12 +49,12 @@ class _HomePageState extends State<HomePage> {
         onDestinationSelected: (v) => setState(() => tab = v),
         destinations: [
           NavigationDestination(
-            icon: const Icon(Icons.calendar_month_outlined),
-            label: s.t('tab_period'),
+            icon: const Icon(Icons.today_outlined),
+            label: s.t('tab_today'),
           ),
           NavigationDestination(
-            icon: const Icon(Icons.calculate_outlined),
-            label: s.t('tab_calc'),
+            icon: const Icon(Icons.calendar_month_outlined),
+            label: s.t('tab_budget'),
           ),
           NavigationDestination(
             icon: const Icon(Icons.menu_book),

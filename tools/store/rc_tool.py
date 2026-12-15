@@ -4,9 +4,12 @@
 Modes: state | align | credentials | sdk-keys
 Project projabd73575, iOS app app14f5d28e79, Android app app9440d3f2b9,
 entitlement pro (entla8cb015658). Products budgetplanner_weekly/monthly/
-yearly (subscriptions) + budgetplanner_lifetime (non-consumable) on both
-store apps, packages in the default and welcome offerings, entitlement
-attach, and store-credential push from CI secrets. sdk-keys fetches the
+yearly/yearly_discount (subscriptions) + budgetplanner_lifetime/
+lifetime_discount (non-consumable) on both store apps. Offerings:
+default = weekly/monthly/yearly/lifetime; welcome (shown once after the
+first paywall closes) = weekly/monthly/yearly_discount/
+lifetime_discount, with the regular yearly/lifetime detached from it.
+Entitlement attach and store-credential push from CI secrets. sdk-keys fetches the
 public SDK keys and writes them masked into $GITHUB_ENV for the build's
 --dart-define; key values are never printed. Nothing is submitted for
 review anywhere.
@@ -24,11 +27,33 @@ ANDROID_APP = "app9440d3f2b9"
 ENTITLEMENT = "entla8cb015658"
 PKG = "com.roidnet.budgetplanner"
 PRODUCTS = ["budgetplanner_weekly", "budgetplanner_monthly",
-            "budgetplanner_yearly", "budgetplanner_lifetime"]
+            "budgetplanner_yearly", "budgetplanner_lifetime",
+            "budgetplanner_yearly_discount",
+            "budgetplanner_lifetime_discount"]
 PKG_KEYS = {"budgetplanner_weekly": "$rc_weekly",
             "budgetplanner_monthly": "$rc_monthly",
             "budgetplanner_yearly": "$rc_annual",
-            "budgetplanner_lifetime": "$rc_lifetime"}
+            "budgetplanner_lifetime": "$rc_lifetime",
+            "budgetplanner_yearly_discount": "yearly_discount",
+            "budgetplanner_lifetime_discount": "lifetime_discount"}
+# Offering -> products it may sell, in paywall order. Welcome never
+# carries the regular yearly/lifetime: the discount must be real.
+OFFERINGS = {
+    "default": ["budgetplanner_weekly", "budgetplanner_monthly",
+                "budgetplanner_yearly", "budgetplanner_lifetime"],
+    "welcome": ["budgetplanner_weekly", "budgetplanner_monthly",
+                "budgetplanner_yearly_discount",
+                "budgetplanner_lifetime_discount"],
+}
+# Play base plan per subscription product.
+BASE_PLANS = {"budgetplanner_weekly": "weekly",
+              "budgetplanner_monthly": "monthly",
+              "budgetplanner_yearly": "yearly",
+              "budgetplanner_yearly_discount": "yearly"}
+# Non-consumables. lifetime_discount does not end in "lifetime", so
+# classification by suffix would misfile it as a subscription.
+NON_CONSUMABLE = {"budgetplanner_lifetime",
+                  "budgetplanner_lifetime_discount"}
 KEY = os.environ.get("REVENUECAT_DEV_KEY", "").strip()
 
 
@@ -135,9 +160,7 @@ def align():
     have = {(prod.get("app_id"), prod.get("store_identifier")): prod
             for prod in data.get("items", [])}
     product_ids = []
-    base_plans = {"budgetplanner_weekly": "weekly",
-                  "budgetplanner_monthly": "monthly",
-                  "budgetplanner_yearly": "yearly"}
+    base_plans = BASE_PLANS
     for app in store_apps:
         for sid in PRODUCTS:
             # Play subscription products are subscriptionId:basePlanId.
@@ -149,7 +172,7 @@ def align():
                 st, data = http("POST", f"/projects/{PROJECT}/products", {
                     "store_identifier": store_id, "app_id": app["id"],
                     "type": "non_consumable"
-                    if sid.endswith("lifetime") else "subscription",
+                    if sid in NON_CONSUMABLE else "subscription",
                     "display_name": sid})
                 print("PRODUCT_CREATE", app.get("type"), sid, st,
                       json.dumps(data)[:300] if st >= 400
@@ -186,7 +209,30 @@ def align():
             "/packages?limit=100")
         have_pkg = {pk.get("lookup_key"): pk
                     for pk in pkgs.get("items", [])}
-        for position, sid in enumerate(PRODUCTS):
+        wanted = OFFERINGS[lookup]
+        wanted_keys = {PKG_KEYS[sid] for sid in wanted}
+        # Detach anything this offering may not sell (the regular
+        # yearly/lifetime in welcome, from before the discount existed).
+        # The empty package left behind sells nothing, and the app also
+        # filters packages by product id.
+        for pk in pkgs.get("items", []):
+            if pk.get("lookup_key") in wanted_keys:
+                continue
+            st, attached = http(
+                "GET", f"/projects/{PROJECT}/packages/{pk['id']}"
+                "/products?limit=100")
+            ids = [(x.get("product") or {}).get("id") or x.get("product_id")
+                   or x.get("id") for x in attached.get("items", [])]
+            ids = [i for i in ids if i]
+            if ids:
+                st, data = http(
+                    "POST",
+                    f"/projects/{PROJECT}/packages/{pk['id']}"
+                    "/actions/detach_products",
+                    {"product_ids": ids})
+                print("PACKAGE_DETACH", lookup, pk.get("lookup_key"), st,
+                      json.dumps(data)[:300] if st >= 400 else "ok")
+        for position, sid in enumerate(wanted):
             key = PKG_KEYS[sid]
             pk = have_pkg.get(key)
             if pk is None:
