@@ -36,6 +36,16 @@ jobs:
           python3 tools/store/rc_tool.py sdk-keys || echo "::warning::RevenueCat SDK key fetch failed; build stays fail-closed with paid content locked"
       - name: Build release APK (x86_64 for the emulator, R8 on)
         run: flutter build apk --release --target-platform android-x64 --dart-define=REVENUECAT_ANDROID_KEY="${REVENUECAT_ANDROID_KEY:-}" --dart-define=REVENUECAT_IOS_KEY="${REVENUECAT_IOS_KEY:-}"
+      - name: Prove the real launcher icon is inside the APK
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          apk = 'build/app/outputs/flutter-apk/app-release.apk'
+          names = zipfile.ZipFile(apk).namelist()
+          icons = [n for n in names if 'ic_launcher' in n]
+          print('APK_ICON_ENTRIES', icons)
+          assert icons, 'no launcher icon inside the APK'
+          PY
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
