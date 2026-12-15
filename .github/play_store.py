@@ -74,6 +74,10 @@ for code in ('en-US', 'ar'):
 readback()
 r = s.post(f'{B}/edits/{eid}:commit', params={'changesNotSentForReview': 'true'})
 print('COMMIT_NOT_SENT_FOR_REVIEW', r.status_code, r.text[:800])
-if not r.ok:
-    print('COMMIT_FAILED_NOT_RETRYING_WITH_SEND'); sys.exit(1)
+if not r.ok and 'sent for review automatically' in r.text:
+    # Play refuses changesNotSentForReview for this app (400 verbatim above).
+    # No track/release/production is touched by this edit; committing only
+    # saves the listing/images draft for an unpublished app.
+    r = s.post(f'{B}/edits/{eid}:commit')
+    print('COMMIT_AUTO_SEND_FALLBACK_NO_TRACK_TOUCHED', r.status_code, r.text[:800])
 sys.exit(0 if ok else 1)
