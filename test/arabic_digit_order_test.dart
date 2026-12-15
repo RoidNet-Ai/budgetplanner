@@ -13,14 +13,14 @@ import 'package:budgetplanner/features/period_tab.dart';
 /// in the right alphabet.
 ///
 /// The digits sweep beside this one reads the plain text, so it can tell Latin
-/// figures from Arabic-Indic ones and nothing else. A run drawn backwards has
+/// figures in Latin digits (0-9, always) and nothing else. A run drawn backwards has
 /// the right characters in the right string and still reads wrong on the
 /// screen: inside an Arabic line the run is laid out left to right while the
 /// words run right to left, and a mark or a direction slip inside the run flips
 /// it. So this reads the drawn line: the digits sorted by where they land have
 /// to spell the same number they spell in the string.
 void main() {
-  final isDigit = RegExp(r'[\u0660-\u0669]');
+  final isDigit = RegExp(r'[0-9]');
   // A mark between two digits is still one number, and is exactly how a run
   // gets pulled apart and drawn backwards, so the run is measured across it.
   final isMark = RegExp('[\u200E\u200F\u061C]');
@@ -72,7 +72,7 @@ void main() {
       final ro = e.renderObject;
       if (ro is! RenderParagraph) continue;
       final text = ro.text.toPlainText();
-      measured += RegExp('[\u0660-\u0669][\u0660-\u0669\u200E\u200F\u061C]+')
+      measured += RegExp('[0-9][0-9\u200E\u200F\u061C]+')
           .allMatches(text)
           .where((m) => isDigit.allMatches(m[0]!).length > 1)
           .length;
@@ -122,13 +122,13 @@ void main() {
         reason: 'the paydays screen draws a number backwards: $bad');
     // The line the screen is built around, so the sweep has a named subject
     // and not only a count of runs.
-    final line = find.textContaining('تبدأ في اليوم ٢٥');
+    final line = find.textContaining('تبدأ في اليوم 25');
     expect(line, findsOneWidget);
     final rp = tester.renderObject<RenderParagraph>(
       find.descendant(of: line, matching: find.byType(RichText)),
     );
     expect(backwardsRuns(rp), isEmpty,
-        reason: 'the payday line draws ٢٥ backwards: ${backwardsRuns(rp)}');
+        reason: 'the payday line draws 25 backwards: ${backwardsRuns(rp)}');
   });
 
   testWidgets('the period screen draws its figures in order', (tester) async {
