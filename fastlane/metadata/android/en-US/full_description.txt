@@ -34,3 +34,6 @@ The tools work offline and do not need a bank connection. You type the amounts a
 The 50/30/20 rule is a way to think about a budget. It is not a requirement or a recommendation tailored to you. Your actual obligations may leave a different amount for savings and wants, and you can put those differences into the calculator yourself.
 
 For support and inquiries: info@roidnet.com
+
+Privacy Policy: https://roidnet.com/links/app-privacy.html
+Terms of Use (EULA): https://roidnet.com/links/app-terms.html

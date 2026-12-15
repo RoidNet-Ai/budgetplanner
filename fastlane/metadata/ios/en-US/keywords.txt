@@ -1,1 +1,1 @@
-income,savings,money,monthly,finance,needs,wants,calculator,percentage,paycheck,salary
+budget,income,salary,payday,bills,savings,needs,wants,money,planner,expenses,finance

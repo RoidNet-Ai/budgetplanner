@@ -9,9 +9,12 @@ Written 14 Dec 2026. This is the answer sheet for Play Console and App Store Con
 
 ## Links the listing carries
 
-- Privacy policy URL: https://roidnet-ai.github.io/roidnet-dashboard/legal/app-privacy.html
-- Terms of use URL: https://roidnet-ai.github.io/roidnet-dashboard/legal/app-terms.html
-- Both are the RoidNet policy pages, English and Arabic on one page, written for these ten apps. The older pages on roidnet.com are no longer linked from anything here.
+- Privacy policy URL: https://roidnet.com/links/app-privacy.html
+- Terms of use URL: https://roidnet.com/links/app-terms.html
+- Standard RoidNet links (Muhammad, 2026-12-15): the same privacy/terms URLs used across the fleet, labelled in every store description as Privacy Policy and Terms of Use (EULA).
+- Support: info@roidnet.com, https://roidnet.com/ ; Play contact phone +905510185488.
+- Apple: Finance primary category, Education secondary; copyright `2026 RoidNet`; release type MANUAL; promotional text 167/170 chars in en-US and ar-SA.
+- App Privacy (Apple) and Data Safety (Play) have no public API to fill or verify; the ready-to-copy answers are the Data safety / App Privacy section below. Everything else is applied and read back via API/CI (asc_store.yml, play_store.yml).
 
 ## Ads and purchases
 
