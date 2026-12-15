@@ -61,8 +61,8 @@ void main() {
 
     // The screen moved: the summary now reports the older period's spending,
     // which the period on screen before the tap did not have.
-    expect(find.text('المصروف ٤٢٠٫٠٠ من ٩٠٠٫٠٠'), findsOneWidget);
-    expect(find.text('المصروف ٠٫٠٠ من ٩٠٠٫٠٠'), findsNothing);
+    expect(find.text('المصروف 420.00 من 900.00'), findsOneWidget);
+    expect(find.text('المصروف 0.00 من 900.00'), findsNothing);
     // The list needs two periods to say anything, and the one just opened is
     // the oldest with spending in it, so the card steps aside rather than
     // showing a single row comparing the period with itself.
