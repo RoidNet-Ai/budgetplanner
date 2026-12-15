@@ -97,7 +97,7 @@ void main() {
     final store = await Store.open();
     await tester.pumpWidget(BudgetPlanner(store: store));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Course'));
+    await tester.tap(find.text('Lessons'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('lesson-free-line')), findsOneWidget);
     expect(find.text('4 of 12 lessons are free'), findsOneWidget);
