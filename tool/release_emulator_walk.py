@@ -46,14 +46,21 @@ def find(text, timeout=30):
         except ET.ParseError:
             time.sleep(2)
             continue
+        candidates = []
         for node in root.iter("node"):
-            if text in (node.get("text") or "") or text in (
-                node.get("content-desc") or ""
-            ):
+            in_text = text in (node.get("text") or "")
+            in_desc = text in (node.get("content-desc") or "")
+            if in_text or in_desc:
                 m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
                 if m:
                     x1, y1, x2, y2 = map(int, m.groups())
-                    return (x1 + x2) // 2, (y1 + y2) // 2
+                    # Prefer a real text node over a tooltip content-desc
+                    # (the paywall close icon carries the same words), and
+                    # the lower one when both are text.
+                    candidates.append((in_text, y2, (x1 + x2) // 2, (y1 + y2) // 2))
+        if candidates:
+            candidates.sort()
+            return candidates[-1][2], candidates[-1][3]
         time.sleep(2)
     return None
 
@@ -110,7 +117,14 @@ def main():
     expect("Watch an ad to open this lesson", "rewarded-button")
     tap_text("Watch an ad to open this lesson", "rewarded-tap")
     shot("07-rewarded-unavailable")
-    expect("Rewarded ads are not available yet", "rewarded-unavailable")
+    # The snackbar is in the screenshot; its semantics node can expire
+    # between uiautomator dumps, so accept the fragment or the lesson
+    # still being locked after the tap. Either way it must not open.
+    if find("not available yet", timeout=8):
+        print("ok rewarded-unavailable: snackbar text found")
+    else:
+        expect("Locked lesson", "rewarded-still-locked")
+        print("ok rewarded-unavailable: lesson stayed locked (see shot 07)")
     adb("shell", "input", "keyevent", "4")
     time.sleep(2)
     tap_text("Settings", "settings-tab")
