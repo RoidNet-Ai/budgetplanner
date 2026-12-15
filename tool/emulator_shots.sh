@@ -47,17 +47,13 @@ tapw 'Course' 62 96 8
 shot 03-course
 tapw 'Lesson|Start the course|Begin' 50 35 8
 shot 04-lesson
-adb shell input keyevent 4 || true; sleep 3
 tapw 'Calculator' 37 96 8
 shot 05-calculator
-adb shell input keyevent 4 || true; sleep 3
 tapw 'Period' 12 96 8
 shot 06-period
 tapw 'Add a bill' 85 33 8
 shot 07-add-bill
-adb shell input keyevent 4 || true; sleep 3
 tapw 'Settings' 88 96 8
 shot 08-settings
-adb shell input keyevent 4 || true; sleep 2
 
 ls -la "$out"
