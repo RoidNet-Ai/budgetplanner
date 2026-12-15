@@ -34,8 +34,8 @@ jobs:
             screenshots-verify) python3 tools/ios/asc_screenshots.py verify ;;
             creative-probe) python3 tools/ios/asc_creative_assets.py --probe ;;
             creative-apply) python3 tools/ios/asc_creative_assets.py --force ;;
-            preflight-inspect) python3 tools/ios/asc_preflight.py inspect 1.0 ;;
-            preflight-apply) python3 tools/ios/asc_preflight.py apply 1.0 ;;
+            preflight-inspect) python3 tools/ios/asc_preflight.py inspect 1.0.3 ;;
+            preflight-apply) python3 tools/ios/asc_preflight.py apply 1.0.3 ;;
             notes-read) python3 tools/ios/asc_review_notes.py --mode read ;;
             notes-apply) python3 tools/ios/asc_review_notes.py --mode apply ;;
           esac
