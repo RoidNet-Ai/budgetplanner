@@ -1,1 +1,1 @@
-Budget Planner: split monthly pay, track spending and check bills by payday.
+Safe to spend today: bills, goals, reports and payday budgeting.
