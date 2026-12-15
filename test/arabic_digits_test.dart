@@ -9,25 +9,21 @@ import 'package:budgetplanner/core/strings.dart';
 import 'package:budgetplanner/features/paydays_page.dart';
 import 'package:budgetplanner/features/period_tab.dart';
 
-/// An Arabic screen writes its figures in Arabic-Indic digits, everywhere.
+/// An Arabic screen writes its figures in Latin digits (0-9), everywhere.
 ///
-/// One Latin figure beside Arabic-Indic ones reads as two systems on one page,
-/// and the paydays screen shipped exactly that: "تبدأ في اليوم 25" under a
-/// toggle that said "كل ٢٨ يومًا" and cards that said "٢٥ ديسمبر". No unit test
-/// saw it because every conversion looked right in isolation; the one that was
-/// wrong looked up the Arabic digits by an ASCII character, found nothing and
-/// passed the Latin figure through. So this reads the rendered screen instead
-/// of the code, which is the only place the mistake shows.
+/// Muhammad's rule (2026-12-15): Latin digits in every language, Arabic
+/// included; never Arabic-Indic digits. This reads the rendered screen,
+/// which is the only place the mistake shows.
 void main() {
-  void expectNoLatinDigits(WidgetTester tester, String where) {
+  void expectNoArabicIndicDigits(WidgetTester tester, String where) {
     final bad = <String>[];
     for (final e in find.byType(RichText).evaluate()) {
       final ro = e.renderObject;
       if (ro is! RenderParagraph) continue;
       final text = ro.text.toPlainText();
-      if (RegExp('[0-9]').hasMatch(text)) bad.add(text);
+      if (RegExp('[\u0660-\u0669]').hasMatch(text)) bad.add(text);
     }
-    expect(bad, isEmpty, reason: '$where shows Latin digits: $bad');
+    expect(bad, isEmpty, reason: '$where shows Arabic-Indic digits: $bad');
   }
 
   Future<void> pump(WidgetTester tester, Widget child) async {
@@ -46,7 +42,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('the paydays screen writes every figure in Arabic-Indic digits', (
+  testWidgets('the paydays screen writes every figure in Latin digits', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'locale': 'ar', 'payday': 25});
@@ -69,11 +65,11 @@ void main() {
     // The sweep first, so a failure names the strings. The targeted line
     // second, because a sweep that finds nothing is also what a sweep over an
     // empty tree finds.
-    expectNoLatinDigits(tester, 'the paydays screen');
-    expect(find.textContaining('تبدأ في اليوم ٢٥'), findsOneWidget);
+    expectNoArabicIndicDigits(tester, 'the paydays screen');
+    expect(find.textContaining('تبدأ في اليوم 25'), findsOneWidget);
   });
 
-  testWidgets('the period screen writes every figure in Arabic-Indic digits', (
+  testWidgets('the period screen writes every figure in Latin digits', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'locale': 'ar', 'payday': 25});
@@ -90,7 +86,7 @@ void main() {
       ),
     ]);
     await pump(tester, PeriodTab(store: store, s: S('ar')));
-    expectNoLatinDigits(tester, 'the period screen');
-    expect(find.textContaining('تبدأ في اليوم ٢٥'), findsOneWidget);
+    expectNoArabicIndicDigits(tester, 'the period screen');
+    expect(find.textContaining('تبدأ في اليوم 25'), findsOneWidget);
   });
 }
