@@ -1,0 +1,41 @@
+name: ASC store (metadata/screenshots/creative/preflight/notes)
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        type: choice
+        options: [inspect, metadata-apply, metadata-verify, screenshots-apply, screenshots-verify, creative-probe, creative-apply, preflight-inspect, preflight-apply, notes-read, notes-apply]
+        default: inspect
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      BUNDLE_ID: com.roidnet.budgetplanner
+      ASC_KEY_ID: XNCL6YSP92
+      ASC_ISSUER_ID: b2ce6a35-e81a-49bf-8d70-71266b8ae739
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet pyjwt cryptography requests pillow
+      - name: Run ASC store task
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          case "${{ inputs.task }}" in
+            inspect) python3 tools/ios/asc_metadata.py inspect; python3 tools/ios/asc_screenshots.py inspect ;;
+            metadata-apply) python3 tools/ios/asc_metadata.py apply ;;
+            metadata-verify) python3 tools/ios/asc_metadata.py verify ;;
+            screenshots-apply) python3 tools/ios/asc_screenshots.py apply ;;
+            screenshots-verify) python3 tools/ios/asc_screenshots.py verify ;;
+            creative-probe) python3 tools/ios/asc_creative_assets.py --probe ;;
+            creative-apply) python3 tools/ios/asc_creative_assets.py --force ;;
+            preflight-inspect) python3 tools/ios/asc_preflight.py inspect ;;
+            preflight-apply) python3 tools/ios/asc_preflight.py apply ;;
+            notes-read) python3 tools/ios/asc_review_notes.py --mode read ;;
+            notes-apply) python3 tools/ios/asc_review_notes.py --mode apply ;;
+          esac
