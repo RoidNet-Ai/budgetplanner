@@ -27,7 +27,7 @@ Default language on both stores: English (United States). Arabic is an additiona
 | --- | --- | --- |
 | Name | `Budget Planner` (14 / 30) | `مخطط الميزانية` (14 / 30) |
 | Subtitle | `50/30/20 budget split` (21 / 30) | `حاجات ورغبات وادخار` (19 / 30) |
-| Keywords | `budget,planner,50/30/20,income,savings,money,expenses,monthly,finance,needs,wants` (81 / 100) | `ميزانية,مخطط,ادخار,دخل,مصروف,حاجات,رغبات,مال` (44 / 100) |
+| Keywords | `income,savings,money,monthly,finance,needs,wants,calculator,percentage,paycheck,salary` (86 / 100 bytes) | `دخل,مصروف,مال,نسبة,راتب,حاسبة,تقسيم,شهري,فواتير,ديون` (95 / 100 bytes) |
 | Description | `description.txt` (649 / 4,000) | `description.txt` (572 / 4,000) |
 
 | App Store record | Value |

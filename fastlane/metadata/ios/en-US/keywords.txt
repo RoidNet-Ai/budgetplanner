@@ -1,1 +1,1 @@
-budget,planner,50/30/20,income,savings,money,expenses,monthly,finance,needs,wants
+income,savings,money,monthly,finance,needs,wants,calculator,percentage,paycheck,salary
