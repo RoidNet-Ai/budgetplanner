@@ -1,9 +1,4 @@
 # Feature graphics the store uploads.
-# path<TAB>sha256<TAB>painted lesson count (0 = the art makes no count claim).
-# test/art_manifest_test.dart fails when a shipping file does not match its
-# hash, or a painted count is not the bank floored above a hundred and
-# stated exactly below it. The current art (2026-12-15) paints no count,
-# so 0 is the honest record; store/make_feature_graphic.py regenerates
-# counted art and rewrites this file when run.
-fastlane/metadata/android/en-US/images/featureGraphic.png	7dedc9c180f43c4a4e146ba77145340a321865aff26fa77b6e0e25c9b8de3e2c	0
-fastlane/metadata/android/ar/images/featureGraphic.png	6148f89fa34b9c74d7225c3248f1a42180084b12b868ddb292807f4a98a99e52	0
+# path<TAB>sha256<TAB>painted lesson count (0 = no count claim).
+fastlane/metadata/android/ar/images/featureGraphic.png	df073631d67af538c2a47664bcd34ca2d4f7e31480948312401a7129f0d891e4	0
+fastlane/metadata/android/en-US/images/featureGraphic.png	ffea7e8cf8fa9f238c31176e81acfce88f74ccef7e758e4a251a770d4d8e8e4a	0
