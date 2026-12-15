@@ -207,15 +207,20 @@ def main():
             d2 = f"{ROOT}/fastlane/screenshots/{ios_loc}/designed-1179x2556"
             os.makedirs(d2, exist_ok=True)
             im.resize((1179, 2556), Image.LANCZOS).save(f"{d2}/{i:02d}.png")
+            d4 = f"{ROOT}/fastlane/screenshots/{ios_loc}/designed-ipad-2064x2752"
+            os.makedirs(d4, exist_ok=True)
+            im.resize((2064, 2752), Image.LANCZOS).save(f"{d4}/{i:02d}.png")
             if i <= 8:
                 d3 = (f"{ROOT}/fastlane/metadata/android/{play_loc}"
                       "/images/phoneScreenshots/designed")
                 os.makedirs(d3, exist_ok=True)
                 im.resize((1080, 2347), Image.LANCZOS).save(f"{d3}/{i:02d}.png")
-        wide(3840, 1646, lang, "header").save(
-            f"{ROOT}/store/ios/header/header_{lang}.png")
-        wide(3840, 2560, lang, "search").save(
-            f"{ROOT}/store/ios/search/search_{lang}.png")
+        hdr = wide(3840, 1646, lang, "header")
+        hdr.save(f"{ROOT}/store/ios/header/header_{lang}.png")
+        hdr.save(f"{ROOT}/fastlane/screenshots/{ios_loc}/designed/header-3840x1646.png")
+        srch = wide(3840, 2560, lang, "search")
+        srch.save(f"{ROOT}/store/ios/search/search_{lang}.png")
+        srch.save(f"{ROOT}/fastlane/screenshots/{ios_loc}/designed/search-3840x2560.png")
         feat = (f"fastlane/metadata/android/{play_loc}"
                 "/images/featureGraphic.png")
         feature(lang).save(f"{ROOT}/{feat}")
