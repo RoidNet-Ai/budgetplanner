@@ -146,7 +146,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
     final day = s.rtl
         ? '${d.day}'.replaceAllMapped(
             RegExp('[0-9]'),
-            (m) => '٠١٢٣٤٥٦٧٨٩'[int.parse(m[0]!)],
+            (m) => '0123456789'[int.parse(m[0]!)],
           )
         : '${d.day}';
     // One unit, so a wrapped line never separates a day from its month.
