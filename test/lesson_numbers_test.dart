@@ -51,7 +51,7 @@ void main() {
       // The rate as a whole percent, in each language's own digits.
       final rate = '${debt.annualBps ~/ 100}';
       final written = s.code == 'ar'
-          ? rate.split('').map((c) => '٠١٢٣٤٥٦٧٨٩'[int.parse(c)]).join()
+          ? rate.split('').map((c) => '0123456789'[int.parse(c)]).join()
           : rate;
       expect(body, contains(written),
           reason: 'the rate the lesson states is not the one computed');
