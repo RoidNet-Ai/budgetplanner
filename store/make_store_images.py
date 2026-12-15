@@ -93,7 +93,7 @@ EN_COPY = [
  ("Split your pay\n50 / 30 / 20", "Needs, wants and savings"),
  ("Know your\nnext payday", "And the bills due before it"),
  ("A clear plan\nfor every debt", "Payoff time and interest, estimated"),
- ("12 short lessons,\nworked by hand", "Budget maths, step by step"),
+ ("12 full lessons,\nstep by step", "Simple words. Real examples."),
  ("Private by design.\nNo account.", "Everything stays on your phone · EN + عربي"),
 ]
 AR_COPY = [
@@ -102,10 +102,10 @@ AR_COPY = [
  ("شاهد هدفك\nينمو", "هدف ادخار بتقدّم واضح أمامك"),
  ("شهرك كله\nفي تقرير واحد", "شاهد أين ذهب المال"),
  ("كل فاتورة\nفي نظرة واحدة", "مواعيد الاستحقاق وعلامات الدفع"),
- ("قسّم راتبك\n٥٠ / ٣٠ / ٢٠", "حاجات ورغبات وادخار"),
+ ("قسّم راتبك\n50 / 30 / 20", "حاجات ورغبات وادخار"),
  ("اعرف موعد\nراتبك القادم", "والفواتير المستحقة قبله"),
  ("خطة واضحة\nلكل دين", "تقدير مدة السداد والفائدة"),
- ("١٢ درسًا قصيرًا\nبأمثلة محلولة", "حساب الميزانية خطوة بخطوة"),
+ ("12 درسًا كاملًا\nخطوة بخطوة", "كلمات بسيطة وأمثلة حقيقية"),
  ("خصوصية بالتصميم.\nبلا حساب.", "كل شيء يبقى على هاتفك · عربي + EN"),
 ]
 EN = [(hl, sub, crop_frac(frame("en", n), 0.0, 0.94))
@@ -113,7 +113,7 @@ EN = [(hl, sub, crop_frac(frame("en", n), 0.0, 0.94))
 AR = [(hl, sub, crop_frac(frame("ar", n), 0.0, 0.94))
       for (hl, sub), n in zip(AR_COPY, NAMES)]
 
-LABELS={"en":["Needs 50%","Wants 30%","Save 20%"],"ar":["الحاجات ٥٠٪","الرغبات ٣٠٪","الادخار ٢٠٪"]}
+LABELS={"en":["Needs 50%","Wants 30%","Save 20%"],"ar":["الحاجات 50%","الرغبات 30%","الادخار 20%"]}
 
 def shot(w,h,headline,sub,screen,lang,idx):
     rtl=(lang=="ar"); s=w/1320
@@ -149,9 +149,9 @@ def wide(w,h,lang,kind):
     rtl=(lang=="ar"); s=w/3840
     im=bg(w,h,seed=1 if kind=="header" else 2); d=ImageDraw.Draw(im,"RGBA")
     title="Budget Planner" if lang=="en" else "مخطط الميزانية"
-    sub=("Safe to spend today — bills, goals, reports.\nPayday budgeting with 12 short lessons."
+    sub=("Safe to spend today. Bills, goals, reports.\n12 full lessons in simple words."
          if lang=="en" else
-         "الآمن للإنفاق اليوم — فواتير وأهداف وتقارير.\nميزانية حتى يوم الراتب مع ١٢ درسًا قصيرًا.")
+         "الآمن للإنفاق اليوم. فواتير وأهداف وتقارير.\n12 درسًا كاملًا بكلمات بسيطة.")
     screen=crop_frac(frame(lang, "01-today"),0,0.94)
     screen2=crop_frac(frame(lang, "03-goals"),0,0.94)
     if kind=="header":
