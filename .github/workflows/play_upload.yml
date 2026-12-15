@@ -1,0 +1,166 @@
+name: Play upload (inspect / production draft)
+
+# Google Play path for budgetplanner. Modes:
+#   inspect      read-only Play state (tracks/bundles/listings/validate)
+#   upload-draft upload the signed AAB and commit it to the production
+#                track as a DRAFT with en-US + ar release notes.
+#                Draft is NOT sent for review and NOT released; sending is
+#                the separate play_send_review.yml decision.
+#
+# AAB source for upload-draft: aab_run_id names an android_release.yml run
+# whose app-release-bundle artifact is used; blank builds the signed AAB in
+# this workflow (same keystore secrets + RevenueCat/AdMob dart-defines as
+# release_apk.yml, so the bundle carries the real keys).
+#
+# Auth: secrets.FIREBASE_SA_JSON (shared roidnet-ci service account).
+
+on:
+  workflow_call:
+    inputs:
+      mode:
+        type: string
+        default: inspect
+      aab_run_id:
+        type: string
+        default: ''
+      version_name:
+        type: string
+        default: ''
+      version_code:
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'inspect (read only) or upload-draft (production draft, not sent)'
+        type: choice
+        options: [inspect, upload-draft]
+        default: inspect
+      aab_run_id:
+        description: 'android_release run id to take the AAB artifact from (blank: build it here)'
+        required: false
+        default: ''
+      version_name:
+        description: 'Release name override (blank: pubspec version name)'
+        required: false
+        default: ''
+      version_code:
+        description: 'Version code override (blank: pubspec build number)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: play-release
+  cancel-in-progress: false
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pip install --quiet google-auth requests
+
+      - name: Download the AAB artifact from the named android_release run
+        if: inputs.mode == 'upload-draft' && inputs.aab_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: app-release-bundle
+          path: aab
+          run-id: ${{ inputs.aab_run_id }}
+          github-token: ${{ github.token }}
+
+      - uses: actions/setup-java@v4
+        if: inputs.mode == 'upload-draft' && inputs.aab_run_id == ''
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Every signing secret must be present
+        if: inputs.mode == 'upload-draft' && inputs.aab_run_id == ''
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$KEYSTORE" ] || missing="$missing KEYSTORE_BASE64"
+          [ -n "$STORE_PASSWORD" ] || missing="$missing KEYSTORE_STORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing KEYSTORE_KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || missing="$missing KEYSTORE_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Play upload stopped: missing secrets:$missing"
+            exit 1
+          fi
+
+      - name: Materialise the keystore and key.properties
+        if: inputs.mode == 'upload-draft' && inputs.aab_run_id == ''
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
+        run: |
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+          {
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"
+          } > android/key.properties
+          keytool -list -keystore "$RUNNER_TEMP/upload-keystore.jks" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null
+
+      - uses: subosito/flutter-action@v2
+        if: inputs.mode == 'upload-draft' && inputs.aab_run_id == ''
+        with:
+          channel: stable
+          cache: true
+
+      - name: Fetch RevenueCat public SDK keys (masked, never committed)
+        if: inputs.mode == 'upload-draft' && inputs.aab_run_id == ''
+        env:
+          REVENUECAT_DEV_KEY: ${{ secrets.REVENUECAT_DEV_KEY }}
+        run: python3 tools/store/rc_tool.py sdk-keys
+
+      - name: Build the signed AAB
+        if: inputs.mode == 'upload-draft' && inputs.aab_run_id == ''
+        run: |
+          flutter pub get
+          if [ -z "$REVENUECAT_ANDROID_KEY" ]; then echo "::error::REVENUECAT_ANDROID_KEY absent: paywall would show purchases unavailable"; exit 1; fi
+          flutter build appbundle --release \
+            --dart-define=REVENUECAT_ANDROID_KEY="$REVENUECAT_ANDROID_KEY" \
+            --dart-define=REVENUECAT_IOS_KEY="${REVENUECAT_IOS_KEY:-}"
+          bundle=build/app/outputs/bundle/release/app-release.aab
+          test -f "$bundle" || { echo "::error::no bundle at $bundle"; exit 1; }
+          keytool -printcert -jarfile "$bundle" > "$RUNNER_TEMP/cert.txt"
+          if grep -qi "Android Debug" "$RUNNER_TEMP/cert.txt"; then
+            echo "::error::The bundle is signed with the debug key. Refusing it."
+            exit 1
+          fi
+          mkdir -p aab && cp "$bundle" aab/app-release.aab
+          ls -la aab/
+
+      - name: Play ${{ inputs.mode }}
+        env:
+          PLAY_SA_JSON: ${{ secrets.FIREBASE_SA_JSON }}
+        run: |
+          printf '%s' "$PLAY_SA_JSON" > play-sa.json
+          args=""
+          if [ "${{ inputs.mode }}" = "upload-draft" ]; then
+            AAB=$(ls aab/*.aab | head -1)
+            test -n "$AAB" || { echo "::error::no .aab in aab/"; exit 1; }
+            args="--aab $AAB"
+          fi
+          [ -n "${{ inputs.version_name }}" ] && args="$args --version-name ${{ inputs.version_name }}"
+          [ -n "${{ inputs.version_code }}" ] && args="$args --version-code ${{ inputs.version_code }}"
+          python3 tools/play/play_release.py "${{ inputs.mode }}" $args
