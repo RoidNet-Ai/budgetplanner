@@ -27,7 +27,6 @@ import 'package:budgetplanner/features/paydays_page.dart';
 import 'package:budgetplanner/features/planner_tab.dart';
 import 'package:budgetplanner/main.dart';
 
-import 'frame_edges.dart';
 
 Future<void> _font(String family, List<String> paths) async {
   final loader = FontLoader(family);
@@ -187,7 +186,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await alignFrameEdges(tester, label: '01-today');
     await shot('01-today');
 
     Future<void> tab(String label) async {
@@ -199,27 +197,23 @@ void main() {
     Future<void> push(Widget page, String name) async {
       navigator.push(MaterialPageRoute(builder: (_) => page));
       await tester.pumpAndSettle();
-      await alignFrameEdges(tester, label: name);
       await shot(name);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
     }
 
     await tab(s.t('tab_budget'));
-    await alignFrameEdges(tester, label: '02-budget');
     await shot('02-budget');
     await tab(s.t('tab_today'));
     await tester.scrollUntilVisible(find.text(s.t('section_goals')), 300);
     await tester.tap(find.text(s.t('section_goals')));
     await tester.pumpAndSettle();
-    await alignFrameEdges(tester, label: '03-goals');
     await shot('03-goals');
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text(s.t('section_reports')), 300);
     await tester.tap(find.text(s.t('section_reports')));
     await tester.pumpAndSettle();
-    await alignFrameEdges(tester, label: '04-reports');
     await shot('04-reports');
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
@@ -237,10 +231,8 @@ void main() {
     );
     await push(DebtsPage(store: store, s: s), '08-debts');
     await tab(s.t('tab_course'));
-    await alignFrameEdges(tester, label: '09-course');
     await shot('09-course');
     await tab(s.t('tab_settings'));
-    await alignFrameEdges(tester, label: '10-settings');
     await shot('10-settings');
   });
 }
