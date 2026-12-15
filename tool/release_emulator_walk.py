@@ -3,7 +3,8 @@
 
 Cold launch -> onboarding -> one-time paywall -> continue free -> home ->
 free lesson opens -> locked lesson shows the lock (not its content) ->
-rewarded button reports unavailable while no real unit id is wired ->
+rewarded button loads the real unit (test creative on the emulator)
+or reports honestly that none is available, without unlocking ->
 settings. Screenshots at each step; fails on FATAL or a missing screen.
 No capture seed, no debug build: this is the shipped artefact.
 """
@@ -116,15 +117,26 @@ def main():
     expect("Locked lesson", "locked")
     expect("Watch an ad to open this lesson", "rewarded-button")
     tap_text("Watch an ad to open this lesson", "rewarded-tap")
-    shot("07-rewarded-unavailable")
-    # The snackbar is in the screenshot; its semantics node can expire
-    # between uiautomator dumps, so accept the fragment or the lesson
-    # still being locked after the tap. Either way it must not open.
-    if find("not available yet", timeout=8):
-        print("ok rewarded-unavailable: snackbar text found")
+    # The real rewarded unit is wired now: on the emulator Google serves
+    # a test creative through it. Either the ad opens (close it without
+    # earning; the lesson must stay locked) or no ad is available and
+    # the app says so honestly. Both pass; a silent unlock would fail.
+    time.sleep(12)
+    shot("07-rewarded")
+    xml = hierarchy()
+    if "No rewarded ad is available right now" in xml:
+        print("ok rewarded: honest unavailable message, lesson locked")
+    elif "Locked lesson" in xml:
+        print("ok rewarded: still on the locked lesson")
     else:
-        expect("Locked lesson", "rewarded-still-locked")
-        print("ok rewarded-unavailable: lesson stayed locked (see shot 07)")
+        print("rewarded ad appears open; closing it without earning")
+        for _ in range(3):
+            adb("shell", "input", "keyevent", "4")
+            time.sleep(3)
+            if "Locked lesson" in hierarchy():
+                break
+        shot("07b-after-rewarded-close")
+        expect("Locked lesson", "rewarded-no-unlock")
     adb("shell", "input", "keyevent", "4")
     time.sleep(2)
     tap_text("Settings", "settings-tab")

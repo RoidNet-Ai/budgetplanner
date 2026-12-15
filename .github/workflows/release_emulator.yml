@@ -29,8 +29,13 @@ jobs:
           flutter-version: 3.50.3
           cache: true
       - run: flutter pub get
+      - name: Fetch RevenueCat public SDK key (masked, never printed)
+        env:
+          REVENUECAT_DEV_KEY: ${{ secrets.REVENUECAT_DEV_KEY }}
+        run: |
+          python3 tools/store/rc_tool.py sdk-keys || echo "::warning::RevenueCat SDK key fetch failed; build stays fail-closed with paid content locked"
       - name: Build release APK (x86_64 for the emulator, R8 on)
-        run: flutter build apk --release --target-platform android-x64
+        run: flutter build apk --release --target-platform android-x64 --dart-define=REVENUECAT_ANDROID_KEY="${REVENUECAT_ANDROID_KEY:-}" --dart-define=REVENUECAT_IOS_KEY="${REVENUECAT_IOS_KEY:-}"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

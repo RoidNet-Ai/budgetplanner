@@ -10,7 +10,7 @@ on:
       caption:
         description: 'Caption sent with the APK (version and what changed)'
         required: true
-        default: 'budgetplanner 1.0.0+2 — للفحص'
+        default: 'budgetplanner 1.0.0+3 — للفحص'
 
 concurrency:
   group: send-apk-${{ github.ref }}
@@ -55,8 +55,13 @@ jobs:
             echo "keyAlias=$KEY_ALIAS"
             echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"
           } > android/key.properties
+      - name: Fetch RevenueCat public SDK key (masked, never printed)
+        env:
+          REVENUECAT_DEV_KEY: ${{ secrets.REVENUECAT_DEV_KEY }}
+        run: |
+          python3 tools/store/rc_tool.py sdk-keys || echo "::warning::RevenueCat SDK key fetch failed; build stays fail-closed with paid content locked"
       - name: Build signed release APK
-        run: flutter build apk --release
+        run: flutter build apk --release --dart-define=REVENUECAT_ANDROID_KEY="${REVENUECAT_ANDROID_KEY:-}" --dart-define=REVENUECAT_IOS_KEY="${REVENUECAT_IOS_KEY:-}"
       - name: Prove the APK is not debug-signed
         run: |
           apk=build/app/outputs/flutter-apk/app-release.apk

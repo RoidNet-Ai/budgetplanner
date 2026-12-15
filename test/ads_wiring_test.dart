@@ -22,6 +22,11 @@ void main() {
       expect(AdConfig.isReal(AdConfig.iosBannerUnitId), isTrue,
           reason: 'ios banner unit: ${AdConfig.iosBannerUnitId}');
       expect(AdConfig.isConfigured, isTrue);
+      // All five placements on both platforms carry real units: banner,
+      // interstitial, rewarded, native and app open.
+      expect(AdConfig.allUnitsReal, isTrue,
+          reason: 'a placement is missing its real unit id');
+      expect(AdConfig.isRewardedConfigured, isTrue);
     });
 
     test('an absent, malformed or test id is refused', () {
