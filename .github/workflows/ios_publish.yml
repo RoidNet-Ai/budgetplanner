@@ -1,0 +1,104 @@
+name: iOS publish (App Store)
+
+# Takes the .ipa that ios-build.yml produced and does the store side:
+# metadata from fastlane/metadata/ios (including the privacy URL), the
+# build uploaded, waited for, and attached to the target version, with
+# releaseType kept MANUAL. tools/ios/asc_publish.py is the whole of it.
+# Screenshots stay with store_art.yml (skip_screenshots defaults true).
+#
+# It NEVER submits for review. Submission is asc_submit.yml, a decision.
+# dry_run=true reads App Store Connect only and reports what would change.
+# Manual dispatch only: no workflow_run trigger, so building an IPA never
+# publishes anything by itself.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'iOS build run id to take the .ipa from (blank: latest successful)'
+        required: false
+        default: ''
+      version:
+        description: 'Target ASC version string'
+        required: false
+        default: '1.0.3'
+      skip_build:
+        description: 'Publish metadata only, do not touch the build'
+        type: boolean
+        required: false
+        default: false
+      skip_metadata:
+        description: 'Upload/attach the build only, do not sync metadata'
+        type: boolean
+        required: false
+        default: false
+      dry_run:
+        description: 'Read only: report what would change, write nothing'
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ios-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      BUNDLE_ID: com.roidnet.budgetplanner
+      ASC_KEY_ID: XNCL6YSP92
+      ASC_ISSUER_ID: b2ce6a35-e81a-49bf-8d70-71266b8ae739
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pip install --quiet pyjwt cryptography requests pillow
+
+      - name: Which build run to publish
+        id: run
+        if: inputs.skip_build != true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "${{ inputs.run_id }}" ]; then
+            echo "id=${{ inputs.run_id }}" >> "$GITHUB_OUTPUT"
+            echo "using the run named in the dispatch: ${{ inputs.run_id }}"
+          else
+            ID=$(gh api "repos/${{ github.repository }}/actions/workflows/ios-build.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id')
+            test -n "$ID" -a "$ID" != "null" || { echo "no successful iOS build to publish"; exit 1; }
+            echo "id=$ID" >> "$GITHUB_OUTPUT"
+            echo "using the latest successful iOS build: $ID"
+          fi
+
+      - name: Download the .ipa
+        if: inputs.skip_build != true
+        uses: actions/download-artifact@v4
+        with:
+          name: ipa
+          path: build/ios/ipa
+          run-id: ${{ steps.run.outputs.id }}
+          github-token: ${{ github.token }}
+
+      - name: Publish to App Store Connect
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          args="--short-version ${{ inputs.version }} --skip-screenshots"
+          [ "${{ inputs.skip_metadata }}" = "true" ] && args="$args --skip-metadata"
+          [ "${{ inputs.dry_run }}" = "true" ] && args="$args --dry-run"
+          if [ "${{ inputs.skip_build }}" = "true" ]; then
+            python3 tools/ios/asc_publish.py $args --skip-build
+          else
+            IPA=$(ls build/ios/ipa/*.ipa | head -1)
+            test -n "$IPA" || { echo "no .ipa in build/ios/ipa"; exit 1; }
+            python3 tools/ios/asc_publish.py $args --ipa "$IPA"
+          fi

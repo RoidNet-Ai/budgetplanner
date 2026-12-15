@@ -1,0 +1,51 @@
+name: Play send changes for review
+
+# The explicit send step, separate from uploading: re-asserts the
+# production track exactly as read and commits with
+# changesNotSentForReview=false, then reads the state back.
+# mode=inspect only reports what would be sent. A production DRAFT from
+# play_upload.yml is not sent until this workflow runs with mode=send.
+# status=keep (default) leaves the release status untouched; completed is
+# for later updates once the app is live.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'inspect (read only) or send (send for review)'
+        type: choice
+        options: [inspect, send]
+        default: inspect
+      status:
+        description: 'Release status when sending'
+        type: choice
+        options: [keep, draft, completed]
+        default: keep
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-release
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet google-auth requests
+      - name: Play ${{ inputs.mode }}
+        env:
+          PLAY_SA_JSON: ${{ secrets.FIREBASE_SA_JSON }}
+        run: |
+          printf '%s' "$PLAY_SA_JSON" > play-sa.json
+          if [ "${{ inputs.mode }}" = "send" ]; then
+            python3 tools/play/play_release.py send-review --status "${{ inputs.status }}"
+          else
+            python3 tools/play/play_release.py inspect
+          fi
