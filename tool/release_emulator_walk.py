@@ -320,7 +320,8 @@ def main():
     # Delete via the row delete icon area (right side of the row).
     pos = find("20.00", timeout=5)
     if pos:
-        tap(990, pos[1])
+        # Trash icon sits right of the amount and the edit pencil.
+        tap(900, pos[1])
     expect("Delete this expense?", "expense-delete-confirm-dialog")
     shot("08f-expense-delete-confirm")
     tap_text("Delete", "expense-delete-confirm")
