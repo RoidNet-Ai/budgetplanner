@@ -1,12 +1,17 @@
 #!/usr/bin/env python3
-"""Walk the release build on an emulator the way a person would.
+"""Walk the exact release build on an emulator the way a person would.
 
-Cold launch -> onboarding -> one-time paywall -> continue free -> home ->
-free lesson opens -> locked lesson shows the lock (not its content) ->
-rewarded button loads the real unit (test creative on the emulator)
-or reports honestly that none is available, without unlocking ->
-settings. Screenshots at each step; fails on FATAL or a missing screen.
-No capture seed, no debug build: this is the shipped artefact.
+Clean install -> cold launch -> onboarding one step per page -> first
+paywall (record the real store prices the hierarchy shows, or the honest
+unavailable message) -> close X -> welcome discount paywall (record
+prices; on Android the Play lifetime_discount product is blocked until a
+build is uploaded, so its absence is documented, not hidden) -> close ->
+Today home (safe to spend today) -> add expense in two steps -> free
+savings goal -> second goal locked (Pro) -> month report + CSV export
+share sheet -> forecast locked (Pro) -> rewarded entry visible on Today
+and on the locked lesson -> settings -> Arabic RTL home. Screenshots at
+each step; fails on FATAL or a missing screen. No capture seed, no debug
+build: this is the shipped artefact.
 """
 import re
 import subprocess
@@ -29,7 +34,7 @@ def shot(name):
     subprocess.run(f"mkdir -p {OUT}", shell=True)
     with open(f"{OUT}/{name}.png", "wb") as f:
         subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f)
-    print(f"shot {name}")
+    print(f"shot {name}", flush=True)
 
 
 def hierarchy():
@@ -37,28 +42,47 @@ def hierarchy():
     return adb("shell", "cat", "/sdcard/ui.xml", check=False)
 
 
+def nodes():
+    xml = hierarchy()
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError:
+        return []
+    out = []
+    for node in root.iter("node"):
+        m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+        if not m:
+            continue
+        x1, y1, x2, y2 = map(int, m.groups())
+        out.append({
+            "text": node.get("text") or "",
+            "desc": node.get("content-desc") or "",
+            "bounds": (x1, y1, x2, y2),
+            "cx": (x1 + x2) // 2,
+            "cy": (y1 + y2) // 2,
+        })
+    return out
+
+
+def texts():
+    return [n["text"] for n in nodes() if n["text"]]
+
+
 def find(text, timeout=30):
-    """Bounds centre of the node whose text contains `text`, or None."""
+    """Bounds centre of the node whose text contains `text`, or None.
+
+    Prefers a real text node over a tooltip content-desc (the paywall
+    close icon carries the same words as the Continue free button), and
+    the lower one when both are text.
+    """
     deadline = time.time() + timeout
     while time.time() < deadline:
-        xml = hierarchy()
-        try:
-            root = ET.fromstring(xml)
-        except ET.ParseError:
-            time.sleep(2)
-            continue
         candidates = []
-        for node in root.iter("node"):
-            in_text = text in (node.get("text") or "")
-            in_desc = text in (node.get("content-desc") or "")
+        for n in nodes():
+            in_text = text in n["text"]
+            in_desc = text in n["desc"]
             if in_text or in_desc:
-                m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
-                if m:
-                    x1, y1, x2, y2 = map(int, m.groups())
-                    # Prefer a real text node over a tooltip content-desc
-                    # (the paywall close icon carries the same words), and
-                    # the lower one when both are text.
-                    candidates.append((in_text, y2, (x1 + x2) // 2, (y1 + y2) // 2))
+                candidates.append((in_text, n["bounds"][3], n["cx"], n["cy"]))
         if candidates:
             candidates.sort()
             return candidates[-1][2], candidates[-1][3]
@@ -66,113 +90,297 @@ def find(text, timeout=30):
     return None
 
 
-def expect(text, step):
-    pos = find(text)
+def expect(text, step, timeout=30):
+    pos = find(text, timeout)
     if pos is None:
         shot(f"FAIL-{step}")
+        print("UI_TEXTS", texts(), flush=True)
         raise SystemExit(f"FAIL {step}: '{text}' never appeared")
-    print(f"ok {step}: '{text}' at {pos}")
+    print(f"ok {step}: '{text}' at {pos}", flush=True)
     return pos
 
 
-def tap_text(text, step):
-    x, y = expect(text, step)
+def tap(x, y):
     adb("shell", "input", "tap", str(x), str(y))
     time.sleep(2)
 
 
+def tap_text(text, step, timeout=30):
+    x, y = expect(text, step, timeout)
+    tap(x, y)
+
+
+def swipe_up():
+    adb("shell", "input", "swipe", "540", "1800", "540", "700", "300")
+    time.sleep(1)
+
+
+def swipe_down():
+    adb("shell", "input", "swipe", "540", "700", "540", "1800", "300")
+    time.sleep(1)
+
+
+def tap_text_scroll(text, step, tries=6):
+    for _ in range(tries):
+        pos = find(text, timeout=3)
+        if pos:
+            tap(*pos)
+            print(f"ok {step}: tapped '{text}'", flush=True)
+            return
+        swipe_up()
+    shot(f"FAIL-{step}")
+    print("UI_TEXTS", texts(), flush=True)
+    raise SystemExit(f"FAIL {step}: '{text}' never appeared after scrolling")
+
+
+def back():
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
+
+
+def tap_close_x(step):
+    """Tap the paywall X: the topmost node described as Continue free."""
+    deadline = time.time() + 20
+    while time.time() < deadline:
+        cands = [n for n in nodes()
+                 if "Continue free" in n["desc"] and n["bounds"][1] < 400]
+        if cands:
+            n = min(cands, key=lambda c: c["bounds"][1])
+            tap(n["cx"], n["cy"])
+            print(f"ok {step}: tapped close X at {n['cx']},{n['cy']}", flush=True)
+            return
+        time.sleep(2)
+    shot(f"FAIL-{step}")
+    raise SystemExit(f"FAIL {step}: close X never appeared")
+
+
+PRICE_RE = re.compile(r"(\$|€|£|USD|SAR|AED|TRY)\s?\d|\d+[.,]\d{2}\s?(\$|€|£)")
+
+
+def collect_paywall(label, shot_prefix):
+    """Wait for store packages (or the honest unavailable text), scroll
+    through the whole paywall collecting every visible text, and print
+    the price lines actually shown. Returns the union of texts."""
+    seen = []
+    deadline = time.time() + 75
+    while time.time() < deadline:
+        ts = texts()
+        if any(PRICE_RE.search(t) for t in ts) or \
+                any("Plans are not available" in t for t in ts):
+            break
+        time.sleep(3)
+    shot(f"{shot_prefix}a")
+    for i in range(4):
+        for t in texts():
+            if t not in seen:
+                seen.append(t)
+        swipe_up()
+        shot(f"{shot_prefix}{chr(98 + i)}")
+    for t in texts():
+        if t not in seen:
+            seen.append(t)
+    prices = [t for t in seen if PRICE_RE.search(t)]
+    plans = [t for t in seen if any(k in t for k in
+             ("Weekly", "Monthly", "Yearly", "Lifetime"))]
+    print(f"{label}_PLANS {plans}", flush=True)
+    print(f"{label}_PRICES {prices}", flush=True)
+    print(f"{label}_UNAVAILABLE "
+          f"{any('Plans are not available' in t for t in seen)}", flush=True)
+    print(f"{label}_TEXTS {seen}", flush=True)
+    return seen
+
+
+def dismiss_fullscreen_ad_if_any(step):
+    """An interstitial/app-open may appear after returning from a share
+    sheet or ad. Close it if the app's own screens are not visible."""
+    ts = texts()
+    if any("Safe to spend today" in t or "Settings" in t or
+           "Month report" in t or "Locked lesson" in t for t in ts):
+        return
+    print(f"note {step}: possible fullscreen ad, texts={ts[:12]}", flush=True)
+    for _ in range(10):
+        pos = find("Close", timeout=2)
+        if pos:
+            tap(*pos)
+        else:
+            tap(1020, 90)
+            back()
+        ts = texts()
+        if any("Safe to spend today" in t or "Settings" in t for t in ts):
+            print(f"ok {step}: fullscreen ad closed", flush=True)
+            return
+        time.sleep(2)
+
+
 def main():
-    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1", check=False)
-    adb("shell", "am", "force-stop", "com.google.android.apps.nexuslauncher", check=False)
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1",
+        check=False)
     adb("install", "-r", "build/app/outputs/flutter-apk/app-release.apk")
     adb("shell", "pm", "clear", PKG)
+    dump = adb("shell", "dumpsys", "package", PKG, check=False)
+    for line in dump.splitlines():
+        if "versionName" in line or "versionCode" in line:
+            print("APK", line.strip(), flush=True)
     adb("logcat", "-c", check=False)
     adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity")
     time.sleep(5)
-    shot("01-onboarding")
-    expect("Plan from payday to payday", "onboarding")
-    tap_text("Start planning", "onboarding-start")
-    shot("02-paywall")
-    expect("Budget Planner Pro", "paywall")
-    expect("Continue free", "paywall-free")
-    tap_text("Continue free", "paywall-dismiss")
-    shot("03-home")
-    expect("Left this period", "home")
-    tap_text("Course", "course-tab")
-    shot("04-course")
-    expect("4 of 12 lessons are free", "free-counter")
-    tap_text("A closed budget example", "free-lesson")
-    shot("05-free-lesson")
-    expect("Show answer", "free-lesson-open")
-    adb("shell", "input", "keyevent", "4")  # back
-    time.sleep(2)
-    # Scroll to lesson 5 and open it: it must show the lock, not content.
+
+    # Onboarding, one step per page.
+    shot("01-onboarding-step1")
+    expect("Know what you can spend today", "onboarding-step1")
+    tap_text("Next", "onboarding-next1")
+    shot("02-onboarding-step2")
+    expect("Your payday and currency", "onboarding-step2")
+    tap_text("Next", "onboarding-next2")
+    shot("03-onboarding-step3")
+    expect("You are ready", "onboarding-step3")
+    tap_text("Start", "onboarding-start")
+
+    # First paywall, then close X -> welcome discount paywall.
+    expect("Budget Planner Pro", "paywall-first")
+    collect_paywall("PAYWALL_FIRST", "04-paywall-first-")
+    tap_close_x("paywall-first-close-x")
+    expect("Welcome offer", "paywall-welcome")
+    welcome = collect_paywall("PAYWALL_WELCOME", "05-paywall-welcome-")
+    print("WELCOME_YEARLY_DISCOUNT_PLAN "
+          f"{any('welcome price' in t and 'Yearly' in t for t in welcome)}",
+          flush=True)
+    print("WELCOME_LIFETIME_DISCOUNT_PLAN "
+          f"{any('welcome price' in t and 'Lifetime' in t for t in welcome)}",
+          flush=True)
+    # Close the welcome offer (Continue free button, lowest text node).
+    tap_text_scroll("Continue free", "paywall-welcome-close")
+
+    # Today home; give the banner time to load above the nav bar.
+    expect("Safe to spend today", "home")
+    shot("06-home")
+    time.sleep(15)
+    shot("06b-home-banner")
+    print("HOME_TEXTS", texts(), flush=True)
+
+    # Add an expense in two steps: amount, then category.
+    tap_text("Add an expense", "add-expense-open")
+    expect("How much?", "add-expense-amount")
+    adb("shell", "input", "text", "12.50")
+    time.sleep(1)
+    shot("07-add-expense-amount")
+    tap_text("Next", "add-expense-next")
+    expect("Which category?", "add-expense-category")
+    shot("08-add-expense-category")
+    tap_text("Food and groceries", "add-expense-save")
+    expect("Safe to spend today", "home-after-expense")
+    shot("08b-home-after-expense")
+
+    # One free savings goal.
+    tap_text_scroll("Savings goals", "goals-open")
+    expect("One goal is free", "goals-intro")
+    shot("09-goals-empty")
+    tap_text_scroll("Add a goal", "goal-add-open")
+    expect("Goal name", "goal-dialog")
+    adb("shell", "input", "text", "Trip")
+    time.sleep(1)
+    back()  # hide keyboard only; dialog stays
+    tap_text("Target amount", "goal-target-field")
+    adb("shell", "input", "text", "500")
+    time.sleep(1)
+    back()  # hide keyboard only; dialog stays
+    shot("09b-goal-dialog")
+    tap_text("Save", "goal-save")
+    expect("Trip", "goal-created")
+    shot("09c-goal-created")
+
+    # A second goal is Pro: locked message + paywall, never silent.
+    tap_text_scroll("Add a goal", "goal-second-open")
+    expect("Budget Planner Pro", "goal-second-locked-paywall")
+    shot("10-goal-second-locked")
+    tap_close_x("goal-second-paywall-close")
+    expect("Savings goals", "back-to-goals")
+    back()
+
+    # Month report and free CSV export (share sheet).
+    expect("Safe to spend today", "home-before-reports", timeout=10) \
+        if find("Safe to spend today", timeout=3) else swipe_down()
+    tap_text_scroll("Month report", "reports-open")
+    expect("Export CSV (free)", "reports-csv-button")
+    shot("11-reports")
+    tap_text_scroll("Export CSV (free)", "reports-csv-tap")
+    time.sleep(4)
+    shot("12-csv-share-sheet")
+    print("CSV_SHARE_TEXTS", texts(), flush=True)
+    back()
+    dismiss_fullscreen_ad_if_any("after-csv")
+    if find("Export CSV (free)", timeout=3):
+        back()
+
+    # Forecast is Pro-locked for a free user.
+    tap_text_scroll("Cash-flow forecast", "forecast-open")
+    expect("The forecast is part of Pro", "forecast-locked")
+    shot("13-forecast-locked")
+    back()
+
+    # Rewarded entry: visible on Today before any quota is exhausted,
+    # and on the locked lesson it opens.
     for _ in range(4):
-        if find("A year is twelve sample months", timeout=3):
+        if find("Open one more lesson free", timeout=3):
             break
-        adb("shell", "input", "swipe", "540", "1800", "540", "700", "300")
-        time.sleep(1)
-    tap_text("A year is twelve sample months", "locked-lesson")
-    shot("06-locked-lesson")
-    expect("Locked lesson", "locked")
+        swipe_down()
+    shot("14-home-rewarded-entry")
+    tap_text_scroll("Open one more lesson free", "rewarded-entry-tap")
+    expect("Locked lesson", "locked-lesson")
     expect("Watch an ad to open this lesson", "rewarded-button")
+    shot("14b-locked-lesson-rewarded")
     tap_text("Watch an ad to open this lesson", "rewarded-tap")
-    # The real rewarded unit is wired now: on the emulator Google serves
-    # a test creative through it. Either the ad opens (close it without
-    # earning; the lesson must stay locked) or no ad is available and
-    # the app says so honestly. Both pass; a silent unlock would fail.
     time.sleep(12)
-    shot("07-rewarded")
-    xml = hierarchy()
-    if "No rewarded ad is available right now" in xml:
-        print("ok rewarded: honest unavailable message, lesson locked")
-    elif "Locked lesson" in xml:
-        print("ok rewarded: still on the locked lesson")
+    shot("14c-rewarded")
+    xml_texts = texts()
+    if any("No rewarded ad is available" in t for t in xml_texts):
+        print("ok rewarded: honest unavailable message, lesson locked",
+              flush=True)
+    elif any("Locked lesson" in t for t in xml_texts):
+        print("ok rewarded: still on the locked lesson", flush=True)
     else:
-        print("rewarded ad appears open; closing it without earning")
-        # A rewarded ad ignores Back while its countdown runs and only
-        # then shows a close X (usually top-right). Poll for the locked
-        # lesson, tapping Close when labelled and the top-right corner
-        # otherwise, for up to 90 seconds. Earning the reward by
-        # watching through is also acceptable evidence the real unit
-        # served: then the lesson itself opens.
+        print("rewarded ad appears open; closing it", flush=True)
         closed = False
         for _ in range(30):
-            xml = hierarchy()
-            if "Locked lesson" in xml:
+            ts = texts()
+            if any("Locked lesson" in t for t in ts):
                 closed = True
                 break
-            if "Show answer" in xml:
-                print("ok rewarded: reward earned, lesson opened")
+            if any("Show answer" in t for t in ts):
+                print("ok rewarded: reward earned, lesson opened", flush=True)
                 closed = True
                 break
             pos = find("Close", timeout=2)
             if pos:
-                adb("shell", "input", "tap", str(pos[0]), str(pos[1]))
+                tap(*pos)
             else:
-                adb("shell", "input", "tap", "1020", "90")
-                adb("shell", "input", "keyevent", "4")
+                tap(1020, 90)
+                back()
             time.sleep(3)
-        shot("07b-after-rewarded-close")
+        shot("14d-after-rewarded-close")
         if not closed:
             raise SystemExit("FAIL rewarded-close: ad never closed")
-        if "Locked lesson" not in hierarchy():
-            # Reward was earned and the lesson opened; go back to list.
-            adb("shell", "input", "keyevent", "4")
-            time.sleep(2)
-            shot("07c-back-to-course")
-            # The course list keeps its scroll position, so the free
-            # counter may be off-screen; the tab bar is the proof.
-            tap_text("Settings", "settings-tab")
-            shot("08-settings")
-            expect("Budget Planner Pro", "settings-pro")
-            finish()
-            return
-    adb("shell", "input", "keyevent", "4")
-    time.sleep(2)
+    # Back to the tab shell.
+    for _ in range(3):
+        if find("Settings", timeout=3) and find("Today", timeout=3):
+            break
+        back()
+        dismiss_fullscreen_ad_if_any("after-rewarded")
+
+    # Settings, then Arabic RTL.
     tap_text("Settings", "settings-tab")
-    shot("08-settings")
-    expect("Budget Planner Pro", "settings-pro")
+    expect("Language", "settings")
+    shot("15-settings")
+    tap_text("العربية", "settings-arabic")
+    time.sleep(2)
+    shot("15b-settings-arabic")
+    print("ARABIC_SETTINGS_TEXTS", texts(), flush=True)
+    tap_text("اليوم", "arabic-today-tab")
+    expect("آمن للإنفاق اليوم", "arabic-home")
+    time.sleep(8)
+    shot("16-home-arabic")
+    print("ARABIC_HOME_TEXTS", texts(), flush=True)
+
     finish()
 
 
@@ -180,17 +388,17 @@ def finish():
     pid = adb("shell", "pidof", PKG, check=False).strip()
     if not pid:
         raise SystemExit("FAIL: app process is gone")
-    print(f"app running pid={pid}")
+    print(f"app running pid={pid}", flush=True)
     log = adb("logcat", "-d", check=False)
     with open(f"{OUT}/logcat.txt", "w") as f:
         f.write(log)
     if "FATAL EXCEPTION" in log or "Fatal signal" in log:
         raise SystemExit("FAIL: FATAL in logcat")
-    print("no FATAL in logcat")
+    print("no FATAL in logcat", flush=True)
     for line in log.splitlines():
         if "Billing:" in line or "AdsInit:" in line:
-            print(line.strip()[-160:])
-    print("RELEASE WALK PASS")
+            print(line.strip()[-200:], flush=True)
+    print("RELEASE WALK PASS", flush=True)
 
 
 if __name__ == "__main__":
