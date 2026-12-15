@@ -105,9 +105,16 @@ void main() {
       );
       final digits = word!.group(1);
       final asWord = word.group(2);
-      final stated = digits != null
+      // The pattern takes up to two words before the noun, so a sentence like
+      // "gives you Twelve original lessons" hands over "you Twelve". The count
+      // is the last word of what it caught; the two-word form is still tried
+      // first because Arabic counts are two words ("اثنا عشر").
+      var stated = digits != null
           ? int.parse(digits)
           : numberWords[asWord?.toLowerCase()];
+      if (stated == null && asWord != null && RegExp(r'\s').hasMatch(asWord)) {
+        stated = numberWords[asWord.split(RegExp(r'\s+')).last.toLowerCase()];
+      }
       expect(
         stated,
         isNotNull,
