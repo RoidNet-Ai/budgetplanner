@@ -36,8 +36,8 @@ IAPS = {
     "budgetplanner_lifetime_discount": ("29.99", "Pro Lifetime Welcome",
                                         "برو مدى الحياة ترحيبي"),
 }
-BENEFIT = {"en-US": "Unlimited goals, forecast, debt plans, all lessons, no ads.",
-           "ar-SA": "أهداف غير محدودة وتوقّع ومخططات سداد وكل الدروس، بلا إعلانات."}
+BENEFIT = {"en-US": "Unlimited goals, forecast, no ads.",
+           "ar-SA": "أهداف غير محدودة وتوقّع، بلا إعلانات."}
 GROUP_NAME = "Pro"
 REVIEW_NOTE = (
     "Unlocks the same Pro entitlement as the other budgetplanner "
@@ -149,7 +149,8 @@ def describe(aid):
                          .get("data") or {}).get("id"), {})
                     usa = pp.get("attributes", {}).get("customerPrice")
             print("VERIFY_SUB", a.get("productId"), a.get("state"),
-                  a.get("subscriptionPeriod"), "USA", usa,
+                  a.get("subscriptionPeriod"), "level",
+                  a.get("groupLevel"), "USA", usa,
                   "price_rows", len(prices.get("data", [])),
                   "locs", [l["attributes"].get("locale")
                            for l in locs.get("data", [])],
@@ -379,6 +380,18 @@ def products():
                 continue
             sub = data["data"]
         sid = sub["id"]
+        if pid == "budgetplanner_yearly_discount":
+            yearly = have_subs.get("budgetplanner_yearly") or {}
+            want = (yearly.get("attributes") or {}).get("groupLevel")
+            have_level = sub["attributes"].get("groupLevel")
+            print("GROUP_LEVEL", pid, "have", have_level, "yearly", want)
+            if want is not None and have_level != want:
+                st, data = http("PATCH", f"/v1/subscriptions/{sid}",
+                                {"data": {"type": "subscriptions",
+                                          "id": sid, "attributes": {
+                                              "groupLevel": want}}})
+                print("GROUP_LEVEL_PATCH", pid, st,
+                      json.dumps(data)[:200] if st >= 400 else "ok")
         if not sub["attributes"].get("reviewNote"):
             st, data = http("PATCH", f"/v1/subscriptions/{sid}", {"data": {
                 "type": "subscriptions", "id": sid,
