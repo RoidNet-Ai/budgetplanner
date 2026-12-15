@@ -1,12 +1,21 @@
-Budget Planner splits one monthly income into three buckets.
+Budget Planner splits one monthly income into three clear buckets: needs, wants and savings.
 
-Enter a net monthly income and three percents for needs, wants and savings; the planner accepts any split summing to one hundred. The sample 3,000.00 at 50, 30 and 20 reads 1,500.00, 900.00 and 600.00, with a yearly reading of twelve sample months and the rounding artifact shown when the buckets sum a hundredth off the income.
+Start with the 50/30/20 example or enter any three percentages that add up to 100. On an income of 3,000.00, a 50/30/20 split reads 1,500.00 for needs, 900.00 for wants and 600.00 for savings, with a yearly reading of twelve sample months (7,200.00 saved in the example). Amounts are shown to two decimals, and the rounding difference is shown openly when the three buckets sum a hundredth off the income.
 
-The 50, 30, 20 split is a teaching heuristic, not advice. Budget from net income, not gross. Taxes and irregular income are outside the model. Spending, recurring bills and debt payoff are inside it, entered by hand, with no bank connection. Twelve original EN+AR worked lessons. Offline, no account.
+Plan by payday, not just by calendar month:
+- See what is left this period, planned versus spent, per category
+- Track recurring monthly bills with due dates and mark them paid for the current period
+- Record spending by hand with date and category; surplus and overspending carry into the next period
+- Set paydays by day of the month or every 28 days, and see the next paydays with the bills due before each
+- Estimate debt payoff time and interest from the balance, annual rate and monthly payment you enter
+
+Learn as you go: 12 short original lessons in English and Arabic, each with a worked example and a practice question.
+
+The 50/30/20 split is a teaching heuristic, not financial advice. Budget from net (take-home) income, not gross. There is no bank connection and no account: you enter the numbers yourself, everything stays on your phone, and the app works offline in English and Arabic.
+
+Lessons 1-4 are free. Budget Planner Pro (weekly, monthly or yearly subscription, or a one-time lifetime purchase) opens all 12 lessons and removes all ads; a rewarded ad can also unlock one lesson. The planner, calculator, bills and debts stay free. Prices are shown in the app before purchase, and Restore Purchases is on the paywall.
 
 Contains ads (Google AdMob).
-
-Budget Planner Pro opens every lesson and removes all ads. The planner, calculator, bills and debts stay free.
 
 Support: info@roidnet.com
 Privacy Policy: https://roidnet.com/links/app-privacy.html
