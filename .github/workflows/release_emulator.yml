@@ -38,13 +38,18 @@ jobs:
         run: flutter build apk --release --target-platform android-x64 --dart-define=REVENUECAT_ANDROID_KEY="${REVENUECAT_ANDROID_KEY:-}" --dart-define=REVENUECAT_IOS_KEY="${REVENUECAT_IOS_KEY:-}"
       - name: Prove the real launcher icon is inside the APK
         run: |
-          python3 - <<'PY'
-          import zipfile
-          apk = 'build/app/outputs/flutter-apk/app-release.apk'
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt2" dump badging "$apk" | grep -E "^(package|application-label|application:|launchable-activity)" || true
+          icon=$("$aapt2" dump badging "$apk" | sed -n "s/.*icon='\([^']*\)'.*/\1/p" | head -1)
+          echo "APK_LAUNCHER_ICON $icon"
+          test -n "$icon"
+          python3 - "$apk" "$icon" <<'PY'
+          import sys, zipfile
+          apk, icon = sys.argv[1], sys.argv[2]
           names = zipfile.ZipFile(apk).namelist()
-          icons = [n for n in names if 'ic_launcher' in n]
-          print('APK_ICON_ENTRIES', icons)
-          assert icons, 'no launcher icon inside the APK'
+          print('APK_ICON_IN_ZIP', icon in names, 'entries', len(names))
+          assert icon in names, f'launcher icon {icon} not inside APK'
           PY
       - name: Enable KVM
         run: |
