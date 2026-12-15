@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:purchases_flutter/purchases_flutter.dart';
+import 'package:purchases_flutter/purchases_flutter.dart' hide Store;
 
 import 'config/iap_config.dart';
 import 'store.dart';
