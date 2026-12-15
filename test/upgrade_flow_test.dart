@@ -68,10 +68,10 @@ void main() {
       expect(find.byKey(const ValueKey('paywall-title')), findsOneWidget);
       expect(find.byKey(const ValueKey('paywall-unavailable')), findsOneWidget);
       // Closing it shows the welcome offer immediately.
-      await tester.scrollUntilVisible(
+      await tester.ensureVisible(
         find.byKey(const ValueKey('paywall-continue-free')),
-        200,
       );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('paywall-continue-free')));
       await tester.pumpAndSettle();
       expect(
