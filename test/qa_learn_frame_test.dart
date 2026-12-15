@@ -96,7 +96,10 @@ void main() {
     skip: Platform.environment['QA_SHOTS'] == null,
     (tester) async {
       await _loadFonts();
-      SharedPreferences.setMockInitialValues({'locale': 'ar'});
+      SharedPreferences.setMockInitialValues({
+        'locale': 'ar',
+        'is_premium': true,
+      });
       final store = await Store.open();
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;

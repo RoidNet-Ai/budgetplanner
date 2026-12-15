@@ -164,7 +164,7 @@ class _DebtsPageState extends State<DebtsPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(s.t('save')),
+            child: Text(s.t('delete')),
           ),
         ],
       ),

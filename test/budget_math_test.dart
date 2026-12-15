@@ -5,7 +5,10 @@ void main() {
   group('parseMoney', () {
     test('parses plain, comma and one-decimal inputs', () {
       expect(parseMoney('3000'), 300000);
-      expect(() => parseMoney('1,234.56'), throwsArgumentError);
+      // Grouping as the app writes it parses back (edit dialogs pre-fill it).
+      expect(parseMoney('1,234.56'), 123456);
+      expect(parseMoney('1,234'), 123400);
+      expect(() => parseMoney('12,34.56'), throwsArgumentError);
       expect(parseMoney('1234,56'), 123456);
       expect(parseMoney('7.5'), 750);
       expect(parseMoney('0.01'), 1);
@@ -77,6 +80,8 @@ void main() {
       expect(money(150000), '1500.00');
       expect(money(5), '0.05');
       expect(money(123456), '1234.56');
+      expect(money(-50), '-0.50');
+      expect(money(-150), '-1.50');
     });
   });
 }

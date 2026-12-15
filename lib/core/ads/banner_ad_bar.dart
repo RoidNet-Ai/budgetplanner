@@ -3,6 +3,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'ad_config.dart';
+import '../billing.dart';
 import 'ads_init.dart';
 
 /// The app's banner, at the bottom of the main screen.
@@ -61,8 +62,13 @@ class _BannerAdBarState extends State<BannerAdBar> {
     }
   }
 
+  void _onProChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    Billing.isPro.removeListener(_onProChanged);
     _ad?.dispose();
     super.dispose();
   }
@@ -73,12 +79,15 @@ class _BannerAdBarState extends State<BannerAdBar> {
     // Awaited, not listened for: the device run showed the flag going true
     // while the banner sat at nothing, so the banner waits on a Future.
     AdsInit.whenReady().then((_) {
-      if (mounted) _load();
+      if (mounted && !Billing.isPro.value) _load();
     });
+    Billing.isPro.addListener(_onProChanged);
   }
 
   @override
   Widget build(BuildContext context) {
+    // Every purchase removes all ads.
+    if (Billing.isPro.value) return const SizedBox.shrink();
     final ad = _ad;
     if (!_loaded || ad == null) return const SizedBox.shrink();
     return SafeArea(

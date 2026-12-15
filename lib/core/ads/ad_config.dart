@@ -36,6 +36,24 @@ class AdConfig {
   static String get bannerUnitId =>
       isIos ? iosBannerUnitId : androidBannerUnitId;
 
+  /// Rewarded / interstitial / app-open units. No real unit ids for these
+  /// placements exist in this repo yet, and Google's test ids must never
+  /// ship, so they stay empty: the rewarded unlock reports itself
+  /// unavailable and the lesson stays locked until real ids are wired in
+  /// from the app's AdMob record. Do not fill these with test ids.
+  static const String androidRewardedUnitId = '';
+  static const String iosRewardedUnitId = '';
+  static const String androidInterstitialUnitId = '';
+  static const String iosInterstitialUnitId = '';
+  static const String androidAppOpenUnitId = '';
+  static const String iosAppOpenUnitId = '';
+
+  static String get rewardedUnitId =>
+      isIos ? iosRewardedUnitId : androidRewardedUnitId;
+
+  static bool get isRewardedConfigured =>
+      !captureMode && isReal(rewardedUnitId);
+
   /// True only when every identifier this app uses is a real one.
   /// Capture builds run with ads off: a store screenshot may not carry an ad.
   /// Defaults to false, so only the screenshot job turns it on.

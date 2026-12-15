@@ -9,14 +9,14 @@ Written 14 Dec 2026. This is the answer sheet for Play Console and App Store Con
 
 ## Links the listing carries
 
-- Privacy policy URL: https://roidnet-ai.github.io/roidnet-dashboard/legal/app-privacy.html
-- Terms of use URL: https://roidnet-ai.github.io/roidnet-dashboard/legal/app-terms.html
-- Both are the RoidNet policy pages, English and Arabic on one page, written for these ten apps. The older pages on roidnet.com are no longer linked from anything here.
+- Privacy policy URL: https://roidnet.com/links/app-privacy.html
+- Terms of use URL: https://roidnet.com/links/app-terms.html
+- Both are the RoidNet policy pages, English and Arabic on one page, written for these ten apps. These are the standard RoidNet policy pages linked from the app, paywall and listings.
 
 ## Ads and purchases
 
 - Contains ads: **yes**. The app id and banner unit are in `lib/core/ads/ad_config.dart`, and the SDK starts on launch behind Google's UMP consent form.
-- In-app purchases: **no**. No billing code in this app.
+- In-app purchases: **yes**. RevenueCat (`purchases_flutter`), entitlement `pro`, products `budgetplanner_weekly/monthly/yearly/lifetime`; SDK keys injected at build time, gate fail-closed until configured.
 - Every answer below about the advertising identifier is the ads-on set. This app has no ads-off state.
 
 ## Google Play content rating (IARC questionnaire)
@@ -33,7 +33,7 @@ Every content question is "No". The app ships no user-generated content, no user
 | User-generated content, or users interacting | No |
 | Shares the user's location | No |
 | Shares personal information | No |
-| Digital purchases | No |
+| Digital purchases | Yes |
 | Contains ads | Yes |
 
 ## App Store age rating

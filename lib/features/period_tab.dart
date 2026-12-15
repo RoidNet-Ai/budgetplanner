@@ -246,10 +246,23 @@ class _PeriodTabState extends State<PeriodTab> {
         ],
       ),
     );
-    final parsed = int.tryParse(value?.trim() ?? '');
+    // Arabic-Indic digits parse too: the field shows the day in the
+    // locale's digits, so typing them back must not silently do nothing.
+    final parsed = int.tryParse(
+      (value?.trim() ?? '').split('').map((c) {
+        final i = '٠١٢٣٤٥٦٧٨٩'.indexOf(c);
+        return i >= 0 ? '$i' : c;
+      }).join(),
+    );
     if (parsed == null) return;
     setState(() => payday = clampPayday(parsed));
     await save();
+    // Keep the stored monthly schedule in step, or the frame keeps
+    // starting periods on the old day while this screen names the new one.
+    if (widget.store.paySchedule.cycle == PayCycle.monthly) {
+      await widget.store.setPaySchedule(PaySchedule.monthly(payday));
+      if (mounted) setState(() {});
+    }
   }
 
   /// The sentence about paydays in the period on screen.
@@ -312,8 +325,7 @@ class _PeriodTabState extends State<PeriodTab> {
   List<DueBill> get billsDue =>
       billsDueIn(view.start, payday, bills, frame: frame);
 
-  bool isPaid(Bill bill) =>
-      paidBills.contains(Store.paidKey(view.start, bill.id));
+  bool isPaid(Bill bill) => widget.store.isBillPaid(view.start, bill.id);
 
   Future<void> togglePaid(Bill bill) async {
     final now = !isPaid(bill);
@@ -431,7 +443,7 @@ class _PeriodTabState extends State<PeriodTab> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text(s.t('save')),
+            child: Text(s.t('delete')),
           ),
         ],
       ),
@@ -558,7 +570,7 @@ class _PeriodTabState extends State<PeriodTab> {
                     // En dash, not a hyphen: it is the mark for a range, and
                     // the bundled face carries it (checked in
                     // test/glyph_coverage_test.dart).
-                    '${_dateLabel(p.start)} \u2013 ${_dateLabel(p.end)}',
+                    '${_dateLabel(p.start)} \u2013 ${_dateLabel(addDays(p.end, -1))}',
                     style: theme.textTheme.titleMedium,
                     textAlign: TextAlign.center,
                   ),
