@@ -25,7 +25,7 @@ void main() {
 
   test('Arabic-Indic input is converted to Latin, never kept', () {
     // U+0662 U+0665 is the Arabic-Indic spelling of 25.
-    expect(S('ar').digits('\\u0662\\u0665'), '25');
+    expect(S('ar').digits('\u0662\u0665'), '25');
   });
 
   test('no Arabic string in the table carries Arabic-Indic digits', () {
