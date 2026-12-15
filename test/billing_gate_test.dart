@@ -57,8 +57,21 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('onboarding-start')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('paywall-unavailable')), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('+905510185488'), 200);
-    expect(find.text('+905510185488'), findsOneWidget);
+    // Subscription transparency on the paywall, and the phone number
+    // is never displayed as text (WhatsApp button only, in Settings).
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('paywall-manage-subscription')),
+      200,
+    );
+    expect(
+      find.byKey(const ValueKey('paywall-manage-subscription')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('paywall-subscription-terms')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('+90'), findsNothing);
     // Closing the first paywall (X here; Continue free is covered in
     // upgrade_flow_test) shows the welcome offer once.
     await tester.tap(find.byKey(const ValueKey('paywall-close')));
