@@ -3,8 +3,8 @@
 import os, math
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "store", "redesigned")
+ROOT = os.path.expanduser("~/workspace/budgetplanner-store-work/repo")
+OUT = os.path.expanduser("~/workspace/budgetplanner-store-work/out")
 FB = f"{ROOT}/assets/fonts/Almarai-Bold.ttf"
 FR = f"{ROOT}/assets/fonts/Almarai-Regular.ttf"
 
@@ -73,7 +73,7 @@ def phone(canvas,screen,cx,top,pw):
     canvas.paste(scr,(cx-pw//2+inset,top+inset),mask)
     # notch pill
     d=ImageDraw.Draw(canvas,"RGBA")
-    nw=int(pw*0.17); d.rounded_rectangle([cx-nw//2,top+inset+int(pw*0.015),cx+nw//2,top+inset+int(pw*0.05)],radius=int(pw*0.017),fill=(16,24,23,255))
+    nw=int(pw*0.13); d.rounded_rectangle([cx-nw//2,top+inset+int(pw*0.015),cx+nw//2,top+inset+int(pw*0.05)],radius=int(pw*0.017),fill=(16,24,23,255))
 
 def load(p): return Image.open(os.path.join(ROOT,p)).convert("RGB")
 def crop_frac(im,y0,y1,x0=0.0,x1=1.0):
@@ -126,8 +126,8 @@ def shot(w,h,headline,sub,screen,lang,idx):
     kick="BUDGET PLANNER" if lang=="en" else "مخطط الميزانية"
     kf=font(FB,int(40*s)); tw=d.textlength(kick,font=kf)
     cx=w//2
-    d.rounded_rectangle([cx-tw/2-34*s,64*s,cx+tw/2+34*s,140*s],radius=38*s,fill=(255,255,255,28),outline=(255,255,255,90),width=max(2,int(2*s)))
-    text(d,(cx,103*s),kick,kf,SOFT,rtl=rtl)
+    d.rounded_rectangle([cx-tw/2-34*s,64*s,cx+tw/2+34*s,140*s],radius=38*s,fill=(0,0,0,80),outline=(255,255,255,110),width=max(2,int(2*s)))
+    text(d,(cx,103*s),kick,kf,WHITE,rtl=rtl)
     text(d,(cx,215*s),headline,font(FB,int(118*s)),WHITE,anchor="ma",rtl=rtl,spacing=int(10*s))
     # headline block approx 2 lines *140
     sy=215*s+2*138*s+26*s
