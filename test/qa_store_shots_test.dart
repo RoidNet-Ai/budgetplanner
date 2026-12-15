@@ -1,12 +1,13 @@
 // Store listing screenshots at 1080 by 2160, which is 2:1, the tallest a Play
 // listing screenshot may be.
-//   QA_SHOTS=1 flutter test test/qa_store_shots_test.dart
-// Output: /downloads/bp-01-today.png ... bp-07-debts.png
+//   QA_SHOTS=1 QA_LOCALE=en QA_OUT=store/frames/capture/en \
+//     flutter test test/qa_store_shots_test.dart
+// Output: $QA_OUT/bp-01-today.png ... bp-10-settings.png
+// CI: .github/workflows/store_images.yml captures both locales, designs
+// the store sets from these real frames and commits them.
 //
 // The frames go through the real app root, so what they show is the app's own
-// theme, direction and debug-banner setting rather than a harness's. A frame
-// taken inside a test's own MaterialApp would have shown a debug banner that the
-// app never draws.
+// theme, direction and debug-banner setting rather than a harness's.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -20,8 +21,10 @@ import 'package:budgetplanner/core/debt.dart';
 import 'package:budgetplanner/core/period.dart';
 import 'package:budgetplanner/core/store.dart';
 import 'package:budgetplanner/core/strings.dart';
+import 'package:budgetplanner/features/bills_page.dart';
 import 'package:budgetplanner/features/debts_page.dart';
 import 'package:budgetplanner/features/paydays_page.dart';
+import 'package:budgetplanner/features/planner_tab.dart';
 import 'package:budgetplanner/main.dart';
 
 import 'frame_edges.dart';
@@ -40,9 +43,12 @@ Future<void> _font(String family, List<String> paths) async {
 void main() {
   testWidgets('budgetplanner store shots', (tester) async {
     if (Platform.environment['QA_SHOTS'] != '1') {
-      markTestSkipped('needs QA_SHOTS=1; the frames are taken locally');
+      markTestSkipped('needs QA_SHOTS=1; the frames are taken in CI');
       return;
     }
+    final locale = Platform.environment['QA_LOCALE'] ?? 'ar';
+    final outDir = Platform.environment['QA_OUT'] ?? '/downloads';
+    Directory(outDir).createSync(recursive: true);
     const noto = '/usr/share/fonts/truetype/noto';
     await _font('Roboto', [
       '$noto/NotoSansArabic-Regular.ttf',
@@ -56,7 +62,7 @@ void main() {
       '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
     ]);
 
-    SharedPreferences.setMockInitialValues({'locale': 'ar', 'payday': 25});
+    SharedPreferences.setMockInitialValues({'locale': locale, 'payday': 25});
     final store = await Store.open();
     await store.setCategories([
       const Category(
@@ -78,25 +84,25 @@ void main() {
         plannedCents: 30000,
       ),
     ]);
+    final now = DateTime.now();
     await store.setBills([
-      const Bill(
+      Bill(
         id: 'rent',
         nameEn: 'Rent',
         nameAr: 'الإيجار',
         categoryId: 'home',
         cents: 180000,
-        dayOfMonth: 26,
+        dayOfMonth: now.add(const Duration(days: 6)).day,
       ),
-      const Bill(
+      Bill(
         id: 'phone',
         nameEn: 'Phone',
         nameAr: 'الهاتف',
         categoryId: 'home',
         cents: 4500,
-        dayOfMonth: 5,
+        dayOfMonth: now.add(const Duration(days: 11)).day,
       ),
     ]);
-    final now = DateTime.now();
     final start = store.frame.startOf(now);
     await store.setEntries([
       Entry(
@@ -111,40 +117,41 @@ void main() {
         cents: 8400,
         date: start.add(const Duration(days: 3)),
       ),
+      Entry(id: 'e3', categoryId: 'food', cents: 4200, date: now),
     ]);
     await store.setDebts([
-      const Debt(
+      Debt(
         id: 'd1',
-        name: 'بطاقة ائتمان',
+        name: locale == 'ar' ? 'بطاقة ائتمان' : 'Credit card',
         principalCents: 120000,
         annualBps: 1200,
         paymentCents: 11000,
       ),
-      const Debt(
+      Debt(
         id: 'd2',
-        name: 'قرض سيارة',
+        name: locale == 'ar' ? 'قرض سيارة' : 'Car loan',
         principalCents: 4800000,
         annualBps: 950,
         paymentCents: 145000,
       ),
-      const Debt(
+      Debt(
         id: 'd3',
-        name: 'تقسيط هاتف',
+        name: locale == 'ar' ? 'تقسيط هاتف' : 'Phone instalments',
         principalCents: 240000,
         annualBps: 0,
         paymentCents: 20000,
       ),
     ]);
     await store.setDone({'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9', 'l10', 'l11'});
-    await store.setGoals(const [
+    await store.setGoals([
       SavingsGoal(
         id: 'trip',
-        name: 'رحلة العائلة',
+        name: locale == 'ar' ? 'رحلة العائلة' : 'Family trip',
         targetCents: 300000,
         savedCents: 185000,
       ),
     ]);
-    await store.setCurrency('SAR');
+    await store.setCurrency(locale == 'ar' ? 'SAR' : 'USD');
 
     tester.view.physicalSize = const Size(1080, 2160);
     tester.view.devicePixelRatio = 3;
@@ -157,7 +164,7 @@ void main() {
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF2E7D32)),
     );
     final key = GlobalKey();
-    final s = S('ar');
+    final s = S(locale);
 
     Future<void> shot(String name) async {
       await tester.runAsync(() async {
@@ -166,7 +173,7 @@ void main() {
                     as RenderRepaintBoundary)
                 .toImage(pixelRatio: 3);
         final data = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-        File('/downloads/bp-$name.png').writeAsBytesSync(
+        File('$outDir/bp-$name.png').writeAsBytesSync(
           data.buffer.asUint8List(),
         );
         image.dispose();
@@ -184,7 +191,17 @@ void main() {
     await shot('01-today');
 
     Future<void> tab(String label) async {
-      await tester.tap(find.text(label));
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    Future<void> push(Widget page, String name) async {
+      navigator.push(MaterialPageRoute(builder: (_) => page));
+      await tester.pumpAndSettle();
+      await alignFrameEdges(tester, label: name);
+      await shot(name);
+      await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
     }
 
@@ -206,34 +223,24 @@ void main() {
     await shot('04-reports');
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    await tab(s.t('tab_course'));
-    await alignFrameEdges(tester, label: '05-course');
-    await shot('05-course');
-
-    // The payday plan: the next four paydays and what falls due before each.
-    // It takes the slot the lesson page held, because this is the screen that
-    // makes the app different from a budget app, and a half-empty lesson page
-    // does not sell that.
-    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-    navigator.push(
-      MaterialPageRoute(
-        builder: (_) =>
-            PaydaysPage(store: store, s: s, today: DateTime.now()),
+    await push(BillsPage(store: store, s: s), '05-bills');
+    await push(
+      Scaffold(
+        appBar: AppBar(title: Text(s.t('tab_calc'))),
+        body: PlannerTab(s: s),
       ),
+      '06-calc',
     );
-    await tester.pumpAndSettle();
-    await alignFrameEdges(tester, label: '06-paydays');
-    await shot('06-paydays');
-
-    // Back home, then into the debts page the way the app opens it.
-    await tester.tap(find.byType(BackButton));
-    await tester.pumpAndSettle();
-    await tab(s.t('tab_today'));
-    navigator.push(
-      MaterialPageRoute(builder: (_) => DebtsPage(store: store, s: s)),
+    await push(
+      PaydaysPage(store: store, s: s, today: DateTime.now()),
+      '07-paydays',
     );
-    await tester.pumpAndSettle();
-    await alignFrameEdges(tester, label: '07-debts');
-    await shot('07-debts');
+    await push(DebtsPage(store: store, s: s), '08-debts');
+    await tab(s.t('tab_course'));
+    await alignFrameEdges(tester, label: '09-course');
+    await shot('09-course');
+    await tab(s.t('tab_settings'));
+    await alignFrameEdges(tester, label: '10-settings');
+    await shot('10-settings');
   });
 }
