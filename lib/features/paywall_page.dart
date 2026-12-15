@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/billing.dart';
 import '../core/config/app_config.dart';
+import '../core/config/iap_config.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 import 'learn_tab.dart' show lessonCount;
@@ -12,10 +13,21 @@ import 'learn_tab.dart' show lessonCount;
 /// packages RevenueCat returns, never from constants in this file. When
 /// billing is not configured yet it says plans are unavailable instead of
 /// showing invented prices, and the free app keeps working behind it.
+///
+/// With [welcome] true this is the one-time welcome offer shown right
+/// after the first paywall is closed: the welcome offering's products
+/// (weekly/monthly plus the discounted yearly/lifetime), never the
+/// regular yearly or lifetime under a discount title.
 class PaywallPage extends StatefulWidget {
-  const PaywallPage({super.key, required this.store, required this.s});
+  const PaywallPage({
+    super.key,
+    required this.store,
+    required this.s,
+    this.welcome = false,
+  });
   final Store store;
   final S s;
+  final bool welcome;
 
   @override
   State<PaywallPage> createState() => _PaywallPageState();
@@ -31,7 +43,11 @@ class _PaywallPageState extends State<PaywallPage> {
   @override
   void initState() {
     super.initState();
-    Billing.packages().then((value) {
+    Billing.packages(
+      offeringId: widget.welcome
+          ? IAPConfig.welcomeOfferingId
+          : IAPConfig.defaultOfferingId,
+    ).then((value) {
       if (mounted) {
         setState(() {
           packages = value;
@@ -39,6 +55,23 @@ class _PaywallPageState extends State<PaywallPage> {
         });
       }
     });
+  }
+
+  /// A plan name in the app's language, from the product id. The store
+  /// title is the fallback for an id this build does not know.
+  String planName(Package package) {
+    final id = package.storeProduct.identifier;
+    if (id.startsWith(IAPConfig.yearlyDiscountId)) {
+      return s.t('plan_yearly_welcome');
+    }
+    if (id.startsWith(IAPConfig.lifetimeDiscountId)) {
+      return s.t('plan_lifetime_welcome');
+    }
+    if (id.startsWith(IAPConfig.weeklyId)) return s.t('plan_weekly');
+    if (id.startsWith(IAPConfig.monthlyId)) return s.t('plan_monthly');
+    if (id.startsWith(IAPConfig.yearlyId)) return s.t('plan_yearly');
+    if (id.startsWith(IAPConfig.lifetimeId)) return s.t('plan_lifetime');
+    return package.storeProduct.title;
   }
 
   Future<void> _buy(Package package) async {
@@ -79,7 +112,12 @@ class _PaywallPageState extends State<PaywallPage> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(s.t('paywall_title')),
+        title: Text(
+          s.t(widget.welcome ? 'paywall_welcome_title' : 'paywall_title'),
+          key: ValueKey(
+            widget.welcome ? 'paywall-welcome-title' : 'paywall-title',
+          ),
+        ),
         leading: IconButton(
           key: const ValueKey('paywall-close'),
           icon: const Icon(Icons.close),
@@ -91,16 +129,21 @@ class _PaywallPageState extends State<PaywallPage> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            Text(s.t('paywall_body'), style: theme.textTheme.bodyLarge),
+            Text(
+              s.t(widget.welcome ? 'paywall_welcome_body' : 'paywall_body'),
+              style: theme.textTheme.bodyLarge,
+            ),
             const SizedBox(height: 16),
             for (final benefit in [
+              s.t('paywall_benefit_goals'),
+              s.t('paywall_benefit_forecast'),
               s.f('paywall_benefit_lessons', {'total': lessonCount}),
               s.t('paywall_benefit_ads'),
               s.t('paywall_benefit_core'),
             ])
               ListTile(
                 leading: const Icon(Icons.check_circle_outline),
-                title: Text(benefit),
+                title: Text(benefit, style: theme.textTheme.bodyLarge),
                 dense: true,
               ),
             const SizedBox(height: 16),
@@ -110,17 +153,23 @@ class _PaywallPageState extends State<PaywallPage> {
               Text(
                 s.t('paywall_unavailable'),
                 key: const ValueKey('paywall-unavailable'),
-                style: theme.textTheme.bodyMedium,
+                style: theme.textTheme.bodyLarge,
               )
             else
               for (final package in packages)
                 Card(
                   child: ListTile(
-                    title: Text(package.storeProduct.title),
+                    key: ValueKey(
+                      'paywall-plan-${package.storeProduct.identifier}',
+                    ),
+                    title: Text(
+                      planName(package),
+                      style: theme.textTheme.titleMedium,
+                    ),
                     subtitle: Text(package.storeProduct.description),
                     trailing: Text(
                       package.storeProduct.priceString,
-                      style: theme.textTheme.titleMedium,
+                      style: theme.textTheme.titleLarge,
                     ),
                     onTap: busy ? null : () => _buy(package),
                   ),
@@ -154,7 +203,7 @@ class _PaywallPageState extends State<PaywallPage> {
             Text(
               AppConfig.contactPhone,
               textDirection: TextDirection.ltr,
-              style: theme.textTheme.bodySmall,
+              style: theme.textTheme.bodyMedium,
             ),
           ],
         ),

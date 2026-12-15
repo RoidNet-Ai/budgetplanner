@@ -41,6 +41,36 @@ class SettingsTab extends StatelessWidget {
           ],
         ),
         const Divider(height: 32),
+        Text(s.t('currency_label'), style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final c in const [
+              'USD',
+              'EUR',
+              'SAR',
+              'AED',
+              'QAR',
+              'KWD',
+              'EGP',
+              'IQD',
+              'JOD',
+              'TRY',
+              'GBP',
+            ])
+              ChoiceChip(
+                label: Text(c),
+                selected: store.currency == c,
+                onSelected: (_) async {
+                  await store.setCurrency(c);
+                  onChanged();
+                },
+              ),
+          ],
+        ),
+        const Divider(height: 32),
         ValueListenableBuilder<bool>(
           valueListenable: Billing.isPro,
           builder: (context, pro, _) => ListTile(

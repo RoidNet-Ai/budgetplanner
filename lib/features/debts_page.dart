@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/billing.dart';
 import '../core/budget_math.dart';
+import '../core/insights.dart';
 import '../core/debt.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
+import 'paywall_page.dart';
 
 /// The debts the person is paying off, and what the interest costs.
 ///
@@ -23,6 +26,7 @@ class DebtsPage extends StatefulWidget {
 
 class _DebtsPageState extends State<DebtsPage> {
   late List<Debt> debts = widget.store.debts;
+  int extraCents = 0;
 
   S get s => widget.s;
 
@@ -182,7 +186,7 @@ class _DebtsPageState extends State<DebtsPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
-            Text(s.t('debts_intro'), style: theme.textTheme.bodySmall),
+            Text(s.t('debts_intro'), style: theme.textTheme.bodyMedium),
             const SizedBox(height: 12),
             if (debts.isEmpty)
               Card(
@@ -231,7 +235,7 @@ class _DebtsPageState extends State<DebtsPage> {
                             'rate': s.money(debt.annualBps),
                             'payment': fmt(debt.paymentCents),
                           }),
-                          style: theme.textTheme.bodySmall,
+                          style: theme.textTheme.bodyMedium,
                         ),
                         const SizedBox(height: 6),
                         ..._verdict(theme, debt),
@@ -245,9 +249,93 @@ class _DebtsPageState extends State<DebtsPage> {
               icon: const Icon(Icons.add),
               label: Text(s.t('add_debt')),
             ),
+            const SizedBox(height: 20),
+            _planCard(theme),
           ],
         ),
       ),
+    );
+  }
+
+  /// Snowball against avalanche, Pro. The basic debt list above stays
+  /// free; only the multi-debt plan is gated.
+  Widget _planCard(ThemeData theme) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: Billing.isPro,
+      builder: (context, pro, _) {
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(s.t('debt_plan_title'), style: theme.textTheme.titleLarge),
+                const SizedBox(height: 6),
+                Text(s.t('debt_plan_intro'), style: theme.textTheme.bodyLarge),
+                const SizedBox(height: 12),
+                if (!pro) ...[
+                  Text(
+                    s.t('debt_plan_locked'),
+                    key: const ValueKey('debt-plan-locked'),
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const ValueKey('debt-plan-open-pro'),
+                    onPressed: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              PaywallPage(store: widget.store, s: s),
+                        ),
+                      );
+                      if (mounted) setState(() {});
+                    },
+                    child: Text(s.t('lesson_open_pro')),
+                  ),
+                ] else if (debts.length < 2)
+                  Text(
+                    s.t('debt_plan_need_two'),
+                    style: theme.textTheme.bodyLarge,
+                  )
+                else ...[
+                  _planLine(theme, DebtStrategy.snowball, 'debt_snowball'),
+                  const SizedBox(height: 10),
+                  _planLine(theme, DebtStrategy.avalanche, 'debt_avalanche'),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _planLine(ThemeData theme, DebtStrategy strategy, String labelKey) {
+    final plan = debtPlan(debts, strategy: strategy, extraCents: extraCents);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(s.t(labelKey), style: theme.textTheme.titleMedium),
+        Text(
+          plan.neverClears
+              ? s.f('debt_never_clears', {
+                  'interest': fmt(
+                    debts.fold(
+                      0,
+                      (sum, d) =>
+                          sum + monthlyInterest(d.principalCents, d.annualBps),
+                    ),
+                  ),
+                })
+              : s.f('debt_plan_line', {
+                  'months': monthsLine(plan.months),
+                  'interest': fmt(plan.interestCents),
+                }),
+          key: ValueKey('debt-plan-${strategy.name}'),
+          style: theme.textTheme.bodyLarge,
+        ),
+      ],
     );
   }
 
@@ -276,3 +364,4 @@ class _DebtsPageState extends State<DebtsPage> {
     ];
   }
 }
+

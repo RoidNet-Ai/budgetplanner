@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:budgetplanner/core/period.dart';
 import 'package:budgetplanner/core/store.dart';
 import 'package:budgetplanner/core/strings.dart';
-import 'package:budgetplanner/features/period_tab.dart';
+import 'package:budgetplanner/features/bills_page.dart';
 
 /// The bills card as a person meets it: the add dialog, the paid tick, and the
 /// still-to-pay total moving with the tick.
@@ -25,7 +25,7 @@ void main() {
       MaterialApp(
         home: Directionality(
           textDirection: TextDirection.rtl,
-          child: Scaffold(body: PeriodTab(store: store, s: S('ar'))),
+          child: BillsPage(store: store, s: S('ar')),
         ),
       ),
     );

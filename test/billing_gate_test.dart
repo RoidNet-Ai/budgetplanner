@@ -43,20 +43,28 @@ void main() {
     expect(lessonOpen(store, 12), isTrue);
   });
 
-  testWidgets('onboarding once, then paywall once, then home', (tester) async {
+  testWidgets('onboarding once, paywall then welcome once, then home', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final store = await Store.open();
     await tester.pumpWidget(BudgetPlanner(store: store, firstRunFlow: true));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('onboarding-title')), findsOneWidget);
     expect(find.byKey(const ValueKey('paywall-close')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('onboarding-next')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('onboarding-skip')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('onboarding-start')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('paywall-unavailable')), findsOneWidget);
     expect(find.text('+905510185488'), findsOneWidget);
+    // Closing the first paywall shows the welcome offer once.
     await tester.tap(find.byKey(const ValueKey('paywall-continue-free')));
     await tester.pumpAndSettle();
-    expect(find.text('Period'), findsOneWidget);
+    expect(find.byKey(const ValueKey('paywall-welcome-title')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('paywall-continue-free')));
+    await tester.pumpAndSettle();
+    expect(find.text('Today'), findsWidgets);
     expect(store.onboardingSeen, isTrue);
     expect(store.paywallShown, isTrue);
     // Second launch: no onboarding, no automatic paywall.
@@ -65,7 +73,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('onboarding-title')), findsNothing);
     expect(find.byKey(const ValueKey('paywall-close')), findsNothing);
-    expect(find.text('Period'), findsOneWidget);
+    expect(find.text('Today'), findsWidgets);
   });
 
   testWidgets('locked lesson shows lock and rewarded button, not content',

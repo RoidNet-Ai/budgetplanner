@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ads/ad_config.dart';
+import 'daily_budget.dart';
+import 'debt.dart';
 import 'period.dart';
 import 'store.dart';
 
@@ -29,6 +31,8 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
   // Store frames show the app in use, not its first-run flow.
   await prefs.setBool('onboardingSeen', true);
   await prefs.setBool('paywallShown', true);
+  await prefs.setBool('welcomePaywallShown', true);
+  await prefs.setString('currency', captureLocale == 'ar' ? 'SAR' : 'USD');
 
   const planned = <String, int>{
     'home': 120000,
@@ -72,7 +76,58 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
     e('c17', 'debt', 18000, 1),
     e('c18', 'saving', 15000, 12),
     e('c19', 'saving', 15000, 1),
+    e('c20', 'food', 3250, 0),
   ];
   await prefs.setString('entries', jsonEncode([for (final x in entries) x.toJson()]));
+
+  // Bills, a goal and debts, so the daily home, goals and forecast frames
+  // show the app in use rather than empty states. Bill days are relative
+  // to today so the next bill is always still ahead in the frame.
+  final bills = [
+    Bill(
+      id: 'rent',
+      nameEn: 'Rent',
+      nameAr: 'الإيجار',
+      categoryId: 'home',
+      cents: 95000,
+      dayOfMonth: now.add(const Duration(days: 6)).day,
+    ),
+    Bill(
+      id: 'phone',
+      nameEn: 'Phone',
+      nameAr: 'الهاتف',
+      categoryId: 'home',
+      cents: 21500,
+      dayOfMonth: now.add(const Duration(days: 11)).day,
+    ),
+  ];
+  await prefs.setString('bills', jsonEncode([for (final b in bills) b.toJson()]));
+  final goals = [
+    SavingsGoal(
+      id: 'trip',
+      name: captureLocale == 'ar' ? 'رحلة العائلة' : 'Family trip',
+      targetCents: 300000,
+      savedCents: 185000,
+    ),
+  ];
+  await prefs.setString('goals', jsonEncode([for (final g in goals) g.toJson()]));
+  final debts = [
+    const Debt(
+      id: 'card',
+      name: 'Card',
+      principalCents: 120000,
+      annualBps: 1200,
+      paymentCents: 11000,
+    ),
+    const Debt(
+      id: 'phone-loan',
+      name: 'Phone instalment',
+      principalCents: 60000,
+      annualBps: 0,
+      paymentCents: 10000,
+    ),
+  ];
+  await prefs.setString('debts', jsonEncode([for (final d in debts) d.toJson()]));
+  await prefs.setInt('expectedIncome', 420000);
   await prefs.setBool('capture_seeded', true);
 }

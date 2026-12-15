@@ -69,14 +69,27 @@ class _BudgetPlannerState extends State<BudgetPlanner> {
     if (!mounted) return;
     setState(() => _onboardingDone = true);
     // The paywall is offered once, after onboarding, never during it and
-    // never to a subscriber.
+    // never to a subscriber. Closing it (X or Continue free) shows the
+    // one-time welcome offer immediately; closing that goes home. A
+    // purchase or restore at either step skips the rest. Both flags are
+    // set before showing, so the pair can never repeat.
     if (!store.paywallShown && !Billing.isPro.value && !_paywallOffered) {
       _paywallOffered = true;
       await store.setPaywallShown();
       if (!mounted) return;
-      await _navigatorKey.currentState?.push(
+      final bought = await _navigatorKey.currentState?.push<bool>(
         MaterialPageRoute(
           builder: (_) => PaywallPage(store: store, s: S(store.locale)),
+        ),
+      );
+      if (!mounted || bought == true || Billing.isPro.value) return;
+      if (store.welcomePaywallShown) return;
+      await store.setWelcomePaywallShown();
+      if (!mounted) return;
+      await _navigatorKey.currentState?.push<bool>(
+        MaterialPageRoute(
+          builder: (_) =>
+              PaywallPage(store: store, s: S(store.locale), welcome: true),
         ),
       );
     }
@@ -95,6 +108,9 @@ class _BudgetPlannerState extends State<BudgetPlanner> {
             ThemeData(
               useMaterial3: true,
               colorScheme: ColorScheme.fromSeed(seedColor: AppConfig.seed),
+              textTheme: _textTheme,
+              filledButtonTheme: _filledButtons,
+              outlinedButtonTheme: _outlinedButtons,
               // The app draws with a face it carries, not with whatever the
               // device falls back to: a system face that lacks a glyph the app's
               // own copy emits shows the reader a box. Arabic in the Arabic
@@ -109,6 +125,9 @@ class _BudgetPlannerState extends State<BudgetPlanner> {
             seedColor: AppConfig.seed,
             brightness: Brightness.dark,
           ),
+          textTheme: _textTheme,
+          filledButtonTheme: _filledButtons,
+          outlinedButtonTheme: _outlinedButtons,
           fontFamily: s.rtl ? 'Almarai' : 'Noto Sans',
           fontFamilyFallback: const ['Almarai', 'Noto Sans'],
         ),
@@ -129,9 +148,38 @@ class _BudgetPlannerState extends State<BudgetPlanner> {
           child: child!,
         ),
         home: _showOnboarding
-            ? OnboardingPage(s: s, onDone: _finishOnboarding)
+            ? OnboardingPage(s: s, onDone: _finishOnboarding, store: store)
             : HomePage(store: store),
       );
     },
   );
 }
+
+/// One central type scale for the whole app: large, bold, readable at a
+/// glance in English and Arabic. Screens pick from this scale instead of
+/// shrinking text to fit more on a page.
+const _textTheme = TextTheme(
+  displaySmall: TextStyle(fontSize: 40, fontWeight: FontWeight.w800),
+  headlineMedium: TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
+  headlineSmall: TextStyle(fontSize: 25, fontWeight: FontWeight.w700),
+  titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+  titleMedium: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+  titleSmall: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+  bodyLarge: TextStyle(fontSize: 18, height: 1.45),
+  bodyMedium: TextStyle(fontSize: 16, height: 1.45),
+  bodySmall: TextStyle(fontSize: 14, height: 1.4),
+  labelLarge: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+);
+
+const _buttonStyle = ButtonStyle(
+  minimumSize: WidgetStatePropertyAll(Size(0, 58)),
+  textStyle: WidgetStatePropertyAll(
+    TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+  ),
+  padding: WidgetStatePropertyAll(
+    EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+  ),
+);
+
+const _filledButtons = FilledButtonThemeData(style: _buttonStyle);
+const _outlinedButtons = OutlinedButtonThemeData(style: _buttonStyle);

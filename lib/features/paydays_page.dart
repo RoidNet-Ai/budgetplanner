@@ -165,7 +165,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
-            Text(s.t('paydays_view_intro'), style: theme.textTheme.bodySmall),
+            Text(s.t('paydays_view_intro'), style: theme.textTheme.bodyMedium),
             const SizedBox(height: 12),
             scheduleCard(theme),
             const SizedBox(height: 12),
@@ -246,7 +246,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
                           child: Text(
                             '${s.t('payday_bonus_plan')} '
                             '${s.money(amounts[Store.bonusKey(days[i])]!)}',
-                            style: theme.textTheme.bodySmall,
+                            style: theme.textTheme.bodyMedium,
                           ),
                         ),
                       const SizedBox(height: 4),
@@ -284,7 +284,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
           children: [
             Text(s.t('pay_schedule_title'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
-            Text(s.t('pay_schedule_intro'), style: theme.textTheme.bodySmall),
+            Text(s.t('pay_schedule_intro'), style: theme.textTheme.bodyMedium),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -383,7 +383,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
           );
     final due = billsBetween(days[i], next, bills);
     if (due.isEmpty) {
-      return [Text(s.t('gap_bills_none'), style: theme.textTheme.bodySmall)];
+      return [Text(s.t('gap_bills_none'), style: theme.textTheme.bodyMedium)];
     }
     final total = due.fold<int>(0, (sum, d) => sum + d.bill.cents);
     return [
@@ -409,7 +409,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
       Row(
         children: [
           Expanded(
-            child: Text(s.t('gap_total'), style: theme.textTheme.bodySmall),
+            child: Text(s.t('gap_total'), style: theme.textTheme.bodyMedium),
           ),
           Directionality(
             textDirection: TextDirection.ltr,

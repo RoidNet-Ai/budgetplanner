@@ -72,14 +72,26 @@ class Billing {
     await store.setCachedPro(active);
   }
 
-  /// Packages of the current offering, in product-id order. Empty when
-  /// billing is unconfigured or the store has nothing to sell yet; the
-  /// paywall says so instead of inventing prices.
-  static Future<List<Package>> packages() async {
+  /// Packages of one offering ([IAPConfig.defaultOfferingId] or
+  /// [IAPConfig.welcomeOfferingId]), in product-id order, filtered to the
+  /// ids that offering is allowed to sell. Empty when billing is
+  /// unconfigured, the offering does not exist yet, or the store has
+  /// nothing to sell; the paywall says so instead of inventing prices.
+  /// The welcome offering never falls back to the current one: showing
+  /// the regular yearly price under a welcome title would be a fake
+  /// discount.
+  static Future<List<Package>> packages({
+    String offeringId = IAPConfig.defaultOfferingId,
+  }) async {
     if (!configured) return const [];
     try {
       final offerings = await Purchases.getOfferings();
-      final available = offerings.current?.availablePackages ?? const [];
+      final offering =
+          offerings.all[offeringId] ??
+          (offeringId == IAPConfig.defaultOfferingId
+              ? offerings.current
+              : null);
+      final available = offering?.availablePackages ?? const [];
       // Play subscription identifiers arrive as subscriptionId:basePlanId
       // through RevenueCat; Apple identifiers are the plain product id.
       Package? match(String id) {
@@ -91,7 +103,7 @@ class Billing {
       }
 
       return [
-        for (final id in IAPConfig.productIds)
+        for (final id in IAPConfig.productIdsFor(offeringId))
           if (match(id) != null) match(id)!,
       ];
     } catch (e) {
