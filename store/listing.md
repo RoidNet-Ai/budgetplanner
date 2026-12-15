@@ -60,3 +60,22 @@ The UI, the lessons and the store copy are in English and Arabic.
 ## Ads
 
 The app carries a live Google AdMob banner. The app id and the banner unit are in `lib/core/ads/ad_config.dart`, and the SDK starts on launch behind Google's UMP consent form. The Play "contains ads" answer and every data-safety and App Privacy answer about the advertising identifier are the ads-on set, recorded in `docs/store/store-forms.md`.
+
+## 2026-12-15 upgrade (1.0.1+4) — supersedes the copy above where they differ
+
+Daily budget tool: Today safe-to-spend, two-step expense entry, goals
+(1 free), month report + free CSV, Pro forecast + snowball/avalanche
+debt plans, 12 lessons (4 free). Six products everywhere:
+weekly $2.99 / monthly $4.99 / yearly $24.99 / lifetime $49.99, plus
+welcome yearly_discount $14.99 and lifetime_discount $29.99 shown once
+after the first paywall is closed. Play: 4 subscriptions ACTIVE;
+lifetime + lifetime_discount blocked by Play 400 billing permission
+until a build declaring BILLING is uploaded, then rerun
+store_tool play products. Apple: all 6 READY_TO_SUBMIT (yearly_discount
+in Pro group 22709473 at yearly's level 3). RevenueCat projabd73575:
+12 products, default = originals, welcome = weekly/monthly +
+yearly_discount/lifetime_discount. Listings, subtitles, keywords
+(99/99), promo and review notes updated en/ar with EULA footer;
+screenshots recaptured from the 1.0.1 UI (store_images.yml) and
+uploaded: Apple 10/10 COMPLETE en-US/ar-SA x 6.7/6.1, header+search
+placed, Play 8/8 + feature + icon per language.
