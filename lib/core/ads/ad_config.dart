@@ -19,10 +19,28 @@ class AdConfig {
   static const String androidAppId = 'ca-app-pub-1953373847953177~5160264547';
   static const String iosAppId = 'ca-app-pub-1953373847953177~1787674949';
 
-  /// The Banner unit of each record. Only the Banner placement is used.
+  /// Every unit of each record, read live from AdMob on 2026-12-15:
+  /// Android app ~5160264547 and iOS app ~1787674949, each with Banner,
+  /// Interstitial, Rewarded, Native and App Open units. All five
+  /// placements are wired; Pro removes every one of them.
   static const String androidBannerUnitId =
       'ca-app-pub-1953373847953177/5675269865';
   static const String iosBannerUnitId = 'ca-app-pub-1953373847953177/8907937863';
+  static const String androidInterstitialUnitId =
+      'ca-app-pub-1953373847953177/6550861120';
+  static const String iosInterstitialUnitId =
+      'ca-app-pub-1953373847953177/3759552965';
+  static const String androidRewardedUnitId =
+      'ca-app-pub-1953373847953177/4750694296';
+  static const String iosRewardedUnitId =
+      'ca-app-pub-1953373847953177/9811449285';
+  static const String androidNativeUnitId =
+      'ca-app-pub-1953373847953177/5237779458';
+  static const String iosNativeUnitId = 'ca-app-pub-1953373847953177/7969939913';
+  static const String androidAppOpenUnitId =
+      'ca-app-pub-1953373847953177/3847182875';
+  static const String iosAppOpenUnitId =
+      'ca-app-pub-1953373847953177/3655611187';
 
   /// Ads are non-personalised on iOS, always: no tracking permission is asked
   /// for and no advertising identifier is used, so the app needs no prompt and
@@ -36,23 +54,35 @@ class AdConfig {
   static String get bannerUnitId =>
       isIos ? iosBannerUnitId : androidBannerUnitId;
 
-  /// Rewarded / interstitial / app-open units. No real unit ids for these
-  /// placements exist in this repo yet, and Google's test ids must never
-  /// ship, so they stay empty: the rewarded unlock reports itself
-  /// unavailable and the lesson stays locked until real ids are wired in
-  /// from the app's AdMob record. Do not fill these with test ids.
-  static const String androidRewardedUnitId = '';
-  static const String iosRewardedUnitId = '';
-  static const String androidInterstitialUnitId = '';
-  static const String iosInterstitialUnitId = '';
-  static const String androidAppOpenUnitId = '';
-  static const String iosAppOpenUnitId = '';
-
   static String get rewardedUnitId =>
       isIos ? iosRewardedUnitId : androidRewardedUnitId;
 
+  static String get interstitialUnitId =>
+      isIos ? iosInterstitialUnitId : androidInterstitialUnitId;
+
+  static String get nativeUnitId =>
+      isIos ? iosNativeUnitId : androidNativeUnitId;
+
+  static String get appOpenUnitId =>
+      isIos ? iosAppOpenUnitId : androidAppOpenUnitId;
+
   static bool get isRewardedConfigured =>
       !captureMode && isReal(rewardedUnitId);
+
+  /// Every unit on both platforms is a real one. The wiring test asserts
+  /// this so a placement can never silently fall back to empty/test ids.
+  static bool get allUnitsReal => [
+        androidBannerUnitId,
+        iosBannerUnitId,
+        androidInterstitialUnitId,
+        iosInterstitialUnitId,
+        androidRewardedUnitId,
+        iosRewardedUnitId,
+        androidNativeUnitId,
+        iosNativeUnitId,
+        androidAppOpenUnitId,
+        iosAppOpenUnitId,
+      ].every(isReal);
 
   /// True only when every identifier this app uses is a real one.
   /// Capture builds run with ads off: a store screenshot may not carry an ad.

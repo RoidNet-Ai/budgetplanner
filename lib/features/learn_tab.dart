@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/ads/ad_config.dart';
 import '../core/ads/ads_init.dart';
+import '../core/ads/full_screen_ads.dart';
+import '../core/ads/native_ad_card.dart';
 import '../core/billing.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
@@ -68,7 +70,7 @@ class _LearnTabState extends State<LearnTab> {
           style: theme.textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
-        for (var i = 1; i <= lessonCount; i++)
+        for (var i = 1; i <= lessonCount; i++) ...[
           Card(
             child: ListTile(
               key: ValueKey('lesson-$i'),
@@ -90,6 +92,10 @@ class _LearnTabState extends State<LearnTab> {
               },
             ),
           ),
+          // The native placement sits at the free/locked boundary and
+          // collapses to nothing until an ad loads; Pro removes it.
+          if (i == freeLessonCount) const NativeAdCard(),
+        ],
       ],
     );
   }
@@ -125,6 +131,8 @@ class _LessonPageState extends State<LessonPage> {
   Future<void> next() async {
     final done = {...widget.store.done, 'l${widget.number}'};
     await widget.store.setDone(done);
+    // A natural break: at most every third completion, never for Pro.
+    FullScreenAds.instance.lessonCompleted();
     if (!mounted) return;
     if (isLast) {
       Navigator.of(context).pop();
@@ -139,9 +147,11 @@ class _LessonPageState extends State<LessonPage> {
   }
 
   Future<void> watchRewarded() async {
-    // No real rewarded unit id is wired yet (see AdConfig): say so and
-    // keep the lesson locked rather than fake a reward or ship test ids.
+    // The real rewarded unit is wired in AdConfig. If ads are not ready
+    // (no consent, no fill, offline), say so honestly and keep the
+    // lesson locked rather than fake a reward.
     if (!AdConfig.isRewardedConfigured || !AdsInit.adsReady.value) {
+      debugPrint('${AdsInit.logTag}: rewarded unavailable (not ready)');
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(s.t('lesson_rewarded_unavailable'))),
       );
@@ -152,6 +162,8 @@ class _LessonPageState extends State<LessonPage> {
       request: AdRequest(nonPersonalizedAds: AdConfig.nonPersonalized),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
+          debugPrint('${AdsInit.logTag}: rewarded loaded');
+          FullScreenAds.instance.noteRewardedShown();
           ad.fullScreenContentCallback = FullScreenContentCallback(
             onAdDismissedFullScreenContent: (ad) => ad.dispose(),
             onAdFailedToShowFullScreenContent: (ad, error) => ad.dispose(),
@@ -164,6 +176,9 @@ class _LessonPageState extends State<LessonPage> {
           );
         },
         onAdFailedToLoad: (error) {
+          debugPrint(
+            '${AdsInit.logTag}: rewarded ${error.code} ${error.message}',
+          );
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(s.t('lesson_rewarded_unavailable'))),

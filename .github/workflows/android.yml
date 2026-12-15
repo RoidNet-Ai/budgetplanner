@@ -79,7 +79,12 @@ jobs:
             echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"
           } > android/key.properties
           keytool -list -keystore "$RUNNER_TEMP/upload-keystore.jks" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null
-      - run: flutter build appbundle --release
+      - name: Fetch RevenueCat public SDK key (masked, never printed)
+        env:
+          REVENUECAT_DEV_KEY: ${{ secrets.REVENUECAT_DEV_KEY }}
+        run: |
+          python3 tools/store/rc_tool.py sdk-keys || echo "::warning::RevenueCat SDK key fetch failed; build stays fail-closed with paid content locked"
+      - run: flutter build appbundle --release --dart-define=REVENUECAT_ANDROID_KEY="${REVENUECAT_ANDROID_KEY:-}" --dart-define=REVENUECAT_IOS_KEY="${REVENUECAT_IOS_KEY:-}"
       - name: Prove the bundle is signed with the release key
         run: |
           bundle=build/app/outputs/bundle/release/app-release.aab

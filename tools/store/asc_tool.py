@@ -1,0 +1,424 @@
+#!/usr/bin/env python3
+"""App Store Connect products for budgetplanner via the ASC API.
+
+Modes: state | products | verify
+Products only: listings/screenshots belong to the store-assets lane and
+are never touched here, and nothing is submitted for review. Auth:
+ASC_KEY_P8 + ASC_KEY_ID + ASC_ISSUER_ID from env, never printed. One US
+base price per product; Apple equalises the other territories.
+Pricing: weekly $2.99, monthly $4.99, yearly $24.99, lifetime $49.99.
+"""
+import base64
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+BUNDLE = "com.roidnet.budgetplanner"
+BASE = "https://api.appstoreconnect.apple.com"
+SUBS = {
+    "budgetplanner_weekly": ("ONE_WEEK", "2.99", "Pro Weekly", "برو أسبوعي"),
+    "budgetplanner_monthly": ("ONE_MONTH", "4.99", "Pro Monthly",
+                              "برو شهري"),
+    "budgetplanner_yearly": ("ONE_YEAR", "24.99", "Pro Yearly",
+                             "برو سنوي"),
+}
+IAPS = {
+    "budgetplanner_lifetime": ("49.99", "Pro Lifetime", "برو مدى الحياة"),
+}
+BENEFIT = {"en-US": "All 12 budgeting lessons open, every ad removed.",
+           "ar-SA": "دروس الميزانية الاثنا عشر كلها مفتوحة، مع إزالة كل الإعلانات."}
+GROUP_NAME = "Pro"
+REVIEW_NOTE = (
+    "Unlocks the same Pro entitlement as the other budgetplanner "
+    "products: all 12 budgeting lessons open (4 are free) and every ad "
+    "removed. No account needed; the paywall is in Settings and on any "
+    "locked lesson. RevenueCat validates purchases.")
+
+
+def b64url(data):
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
+
+
+def token():
+    key = os.environ.get("ASC_KEY_P8", "").strip()
+    kid = os.environ.get("ASC_KEY_ID", "").strip()
+    iss = os.environ.get("ASC_ISSUER_ID", "").strip()
+    if not (key and kid and iss):
+        print("RESULT missing_secrets",
+              [n for n, v in [("ASC_KEY_P8", key), ("ASC_KEY_ID", kid),
+                              ("ASC_ISSUER_ID", iss)] if not v])
+        sys.exit(1)
+    if "BEGIN" not in key:
+        key = ("-----BEGIN PRIVATE KEY-----\n" + key +
+               "\n-----END PRIVATE KEY-----\n")
+    now = int(time.time())
+    header = b64url(json.dumps({"alg": "ES256", "kid": kid,
+                                "typ": "JWT"}).encode())
+    claim = b64url(json.dumps({
+        "iss": iss, "iat": now, "exp": now + 1200,
+        "aud": "appstoreconnect-v1"}).encode())
+    signing = f"{header}.{claim}".encode()
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec, utils
+    priv = serialization.load_pem_private_key(key.encode(), password=None)
+    der = priv.sign(signing, ec.ECDSA(hashes.SHA256()))
+    r, s = utils.decode_dss_signature(der)
+    sig = r.to_bytes(32, "big") + s.to_bytes(32, "big")
+    return f"{header}.{claim}.{b64url(sig)}"
+
+
+TOKEN = None
+
+
+def http(method, path, body=None):
+    url = path if path.startswith("http") else BASE + path
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(url, data=data, method=method, headers={
+        "Authorization": f"Bearer {TOKEN}",
+        "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            payload = resp.read().decode()
+            return resp.status, json.loads(payload or "{}")
+    except urllib.error.HTTPError as e:
+        payload = e.read().decode(errors="replace")
+        try:
+            return e.code, json.loads(payload or "{}")
+        except json.JSONDecodeError:
+            return e.code, {"raw": payload[:400]}
+
+
+def app_id():
+    st, data = http("GET", f"/v1/apps?filter[bundleId]={BUNDLE}")
+    apps = data.get("data", [])
+    print("APP_LOOKUP", st, [(a["id"], a["attributes"].get("name"))
+                             for a in apps])
+    if not apps:
+        print("RESULT app_not_found")
+        sys.exit(1)
+    return apps[0]["id"]
+
+
+def describe(aid):
+    st, versions = http("GET", f"/v1/apps/{aid}/appStoreVersions?limit=10")
+    for v in versions.get("data", []):
+        a = v["attributes"]
+        print("VERSION", a.get("versionString"), a.get("appStoreState"),
+              a.get("releaseType"))
+    st, groups = http("GET", f"/v1/apps/{aid}/subscriptionGroups")
+    for g in groups.get("data", []):
+        print("GROUP", g["id"], g["attributes"].get("referenceName"))
+        st, glocs = http(
+            "GET",
+            f"/v1/subscriptionGroups/{g['id']}"
+            "/subscriptionGroupLocalizations")
+        print("GROUP_LOCS", [l["attributes"].get("locale")
+                             for l in glocs.get("data", [])])
+        st, subs = http(
+            "GET", f"/v1/subscriptionGroups/{g['id']}/subscriptions")
+        for s in subs.get("data", []):
+            a = s["attributes"]
+            st, locs = http(
+                "GET", f"/v1/subscriptions/{s['id']}"
+                "/subscriptionLocalizations")
+            st, prices = http(
+                "GET", f"/v1/subscriptions/{s['id']}/prices"
+                "?include=subscriptionPricePoint,territory&limit=200")
+            usa = None
+            points = {i["id"]: i for i in prices.get("included", [])
+                      if i["type"] == "subscriptionPricePoints"}
+            for pr in prices.get("data", []):
+                rel = pr.get("relationships", {})
+                terr = (rel.get("territory", {}).get("data") or {}).get("id")
+                if terr == "USA":
+                    pp = points.get(
+                        (rel.get("subscriptionPricePoint", {})
+                         .get("data") or {}).get("id"), {})
+                    usa = pp.get("attributes", {}).get("customerPrice")
+            print("VERIFY_SUB", a.get("productId"), a.get("state"),
+                  a.get("subscriptionPeriod"), "USA", usa,
+                  "price_rows", len(prices.get("data", [])),
+                  "locs", [l["attributes"].get("locale")
+                           for l in locs.get("data", [])],
+                  "reviewNote", bool(a.get("reviewNote")))
+    st, iaps = http("GET", f"/v2/apps/{aid}/inAppPurchases?limit=50")
+    for i in iaps.get("data", []):
+        a = i["attributes"]
+        st, locs = http(
+            "GET", f"/v2/inAppPurchases/{i['id']}"
+            "/inAppPurchaseLocalizations")
+        st, sched = http(
+            "GET", f"/v2/inAppPurchases/{i['id']}/iapPriceSchedule"
+            "?include=manualPrices")
+        usa = None
+        rows = 0
+        for inc in sched.get("included", []):
+            if inc["type"] != "inAppPurchasePrices":
+                continue
+            rows += 1
+            rel = inc.get("relationships", {})
+            pp_id = (rel.get("inAppPurchasePricePoint", {})
+                     .get("data") or {}).get("id")
+            if pp_id:
+                st2, pp = http(
+                    "GET", f"/v1/inAppPurchasePricePoints/{pp_id}"
+                    "?include=territory")
+                terr = None
+                for x in pp.get("included", []):
+                    if x["type"] == "territories":
+                        terr = x["id"]
+                if terr == "USA":
+                    usa = (pp.get("data", {}).get("attributes", {})
+                           .get("customerPrice"))
+        print("VERIFY_IAP", a.get("productId"), a.get("state"),
+              a.get("inAppPurchaseType"), "USA", usa,
+              "manual_price_rows", rows,
+              "locs", [l["attributes"].get("locale")
+                       for l in locs.get("data", [])],
+              "reviewNote", bool(a.get("reviewNote")))
+
+
+def state():
+    describe(app_id())
+    print("RESULT ok")
+
+
+def price_point(path, usd):
+    st, data = http("GET", f"{path}?filter[territory]=USA&limit=200")
+    for p in data.get("data", []):
+        if p["attributes"].get("customerPrice") == usd:
+            return p["id"]
+    print("PRICE_POINT_NOT_FOUND", path, usd, st,
+          [p["attributes"].get("customerPrice")
+           for p in data.get("data", [])][:20])
+    return None
+
+
+def products():
+    aid = app_id()
+    st, groups = http("GET", f"/v1/apps/{aid}/subscriptionGroups")
+    group = next((g for g in groups.get("data", [])
+                  if g["attributes"].get("referenceName") == GROUP_NAME),
+                 None)
+    if group is None and groups.get("data"):
+        group = groups["data"][0]
+        print("GROUP_REUSE", group["id"],
+              group["attributes"].get("referenceName"))
+    if group is None:
+        st, data = http("POST", "/v1/subscriptionGroups", {"data": {
+            "type": "subscriptionGroups",
+            "attributes": {"referenceName": GROUP_NAME},
+            "relationships": {"app": {"data": {"type": "apps",
+                                               "id": aid}}},
+        }})
+        print("GROUP_CREATE", st,
+              json.dumps(data)[:300] if st >= 400 else "ok")
+        if st >= 400:
+            return
+        group = data["data"]
+    gid = group["id"]
+    st, glocs = http(
+        "GET", f"/v1/subscriptionGroups/{gid}"
+        "/subscriptionGroupLocalizations")
+    have = {l["attributes"]["locale"] for l in glocs.get("data", [])}
+    for locale, name in [("en-US", "Budget Planner Pro"),
+                         ("ar-SA", "مخطط الميزانية برو")]:
+        if locale not in have:
+            st, data = http(
+                "POST", "/v1/subscriptionGroupLocalizations",
+                {"data": {"type": "subscriptionGroupLocalizations",
+                          "attributes": {"locale": locale, "name": name},
+                          "relationships": {"subscriptionGroup": {
+                              "data": {"type": "subscriptionGroups",
+                                       "id": gid}}}}})
+            print("GROUP_LOC", locale, st,
+                  json.dumps(data)[:200] if st >= 400 else "ok")
+    st, subs = http("GET", f"/v1/subscriptionGroups/{gid}/subscriptions")
+    have_subs = {s["attributes"]["productId"]: s
+                 for s in subs.get("data", [])}
+    for pid, (period, usd, en, ar) in SUBS.items():
+        sub = have_subs.get(pid)
+        if sub is None:
+            st, data = http("POST", "/v1/subscriptions", {"data": {
+                "type": "subscriptions",
+                "attributes": {"name": en, "productId": pid,
+                               "subscriptionPeriod": period,
+                               "familySharable": False,
+                               "reviewNote": REVIEW_NOTE},
+                "relationships": {"group": {"data": {
+                    "type": "subscriptionGroups", "id": gid}}},
+            }})
+            print("SUB_CREATE", pid, st,
+                  json.dumps(data)[:300] if st >= 400 else "ok")
+            if st >= 400:
+                continue
+            sub = data["data"]
+        sid = sub["id"]
+        if not sub["attributes"].get("reviewNote"):
+            st, data = http("PATCH", f"/v1/subscriptions/{sid}", {"data": {
+                "type": "subscriptions", "id": sid,
+                "attributes": {"reviewNote": REVIEW_NOTE}}})
+            print("SUB_REVIEW_NOTE", pid, st,
+                  json.dumps(data)[:200] if st >= 400 else "ok")
+        st, locs = http(
+            "GET", f"/v1/subscriptions/{sid}/subscriptionLocalizations")
+        have_loc = {l["attributes"]["locale"] for l in locs.get("data", [])}
+        for locale, name in [("en-US", en), ("ar-SA", ar)]:
+            if locale not in have_loc:
+                st, data = http(
+                    "POST", "/v1/subscriptionLocalizations",
+                    {"data": {"type": "subscriptionLocalizations",
+                              "attributes": {
+                                  "locale": locale, "name": name,
+                                  "description": BENEFIT[locale]},
+                              "relationships": {"subscription": {
+                                  "data": {"type": "subscriptions",
+                                           "id": sid}}}}})
+                print("SUB_LOC", pid, locale, st,
+                      json.dumps(data)[:200] if st >= 400 else "ok")
+        # Prices: set USA + equalizations only when no USA price exists.
+        st, prices = http(
+            "GET", f"/v1/subscriptions/{sid}/prices"
+            "?include=territory&limit=200")
+        has_usa = any(
+            (pr.get("relationships", {}).get("territory", {})
+             .get("data") or {}).get("id") == "USA"
+            for pr in prices.get("data", []))
+        if has_usa:
+            print("SUB_PRICE_EXISTS", pid, len(prices.get("data", [])))
+            continue
+        pp = price_point(f"/v1/subscriptions/{sid}/pricePoints", usd)
+        if not pp:
+            continue
+        st, data = http("POST", "/v1/subscriptionPrices", {"data": {
+            "type": "subscriptionPrices",
+            "attributes": {"startDate": None,
+                           "preserveCurrentPrice": False},
+            "relationships": {
+                "subscription": {"data": {"type": "subscriptions",
+                                          "id": sid}},
+                "subscriptionPricePoint": {"data": {
+                    "type": "subscriptionPricePoints", "id": pp}},
+                "territory": {"data": {"type": "territories",
+                                       "id": "USA"}},
+            }}})
+        print("SUB_PRICE_USA", pid, usd, st,
+              json.dumps(data)[:300] if st >= 400 else "ok")
+        st, data = http(
+            "GET", f"/v1/subscriptionPricePoints/{pp}"
+            "/equalizations?limit=200")
+        eq = data.get("data", [])
+        print("SUB_EQUALIZATIONS", pid, st, len(eq))
+        failed = 0
+        for e in eq:
+            terr = e["relationships"]["territory"]["data"]["id"]
+            st2, d2 = http("POST", "/v1/subscriptionPrices", {"data": {
+                "type": "subscriptionPrices",
+                "attributes": {"startDate": None,
+                               "preserveCurrentPrice": False},
+                "relationships": {
+                    "subscription": {"data": {"type": "subscriptions",
+                                              "id": sid}},
+                    "subscriptionPricePoint": {"data": {
+                        "type": "subscriptionPricePoints",
+                        "id": e["id"]}},
+                    "territory": {"data": {"type": "territories",
+                                           "id": terr}},
+                }}})
+            if st2 >= 400:
+                failed += 1
+                if failed <= 2:
+                    print("SUB_PRICE_EQ_FAIL", pid, terr, st2,
+                          json.dumps(d2)[:200])
+        print("SUB_PRICES_ALL", pid, "rows", len(eq) + 1, "failed", failed)
+    st, iaps = http("GET", f"/v2/apps/{aid}/inAppPurchases?limit=50")
+    have_iaps = {i["attributes"]["productId"]: i
+                 for i in iaps.get("data", [])}
+    for pid, (usd, en, ar) in IAPS.items():
+        iap = have_iaps.get(pid)
+        if iap is None:
+            st, data = http("POST", "/v2/inAppPurchases", {"data": {
+                "type": "inAppPurchases",
+                "attributes": {"name": en, "productId": pid,
+                               "inAppPurchaseType": "NON_CONSUMABLE",
+                               "familySharable": False,
+                               "reviewNote": REVIEW_NOTE},
+                "relationships": {"app": {"data": {"type": "apps",
+                                                   "id": aid}}},
+            }})
+            print("IAP_CREATE", pid, st,
+                  json.dumps(data)[:300] if st >= 400 else "ok")
+            if st >= 400:
+                continue
+            iap = data["data"]
+        iid = iap["id"]
+        if not iap["attributes"].get("reviewNote"):
+            st, data = http("PATCH", f"/v2/inAppPurchases/{iid}", {"data": {
+                "type": "inAppPurchases", "id": iid,
+                "attributes": {"reviewNote": REVIEW_NOTE}}})
+            print("IAP_REVIEW_NOTE", pid, st,
+                  json.dumps(data)[:200] if st >= 400 else "ok")
+        st, locs = http(
+            "GET", f"/v2/inAppPurchases/{iid}"
+            "/inAppPurchaseLocalizations")
+        have_loc = {l["attributes"]["locale"] for l in locs.get("data", [])}
+        for locale, name in [("en-US", en), ("ar-SA", ar)]:
+            if locale not in have_loc:
+                st, data = http(
+                    "POST", "/v1/inAppPurchaseLocalizations",
+                    {"data": {"type": "inAppPurchaseLocalizations",
+                              "attributes": {
+                                  "locale": locale, "name": name,
+                                  "description": BENEFIT[locale]},
+                              "relationships": {"inAppPurchaseV2": {
+                                  "data": {"type": "inAppPurchases",
+                                           "id": iid}}}}})
+                print("IAP_LOC", pid, locale, st,
+                      json.dumps(data)[:200] if st >= 400 else "ok")
+        st, sched = http(
+            "GET", f"/v2/inAppPurchases/{iid}/iapPriceSchedule")
+        if st < 400 and sched.get("data"):
+            print("IAP_PRICE_EXISTS", pid)
+            continue
+        pp = price_point(f"/v2/inAppPurchases/{iid}/pricePoints", usd)
+        if pp:
+            st, data = http(
+                "POST", "/v1/inAppPurchasePriceSchedules",
+                {"data": {
+                    "type": "inAppPurchasePriceSchedules",
+                    "relationships": {
+                        "inAppPurchase": {"data": {
+                            "type": "inAppPurchases", "id": iid}},
+                        "baseTerritory": {"data": {
+                            "type": "territories", "id": "USA"}},
+                        "manualPrices": {"data": [{
+                            "type": "inAppPurchasePrices",
+                            "id": "${price1}"}]},
+                    }},
+                 "included": [{
+                     "type": "inAppPurchasePrices",
+                     "id": "${price1}",
+                     "attributes": {"startDate": None},
+                     "relationships": {
+                         "inAppPurchasePricePoint": {"data": {
+                             "type": "inAppPurchasePricePoints",
+                             "id": pp}}}}]})
+            print("IAP_PRICE_SCHEDULE", pid, usd, st,
+                  json.dumps(data)[:300] if st >= 400 else "ok")
+    describe(aid)
+    print("RESULT done")
+
+
+def main():
+    global TOKEN
+    mode = sys.argv[1] if len(sys.argv) > 1 else "state"
+    TOKEN = token()
+    print("TOKEN ok mode", mode)
+    {"state": state, "verify": state, "products": products}[mode]()
+
+
+if __name__ == "__main__":
+    main()

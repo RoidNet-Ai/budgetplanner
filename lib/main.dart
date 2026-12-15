@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/ads/ads_init.dart';
+import 'core/ads/full_screen_ads.dart';
 import 'core/billing.dart';
 import 'core/capture_seed.dart';
 import 'core/config/app_config.dart';
@@ -22,6 +23,9 @@ Future<void> main() async {
   // start() does not throw: a build that cannot initialise ads runs with them
   // off instead of taking the app down.
   unawaited(AdsInit.start());
+  // Interstitial/app-open preload beside the first frame too; both are
+  // frequency-capped, Pro removes them, and neither shows on cold launch.
+  FullScreenAds.instance.start();
   // Billing beside the first frame too. start() never throws and the gate
   // is fail-closed until a real entitlement says otherwise.
   unawaited(Billing.start(store));
