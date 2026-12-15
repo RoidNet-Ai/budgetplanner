@@ -1,26 +1,35 @@
 name: iOS build
 
-# Signed App Store IPA on a macos runner, ported from ekpssprep and adapted
-# to com.roidnet.budgetplanner. Signing: the shared distribution certificate
-# from org secrets (CERT_PEM_B64 + IOS_KEY_A/IOS_KEY_B, same pattern as the
-# fleet) and the App Store provisioning profile fetched/created from App
-# Store Connect by tools/ios/asc_fetch_profile.py (this repo has no
-# PROFILE_B64 secret; a sibling repo's profile would sign the wrong bundle.
-# If PROFILE_B64 is ever set here it takes precedence).
-# AdMob app id is committed in ios/Flutter/AdMob.xcconfig; ad unit ids are
-# in code. Only the RevenueCat iOS public key is injected, fetched like
-# release_apk.yml does for Android. The IPA is an artifact only: uploading
-# it is ios_publish.yml, submitting is asc_submit.yml, neither happens here.
+# Ported from yds/ekpssprep ios-build.yml (macos runner, RC_IOS_KEY dart-define,
+# ipa artifact named "ipa" for ios_publish.yml), adapted for this repo:
+#   * Signing is automatic/cloud signing driven by the ASC_KEY_P8 secret
+#     (App Store Connect API key) instead of the per-repo IOS_KEY_A/B +
+#     CERT_PEM_B64 + PROFILE_B64 secrets the older repos carry. This repo has
+#     no such secrets; ASC_KEY_P8 is the org secret the asc_*.yml workflows
+#     already use successfully. xcodebuild -allowProvisioningUpdates with the
+#     API key creates/downloads the distribution certificate and the App Store
+#     provisioning profile for com.roidnet.budgetplanner.
+#   * AdMob ids are committed in lib/ads/ad_config.dart and
+#     ios/Flutter/AdMob.xcconfig (real ids, no test fallback), so no AdMob
+#     dart-defines / xcconfig injection are needed here.
+#   * Marketing version is 1.0 (the App Store Connect version), build 3.
+#     pubspec stays 1.0.0+3 (pub requires x.y.z); --build-name/--build-number
+#     pin CFBundleShortVersionString=1.0 and CFBundleVersion=3 in the IPA.
 
 on:
   workflow_dispatch:
+    inputs:
+      build_name:
+        description: 'CFBundleShortVersionString (App Store version)'
+        required: false
+        default: '1.0.3'
+      build_number:
+        description: 'CFBundleVersion (build number)'
+        required: false
+        default: '7'
 
 permissions:
   contents: read
-
-concurrency:
-  group: ios-build
-  cancel-in-progress: false
 
 jobs:
   ios:
@@ -31,84 +40,64 @@ jobs:
       TEAM_ID: SPCFH8PB8L
       ASC_KEY_ID: XNCL6YSP92
       ASC_ISSUER_ID: b2ce6a35-e81a-49bf-8d70-71266b8ae739
+      BUILD_NAME: ${{ inputs.build_name }}
+      BUILD_NUMBER: ${{ inputs.build_number }}
     steps:
       - uses: actions/checkout@v4
-
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      - name: Fetch the App Store provisioning profile
+      - name: Fetch RevenueCat public SDK keys (masked, never committed)
+        env:
+          REVENUECAT_DEV_KEY: ${{ secrets.REVENUECAT_DEV_KEY }}
+        run: python3 tools/store/rc_tool.py sdk-keys
+
+      - name: Verify signing secret reaches this repo
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          PROFILE_B64: ${{ secrets.PROFILE_B64 }}
         run: |
-          pip3 install --quiet --break-system-packages pyjwt cryptography requests
-          if [ -n "$PROFILE_B64" ]; then
-            echo "$PROFILE_B64" | base64 --decode > "$RUNNER_TEMP/p.mobileprovision"
-            echo "using PROFILE_B64 secret"
-          else
-            python3 tools/ios/asc_fetch_profile.py "$RUNNER_TEMP/p.mobileprovision"
-          fi
-          PROFILE_NAME=$(security cms -D -i "$RUNNER_TEMP/p.mobileprovision" | plutil -extract Name raw -)
-          echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
-          echo "profile name: $PROFILE_NAME"
-
-      - name: Install certificate and profile
-        env:
-          KEY_A: ${{ secrets.IOS_KEY_A }}
-          KEY_B: ${{ secrets.IOS_KEY_B }}
-          CERT_PEM_B64: ${{ secrets.CERT_PEM_B64 }}
-        run: |
-          P12_PASSWORD=$(openssl rand -hex 16)
+          test -n "$ASC_KEY_P8" || { echo "::error::ASC_KEY_P8 secret is empty for this repo"; exit 1; }
+          test -n "$REVENUECAT_IOS_KEY" || { echo "::error::REVENUECAT_IOS_KEY missing after sdk-keys fetch"; exit 1; }
+          echo "ASC_KEY_P8 present (len ${#ASC_KEY_P8}), REVENUECAT_IOS_KEY present"
+          # The API key file lives only in RUNNER_TEMP, never in the workspace.
+          umask 077
           python3 - <<'PY'
-          import os,base64
-          from cryptography import x509
-          from cryptography.hazmat.primitives import serialization as S
-          from cryptography.hazmat.primitives.asymmetric import rsa
-          t=os.environ["RUNNER_TEMP"]
-          pem=base64.b64decode(os.environ["CERT_PEM_B64"])
-          open(t+"/cert.pem","wb").write(pem)
-          N=x509.load_pem_x509_certificate(pem).public_key().public_numbers().n
-          a=(os.environ["KEY_A"]+os.environ["KEY_B"]).strip()
-          p=int.from_bytes(base64.urlsafe_b64decode(a+"="*(-len(a)%4)),"big")
-          assert N%p==0
-          q=N//p; e=65537
-          d=pow(e,-1,(p-1)*(q-1))
-          k=rsa.RSAPrivateNumbers(p,q,d,d%(p-1),d%(q-1),pow(q,-1,p),rsa.RSAPublicNumbers(e,N)).private_key()
-          open(t+"/key.pem","wb").write(k.private_bytes(S.Encoding.PEM,S.PrivateFormat.TraditionalOpenSSL,S.NoEncryption()))
+          import os, base64
+          raw = os.environ["ASC_KEY_P8"].strip()
+          if "BEGIN PRIVATE KEY" not in raw:
+              try:
+                  decoded = base64.b64decode(raw).decode()
+              except Exception:
+                  decoded = ""
+              raw = decoded if "BEGIN PRIVATE KEY" in decoded else raw.replace("\\n", "\n")
+          assert "BEGIN PRIVATE KEY" in raw, "ASC_KEY_P8 is not a PEM private key"
+          path = os.path.join(os.environ["RUNNER_TEMP"], "AuthKey_%s.p8" % os.environ["ASC_KEY_ID"])
+          with open(path, "w") as fh:
+              fh.write(raw if raw.endswith("\n") else raw + "\n")
+          print("ASC API key written to RUNNER_TEMP")
           PY
-          echo "::add-mask::$P12_PASSWORD"
-          /usr/bin/openssl pkcs12 -export -inkey "$RUNNER_TEMP/key.pem" -in "$RUNNER_TEMP/cert.pem" -out "$RUNNER_TEMP/dist.p12" -passout pass:"$P12_PASSWORD"
-          rm -f "$RUNNER_TEMP/key.pem"
-          KC="$RUNNER_TEMP/build.keychain-db"
-          security create-keychain -p ci "$KC"
-          security set-keychain-settings -lut 21600 "$KC"
-          security unlock-keychain -p ci "$KC"
-          security import "$RUNNER_TEMP/dist.p12" -k "$KC" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci "$KC"
-          security list-keychains -d user -s "$KC" login.keychain-db
-          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-          UUID=$(security cms -D -i "$RUNNER_TEMP/p.mobileprovision" | plutil -extract UUID raw -)
-          cp "$RUNNER_TEMP/p.mobileprovision" "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
-          security find-identity -v -p codesigning "$KC"
 
-      - name: Manual signing settings
+      - name: Automatic signing team for the Runner target
         run: |
           python3 - <<'PY'
-          import re,os
-          p="ios/Runner.xcodeproj/project.pbxproj"
-          s=open(p).read()
-          b=os.environ["BUNDLE_ID"]; t=os.environ["TEAM_ID"]; n=os.environ["PROFILE_NAME"]
+          import re, os
+          p = "ios/Runner.xcodeproj/project.pbxproj"
+          s = open(p).read()
+          b = os.environ["BUNDLE_ID"]; t = os.environ["TEAM_ID"]
           def fix(m):
-              blk=m.group(0)
-              if "PRODUCT_BUNDLE_IDENTIFIER = %s;"%b not in blk: return blk
-              blk=re.sub(r'\n\s*(CODE_SIGN_STYLE|DEVELOPMENT_TEAM|PROVISIONING_PROFILE_SPECIFIER|"?CODE_SIGN_IDENTITY(\[sdk=iphoneos\*\])?"?) = [^;]*;','',blk)
-              add='\n\t\t\t\tCODE_SIGN_STYLE = Manual;\n\t\t\t\tDEVELOPMENT_TEAM = %s;\n\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "%s";\n\t\t\t\t"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "iPhone Distribution";'%(t,n)
-              return blk.replace("buildSettings = {","buildSettings = {"+add,1)
-          s=re.sub(r'buildSettings = \{.*?\n\t\t\t\};',fix,s,flags=re.S)
-          open(p,"w").write(s)
+              blk = m.group(0)
+              if "PRODUCT_BUNDLE_IDENTIFIER = %s;" % b not in blk:
+                  return blk
+              blk = re.sub(r'\n\s*(CODE_SIGN_STYLE|DEVELOPMENT_TEAM|PROVISIONING_PROFILE_SPECIFIER) = [^;]*;', '', blk)
+              add = ('\n\t\t\t\tCODE_SIGN_STYLE = Automatic;'
+                     '\n\t\t\t\tDEVELOPMENT_TEAM = %s;' % t)
+              return blk.replace("buildSettings = {", "buildSettings = {" + add, 1)
+          s2 = re.sub(r'buildSettings = \{.*?\n\t\t\t\};', fix, s, flags=re.S)
+          assert s2.count("DEVELOPMENT_TEAM = %s;" % t) >= 3, "team patch did not apply to Runner configs"
+          open(p, "w").write(s2)
+          print("DEVELOPMENT_TEAM set on Runner configs:", s2.count("DEVELOPMENT_TEAM = %s;" % t))
           PY
           cat > ExportOptions.plist <<PL
           <?xml version="1.0" encoding="UTF-8"?>
@@ -116,33 +105,79 @@ jobs:
           <plist version="1.0"><dict>
           <key>method</key><string>app-store-connect</string>
           <key>teamID</key><string>$TEAM_ID</string>
-          <key>signingStyle</key><string>manual</string>
-          <key>signingCertificate</key><string>iPhone Distribution</string>
-          <key>provisioningProfiles</key><dict><key>$BUNDLE_ID</key><string>$PROFILE_NAME</string></dict>
+          <key>signingStyle</key><string>automatic</string>
           <key>uploadSymbols</key><true/>
+          <key>manageAppVersionAndBuildNumber</key><false/>
+          <key>destination</key><string>export</string>
           </dict></plist>
           PL
 
-      - name: Fetch RevenueCat public SDK keys (masked, never committed)
-        env:
-          REVENUECAT_DEV_KEY: ${{ secrets.REVENUECAT_DEV_KEY }}
-        run: python3 tools/store/rc_tool.py sdk-keys
-
       - run: flutter pub get
 
-      - name: Build ipa
+      - name: Build iOS app (unsigned; Xcode archives and signs next)
         run: |
-          if [ -z "$REVENUECAT_IOS_KEY" ]; then echo "::error::REVENUECAT_IOS_KEY absent: paywall would show purchases unavailable"; exit 1; fi
-          flutter build ipa --release \
-            --dart-define=REVENUECAT_IOS_KEY="$REVENUECAT_IOS_KEY" --dart-define=REVENUECAT_ANDROID_KEY="${REVENUECAT_ANDROID_KEY:-}" \
-            --export-options-plist=ExportOptions.plist
+          flutter build ios --release --no-codesign \
+            --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" \
+            --dart-define=REVENUECAT_IOS_KEY="$REVENUECAT_IOS_KEY" \
+            --dart-define=REVENUECAT_ANDROID_KEY="${REVENUECAT_ANDROID_KEY:-}"
+          # Flutter pads --build-name=1.0 to 1.0.0 in Generated.xcconfig, but
+          # the App Store Connect version is 1.0 and asc_publish matches the
+          # build's pre-release version against it. Pin the exact string the
+          # archive will stamp into Info.plist ($(FLUTTER_BUILD_NAME)).
+          sed -i '' "s|^FLUTTER_BUILD_NAME=.*|FLUTTER_BUILD_NAME=$BUILD_NAME|" ios/Flutter/Generated.xcconfig
+          sed -i '' "s|^FLUTTER_BUILD_NUMBER=.*|FLUTTER_BUILD_NUMBER=$BUILD_NUMBER|" ios/Flutter/Generated.xcconfig
+          grep -E '^FLUTTER_BUILD_(NAME|NUMBER)=' ios/Flutter/Generated.xcconfig
 
-      - name: Verify RevenueCat key is in the binary
+      - name: Archive with automatic signing via App Store Connect API key
         run: |
-          unzip -p build/ios/ipa/*.ipa 'Payload/Runner.app/Frameworks/App.framework/App' | strings | grep -c 'appl_' || echo "::warning::no appl_ key found in binary"
+          xcodebuild \
+            -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            archive
+
+      - name: Export IPA
+        run: |
+          mkdir -p build/ios/ipa
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportPath build/ios/ipa \
+            -exportOptionsPlist ExportOptions.plist \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ls -la build/ios/ipa
+
+      - name: Verify IPA identity, version and RevenueCat key
+        run: |
+          IPA=$(ls build/ios/ipa/*.ipa | head -1)
+          test -n "$IPA" || { echo "::error::no .ipa exported"; exit 1; }
+          rm -rf "$RUNNER_TEMP/ipa_check" && mkdir -p "$RUNNER_TEMP/ipa_check"
+          unzip -q "$IPA" -d "$RUNNER_TEMP/ipa_check"
+          APP=$(ls -d "$RUNNER_TEMP"/ipa_check/Payload/*.app | head -1)
+          echo "app: $APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")" = "$BUNDLE_ID"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")" = "$BUILD_NAME"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")" = "$BUILD_NUMBER"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :GADApplicationIdentifier' "$APP/Info.plist")" = "ca-app-pub-1953373847953177~1787674949"
+          codesign -dv "$APP" 2>&1 | grep -E 'Authority|TeamIdentifier|Identifier' || true
+          COUNT=$(strings "$APP/Frameworks/App.framework/App" | grep -c 'appl_' || true)
+          echo "appl_ occurrences in App binary: $COUNT"
+          test "$COUNT" -ge 1 || { echo "::error::RevenueCat iOS key not in binary"; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
           name: ipa
           path: build/ios/ipa/*.ipa
-          retention-days: 7
+          retention-days: 3
