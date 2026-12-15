@@ -23,3 +23,5 @@ Contains ads (Google AdMob).
 Support: info@roidnet.com
 Privacy Policy: https://roidnet.com/links/app-privacy.html
 Terms of Use (EULA): https://roidnet.com/links/app-terms.html
+
+Better where it counts: no bank link and no account, so no sync failures; free CSV export and free one-file backup/restore, so your data is never a hostage; full Arabic RTL with clear 0-9 digits; a clear full price for every period, manage or cancel in your store account any time, and lifetime is one payment with no renewal. The free app contains ads; Pro removes them.
