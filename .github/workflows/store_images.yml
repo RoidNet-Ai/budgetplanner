@@ -1,0 +1,58 @@
+name: Store images (capture real frames, design, commit)
+
+# Captures the 1.0.1 UI in en+ar via test/qa_store_shots_test.dart,
+# designs Apple 10x2 sizes + Play 8 + feature + header/search per locale
+# with store/make_store_images.py, and commits the result to main.
+# Uploads to the stores stay with asc_store.yml / play_store.yml.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get
+      - name: Fonts and flutter symlink for the capture test
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-core fonts-dejavu-core
+          ls /usr/share/fonts/truetype/noto/ | head -20
+          ln -s "$(dirname "$(dirname "$(which flutter)")")" /tmp/flutter
+          ls /tmp/flutter/bin/cache/artifacts/material_fonts/
+      - name: Capture en frames
+        env:
+          QA_SHOTS: '1'
+          QA_LOCALE: en
+          QA_OUT: store/frames/capture/en
+        run: flutter test test/qa_store_shots_test.dart
+      - name: Capture ar frames
+        env:
+          QA_SHOTS: '1'
+          QA_LOCALE: ar
+          QA_OUT: store/frames/capture/ar
+        run: flutter test test/qa_store_shots_test.dart
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install --quiet pillow
+      - name: Design store images from the real frames
+        run: python3 store/make_store_images.py
+      - name: Commit frames and designed images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add store/frames/capture fastlane/screenshots fastlane/metadata/android store/ios store/art_manifest.txt
+          git status --short
+          git commit -m "Store images from 1.0.1 UI: today/goals/reports capture, en+ar" || echo "nothing to commit"
+          git push
