@@ -237,10 +237,17 @@ def main():
     adb("logcat", "-c", check=False)
     # Icon proof: the real icon on the emulator launcher drawer.
     adb("shell", "input", "keyevent", "3")  # HOME
-    time.sleep(2)
+    time.sleep(4)
     adb("shell", "input", "swipe", "540", "1800", "540", "600", "300")
-    time.sleep(2)
+    time.sleep(3)
+    for _ in range(3):
+        if find("Budget Planner", timeout=3):
+            break
+        swipe_down()
+        time.sleep(1)
     shot("00-launcher-drawer")
+    print("LAUNCHER_HAS_BUDGET_PLANNER",
+          find("Budget Planner", timeout=3) is not None, flush=True)
     print("LAUNCHER_TEXTS", texts()[:40], flush=True)
     adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity")
     time.sleep(5)
@@ -263,10 +270,10 @@ def main():
     expect("Welcome offer", "paywall-welcome")
     welcome = collect_paywall("PAYWALL_WELCOME", "05-paywall-welcome-")
     print("WELCOME_YEARLY_DISCOUNT_PLAN "
-          f"{any('welcome price' in t and 'Yearly' in t for t in welcome)}",
+          f"{any('Yearly · welcome price' in t for t in welcome)}",
           flush=True)
     print("WELCOME_LIFETIME_DISCOUNT_PLAN "
-          f"{any('welcome price' in t and 'Lifetime' in t for t in welcome)}",
+          f"{any('Lifetime · welcome price' in t for t in welcome)}",
           flush=True)
     # Close the welcome offer (Continue free button, lowest text node).
     tap_text_scroll("Continue free", "paywall-welcome-close")
@@ -300,12 +307,22 @@ def main():
     adb("shell", "input", "text", "Trip")
     time.sleep(1)
     back()  # hide keyboard only; dialog stays
-    tap_text("Target amount", "goal-target-field")
+    pos = find("Target amount", timeout=5)
+    if pos:
+        tap(*pos)
+    else:
+        print("goal target label not in hierarchy; tapping field area",
+              flush=True)
+        tap(540, 1210)
     adb("shell", "input", "text", "500")
     time.sleep(1)
     back()  # hide keyboard only; dialog stays
     shot("09b-goal-dialog")
-    tap_text("Save", "goal-save")
+    pos = find("Save", timeout=5)
+    if pos:
+        tap(*pos)
+    else:
+        tap(725, 1560)
     expect("Trip", "goal-created")
     shot("09c-goal-created")
 
