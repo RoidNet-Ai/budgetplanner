@@ -2,7 +2,8 @@
 """ASC metadata inspect/apply/verify for Budget Planner. Never submits.
 apply: copyright, MANUAL release, categories, age rating, appInfoLocalizations
 (name/subtitle/privacy), versionLocalizations (description/keywords/promo/
-support/marketing/whatsNew). Source of truth: fastlane/metadata/ios/<locale>/.
+support/marketing/whatsNew). Source of truth: fastlane/metadata/ios/<locale>/. whatsNew is not editable
+on a first version (ASC 409 STATE_ERROR), so it is kept in repo only.
 inspect also reads copyright pattern of sibling RoidNet apps (read-only).
 Auth env: ASC_KEY_P8/ASC_KEY_ID/ASC_ISSUER_ID/BUNDLE_ID."""
 import json, os, sys, time
@@ -144,8 +145,7 @@ def main():
             attrs = {'description': rd(loc, 'description.txt'),
                      'keywords': rd(loc, 'keywords.txt'),
                      'promotionalText': rd(loc, 'promotional_text.txt'),
-                     'supportUrl': SUPPORT, 'marketingUrl': MARKETING,
-                     'whatsNew': rd(loc, 'whats_new.txt')}
+                     'supportUrl': SUPPORT, 'marketingUrl': MARKETING}
             attrs = {k: v for k, v in attrs.items() if v}
             print('PATCH verLoc', loc, {k: len(v) for k, v in attrs.items()},
                   'promo_len=', len(attrs.get('promotionalText') or ''))
