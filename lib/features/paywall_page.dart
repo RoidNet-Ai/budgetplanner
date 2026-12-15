@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' hide Store;
 import 'package:url_launcher/url_launcher.dart';
@@ -72,6 +73,30 @@ class _PaywallPageState extends State<PaywallPage> {
     if (id.startsWith(IAPConfig.yearlyId)) return s.t('plan_yearly');
     if (id.startsWith(IAPConfig.lifetimeId)) return s.t('plan_lifetime');
     return package.storeProduct.title;
+  }
+
+  /// The full price's period and renewal, in plain words under every
+  /// plan: a subscription says it renews, lifetime says it never does.
+  /// No countdown anywhere on this screen; the welcome prices are real
+  /// store products, not a timer.
+  String planPeriod(Package package) {
+    final id = package.storeProduct.identifier;
+    if (id.startsWith(IAPConfig.lifetimeDiscountId) ||
+        id.startsWith(IAPConfig.lifetimeId)) {
+      return s.t('plan_period_lifetime');
+    }
+    if (id.startsWith(IAPConfig.weeklyId)) return s.t('plan_period_weekly');
+    if (id.startsWith(IAPConfig.monthlyId)) {
+      return s.t('plan_period_monthly');
+    }
+    return s.t('plan_period_yearly');
+  }
+
+  Future<void> _manageSubscription() async {
+    final url = defaultTargetPlatform == TargetPlatform.iOS
+        ? AppConfig.appStoreSubscriptionsUrl
+        : AppConfig.playSubscriptionsUrl;
+    await _open(url);
   }
 
   Future<void> _buy(Package package) async {
@@ -166,7 +191,9 @@ class _PaywallPageState extends State<PaywallPage> {
                       planName(package),
                       style: theme.textTheme.titleMedium,
                     ),
-                    subtitle: Text(package.storeProduct.description),
+                    subtitle: Text(
+                      '${package.storeProduct.description}\n${planPeriod(package)}',
+                    ),
                     trailing: Text(
                       package.storeProduct.priceString,
                       style: theme.textTheme.titleLarge,
@@ -184,6 +211,17 @@ class _PaywallPageState extends State<PaywallPage> {
               key: const ValueKey('paywall-restore'),
               onPressed: busy ? null : _restore,
               child: Text(s.t('paywall_restore')),
+            ),
+            TextButton(
+              key: const ValueKey('paywall-manage-subscription'),
+              onPressed: _manageSubscription,
+              child: Text(s.t('manage_subscription')),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              s.t('subscription_terms'),
+              key: const ValueKey('paywall-subscription-terms'),
+              style: theme.textTheme.bodyMedium,
             ),
             const Divider(height: 32),
             Wrap(
