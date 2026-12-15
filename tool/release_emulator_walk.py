@@ -316,7 +316,9 @@ def main():
     shot("08e-expense-edited")
     print("EXPENSE_EDIT_OK", flush=True)
     tap_text("Food and groceries", "expense-reopen-for-delete")
-    back()  # close edit dialog without saving
+    # Cancel closes the edit dialog; back only hides the keyboard and
+    # leaves the dialog open over the row (run 49622032179 screenshot).
+    tap_text("Cancel", "expense-edit-cancel")
     # Delete via the row delete icon area (right side of the row).
     pos = find("20.00", timeout=5)
     if pos:
