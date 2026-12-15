@@ -76,11 +76,22 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     ),
                 ],
               ),
-              const Spacer(),
-              if (_step == 0) ..._valueStep(theme),
-              if (_step == 1) ..._paydayStep(theme),
-              if (_step == 2) ..._readyStep(theme),
-              const Spacer(),
+              const SizedBox(height: 24),
+              // Scrollable, so a small phone or large system font can
+              // never push the primary action off the screen.
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (_step == 0) ..._valueStep(theme),
+                      if (_step == 1) ..._paydayStep(theme),
+                      if (_step == 2) ..._readyStep(theme),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
               if (_step == 0)
                 FilledButton(
                   key: const ValueKey('onboarding-next'),
