@@ -53,10 +53,9 @@ def b64url(data):
 
 def access_token():
     raw = ""
-    for name in ("PLAY_SERVICE_ACCOUNT_JSON",
+    for name in ("FIREBASE_SA_JSON", "PLAY_SERVICE_ACCOUNT_JSON",
                  "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON",
-                 "PLAY_SA_JSON", "SERVICE_ACCOUNT_JSON",
-                 "FIREBASE_SA_JSON"):
+                 "PLAY_SA_JSON", "SERVICE_ACCOUNT_JSON"):
         if os.environ.get(name, "").strip():
             raw = os.environ[name].strip()
             break
@@ -122,12 +121,10 @@ def money_str(m):
 
 
 def convert(usd):
-    m = money(usd)
-    q = urllib.parse.urlencode({
-        "price.currencyCode": "USD", "price.units": m["units"],
-        "price.nanos": m["nanos"]})
+    # convertRegionPrices is a POST with a Money body; a GET 404s.
     st, data = http(
-        "GET", f"{BASE}/applications/{PKG}/pricing:convertRegionPrices?{q}")
+        "POST", f"{BASE}/applications/{PKG}/pricing:convertRegionPrices",
+        {"price": money(usd)})
     if st != 200:
         print("CONVERT_FAILED", st, json.dumps(data)[:300])
         sys.exit(1)

@@ -80,10 +80,19 @@ class Billing {
     try {
       final offerings = await Purchases.getOfferings();
       final available = offerings.current?.availablePackages ?? const [];
-      final byId = {for (final p in available) p.storeProduct.identifier: p};
+      // Play subscription identifiers arrive as subscriptionId:basePlanId
+      // through RevenueCat; Apple identifiers are the plain product id.
+      Package? match(String id) {
+        for (final p in available) {
+          final storeId = p.storeProduct.identifier;
+          if (storeId == id || storeId.startsWith('$id:')) return p;
+        }
+        return null;
+      }
+
       return [
         for (final id in IAPConfig.productIds)
-          if (byId[id] != null) byId[id]!,
+          if (match(id) != null) match(id)!,
       ];
     } catch (e) {
       lastError = '$e';

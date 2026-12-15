@@ -51,8 +51,12 @@ def http(method, path, body=None):
 
 def credential_flags(app):
     det = app.get("app_store") or app.get("play_store") or {}
-    return {k: v for k, v in det.items()
-            if isinstance(v, bool) or v is None}
+    flags = {k: v for k, v in det.items()
+             if isinstance(v, bool) or v is None}
+    if "app_store_connect_vendor_number" in det:
+        flags["vendor_number_configured"] = bool(
+            det["app_store_connect_vendor_number"])
+    return flags
 
 
 def apps():
@@ -116,7 +120,7 @@ def state():
                 "/products?limit=100")
             print("PACKAGE", o.get("lookup_key"), pk.get("lookup_key"),
                   pk["id"], "products",
-                  [(p.get("app_id"), p.get("store_identifier"))
+                  [json.dumps(p)[:160]
                    for p in attached.get("items", [])])
     public_keys(ANDROID_APP)
     public_keys(IOS_APP)
@@ -131,12 +135,19 @@ def align():
     have = {(prod.get("app_id"), prod.get("store_identifier")): prod
             for prod in data.get("items", [])}
     product_ids = []
+    base_plans = {"budgetplanner_weekly": "weekly",
+                  "budgetplanner_monthly": "monthly",
+                  "budgetplanner_yearly": "yearly"}
     for app in store_apps:
         for sid in PRODUCTS:
-            prod = have.get((app["id"], sid))
+            # Play subscription products are subscriptionId:basePlanId.
+            store_id = sid
+            if app.get("type") == "play_store" and sid in base_plans:
+                store_id = f"{sid}:{base_plans[sid]}"
+            prod = have.get((app["id"], store_id)) or have.get((app["id"], sid))
             if prod is None:
                 st, data = http("POST", f"/projects/{PROJECT}/products", {
-                    "store_identifier": sid, "app_id": app["id"],
+                    "store_identifier": store_id, "app_id": app["id"],
                     "type": "non_consumable"
                     if sid.endswith("lifetime") else "subscription",
                     "display_name": sid})
@@ -146,7 +157,7 @@ def align():
                 if st >= 400:
                     continue
                 prod = data
-                have[(app["id"], sid)] = prod
+                have[(app["id"], store_id)] = prod
             else:
                 print("PRODUCT_EXISTS", app.get("type"), sid)
             product_ids.append(prod["id"])
@@ -183,15 +194,20 @@ def align():
                     "POST",
                     f"/projects/{PROJECT}/offerings/{off['id']}/packages",
                     {"lookup_key": key, "display_name": sid,
-                     "position": position})
+                     "position": position + 1})
                 print("PACKAGE_CREATE", lookup, key, st,
                       json.dumps(data)[:300] if st >= 400
                       else data.get("id"))
                 if st >= 400:
                     continue
                 pk = data
-            ids = [have[(a["id"], sid)]["id"] for a in store_apps
-                   if (a["id"], sid) in have]
+            ids = []
+            for a in store_apps:
+                for cand in (sid, f"{sid}:{base_plans[sid]}"
+                             if sid in base_plans else sid):
+                    if (a["id"], cand) in have:
+                        ids.append(have[(a["id"], cand)]["id"])
+                        break
             if ids:
                 st, data = http(
                     "POST",
@@ -236,10 +252,10 @@ def credentials():
                   json.dumps(data)[:300] if st >= 400 else "ok")
         if app.get("type") == "play_store":
             sa = ""
-            for name in ("PLAY_SERVICE_ACCOUNT_JSON",
+            for name in ("FIREBASE_SA_JSON",
+                         "PLAY_SERVICE_ACCOUNT_JSON",
                          "GOOGLE_PLAY_SERVICE_ACCOUNT_JSON",
-                         "PLAY_SA_JSON", "SERVICE_ACCOUNT_JSON",
-                         "FIREBASE_SA_JSON"):
+                         "PLAY_SA_JSON", "SERVICE_ACCOUNT_JSON"):
                 if os.environ.get(name, "").strip():
                     sa = os.environ[name].strip()
                     print("PLAY_SA_FROM", name)
