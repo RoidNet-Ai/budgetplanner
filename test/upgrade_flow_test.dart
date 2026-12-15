@@ -173,8 +173,8 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(BudgetPlanner(store: store));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Cash-flow forecast'), 300);
-    await tester.tap(find.text('Cash-flow forecast'));
+    await tester.scrollUntilVisible(find.text('Money forecast'), 300);
+    await tester.tap(find.text('Money forecast'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('forecast-locked')), findsOneWidget);
     expect(find.byKey(const ValueKey('forecast-verdict')), findsNothing);

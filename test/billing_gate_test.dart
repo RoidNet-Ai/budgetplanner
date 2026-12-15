@@ -97,7 +97,7 @@ void main() {
     final store = await Store.open();
     await tester.pumpWidget(BudgetPlanner(store: store));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Course'));
+    await tester.tap(find.text('Lessons'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('lesson-free-line')), findsOneWidget);
     expect(find.text('4 of 12 lessons are free'), findsOneWidget);
@@ -105,13 +105,16 @@ void main() {
       find.byKey(const ValueKey('lesson-5')),
       200,
     );
+    await tester.ensureVisible(find.byKey(const ValueKey('lesson-5')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('lesson-5')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('lesson-locked')), findsOneWidget);
     expect(find.byKey(const ValueKey('lesson-rewarded')), findsOneWidget);
     expect(find.byKey(const ValueKey('lesson-open-pro')), findsOneWidget);
     // Lesson 5 content must not leak behind the lock.
-    expect(find.text('A year is twelve sample months'), findsNothing);
+    expect(find.text('Bills first, no surprises'), findsOneWidget);
+    expect(find.byKey(const ValueKey('lesson-body')), findsNothing);
   });
 
   test('corrupt stored JSON does not crash the store', () async {

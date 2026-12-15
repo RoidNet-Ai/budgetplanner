@@ -21,7 +21,7 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(BudgetPlanner(store: store));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(locale == 'ar' ? 'الدورة' : 'Course'));
+    await tester.tap(find.text(locale == 'ar' ? 'الدروس' : 'Lessons'));
     await tester.pumpAndSettle();
     return store;
   }
@@ -35,15 +35,22 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('lesson-1')));
     await tester.pumpAndSettle();
-    // The lesson screen, not the whole course.
+    // The lesson screen, not the whole course: goal page first.
     expect(find.text('Lesson 1'), findsOneWidget);
-    expect(find.text('A closed budget example'), findsOneWidget);
+    expect(find.text('Where does my money go?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('lesson-progress')), findsOneWidget);
+    // Walk every page: goal, 4 steps, example, mistake, try it, summary.
+    for (var page = 0; page < 8; page++) {
+      await tester.tap(find.byKey(const ValueKey('lesson-next')));
+      await tester.pumpAndSettle();
+    }
     // The answer is behind its button: the question comes first.
     expect(find.byKey(const ValueKey('answer')), findsNothing);
+    await tester.scrollUntilVisible(find.text('Show answer'), 200);
     await tester.tap(find.text('Show answer'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('answer')), findsOneWidget);
-    expect(find.text('1,500.00.'), findsOneWidget);
+    expect(find.textContaining('150 dollars'), findsOneWidget);
   });
 
   testWidgets('next marks the lesson done and lands on the one after', (
@@ -52,12 +59,16 @@ void main() {
     final store = await open(tester);
     await tester.tap(find.byKey(const ValueKey('lesson-1')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Next lesson'));
+    for (var page = 0; page < 8; page++) {
+      await tester.tap(find.byKey(const ValueKey('lesson-next')));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byKey(const ValueKey('lesson-next')));
     await tester.pumpAndSettle();
     expect(store.done, contains('l1'));
     expect(find.text('Lesson 2'), findsOneWidget);
-    expect(find.text('The split is a heuristic, not a rule'), findsOneWidget);
-    // A new question starts with its answer shut again.
+    expect(find.text('Needs, wants, and saving'), findsOneWidget);
+    // A new lesson starts on its goal page.
     expect(find.byKey(const ValueKey('answer')), findsNothing);
   });
 
@@ -76,8 +87,12 @@ void main() {
     );
     await tester.tap(find.byKey(ValueKey('lesson-$lessonCount')));
     await tester.pumpAndSettle();
-    expect(find.text('Finish the course'), findsOneWidget);
-    await tester.tap(find.text('Finish the course'));
+    for (var page = 0; page < 8; page++) {
+      await tester.tap(find.byKey(const ValueKey('lesson-next')));
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Finish lesson'), findsOneWidget);
+    await tester.tap(find.text('Finish lesson'));
     await tester.pumpAndSettle();
     expect(store.done.length, lessonCount);
     // Back on the list, which now reads every lesson done. The list is still

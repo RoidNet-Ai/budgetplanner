@@ -313,6 +313,13 @@ class Entry {
   final int cents;
   final DateTime date;
 
+  Entry copyWith({String? categoryId, int? cents, DateTime? date}) => Entry(
+    id: id,
+    categoryId: categoryId ?? this.categoryId,
+    cents: cents ?? this.cents,
+    date: date ?? this.date,
+  );
+
   Map<String, Object?> toJson() => {
     'id': id,
     'cat': categoryId,

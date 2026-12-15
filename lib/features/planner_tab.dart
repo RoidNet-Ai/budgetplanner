@@ -102,8 +102,8 @@ class _PlannerTabState extends State<PlannerTab> {
         const SizedBox(height: 8),
         Text(
           t(
-            'Sample figures in one two-decimal currency. The 50/30/20 split is a teaching heuristic, not advice.',
-            'أرقام مثال بعملة واحدة من منزلتين. تقسيم 50 و30 و20 قاعدة تعليمية استرشادية لا نصيحة.',
+            'Example numbers only. The 50/30/20 split is a simple idea to learn from, not financial advice.',
+            'أرقام مثال فقط. تقسيم 50/30/20 فكرة بسيطة للتعلم، وليس نصيحة مالية.',
           ),
         ),
         const SizedBox(height: 16),
@@ -113,7 +113,7 @@ class _PlannerTabState extends State<PlannerTab> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t('Inputs', 'المدخلات'), style: style.titleLarge),
+                Text(t('Your numbers', 'أرقامك'), style: style.titleLarge),
                 const SizedBox(height: 12),
                 input(0, 'Net monthly income', 'صافي الدخل الشهري'),
                 input(1, 'Needs percent', 'نسبة الحاجات'),
@@ -127,12 +127,12 @@ class _PlannerTabState extends State<PlannerTab> {
           Text(
             badSum
                 ? t(
-                    'The three percents must sum to exactly 100. Adjust one of them.',
-                    'يجب أن يجمع مجموع النسب الثلاث 100 بالضبط. عدل إحداها.',
+                    'The 3 percents must add up to 100. Change one of them.',
+                    'يجب أن يكون مجموع النسب الـ3 هو 100. غيّر واحدة منها.',
                   )
                 : t(
-                    'Income with up to two decimals, dot or comma, up to 9,999,999.99. Each percent runs from 0 to 100 with up to two decimals.',
-                    'الدخل بمنزلتين كحد أقصى بنقطة أو فاصلة حتى 9999999.99. كل نسبة من 0 إلى 100 بمنزلتين كحد أقصى.',
+                    'Write your pay like 3000 or 3000.50. Each percent is from 0 to 100.',
+                    'اكتب راتبك مثل 3000 أو 3000.50. كل نسبة من 0 إلى 100.',
                   ),
           )
         else ...[
@@ -143,7 +143,7 @@ class _PlannerTabState extends State<PlannerTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(t('Estimate', 'التقدير'), style: style.titleLarge),
+                  Text(t('Your split', 'تقسيمك'), style: style.titleLarge),
                   const SizedBox(height: 12),
                   row(t('Needs', 'الحاجات'), widget.s.money(p!.needsCents), style),
                   row(t('Wants', 'الرغبات'), widget.s.money(p!.wantsCents), style),
@@ -168,14 +168,14 @@ class _PlannerTabState extends State<PlannerTab> {
           const Divider(height: 24),
           Text(
             t(
-              'Each amount rounds half up on its own, so the sum can sit a hundredth off the income; the sum row keeps that visible. The yearly reading is twelve identical sample months.',
-              'يقرب كل مبلغ على حدة وعند النصف إلى الأعلى فيمكن أن يبعد المجموع عن الدخل بجزء من مئة؛ يبقي صف المجموع ذلك مرئياً. القراءة السنوية اثنا عشر شهراً نموذجياً متماثلاً.',
+              'Small rounding can move the total by 0.01. The sum line shows it. The yearly number is 12 months like this one.',
+              'التقريب الصغير قد يغيّر المجموع بـ0.01. سطر المجموع يريك ذلك. الرقم السنوي هو 12 شهرًا مثل هذا الشهر.',
             ),
           ),
           Text(
             t(
-              'Budget from net income, not gross. Taxes, debts, irregular income and spending tracking are outside this model.',
-              'وازن من صافي الدخل لا الإجمالي. الضرائب والديون والدخل غير المنتظم وتتبع الإنفاق خارج هذا النموذج.',
+              'Use the pay that really arrives in your hand, after tax. That is the money you can plan with.',
+              'استخدم الراتب الذي يصل إلى يدك فعلًا، بعد الضريبة. هذا هو المال الذي تستطيع التخطيط به.',
             ),
           ),
         ],

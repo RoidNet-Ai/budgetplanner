@@ -10,7 +10,7 @@ on:
       caption:
         description: 'Caption sent with the APK (version and what changed)'
         required: true
-        default: 'budgetplanner 1.0.1+5 — للفحص'
+        default: 'budgetplanner 1.0.2+6 — للفحص (دروس حقيقية + تحكم بالنفقات)؛ +5 مستبدَل لا تفحصه'
 
 concurrency:
   group: send-apk-${{ github.ref }}

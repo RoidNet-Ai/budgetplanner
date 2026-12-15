@@ -120,6 +120,85 @@ class _GoalsPageState extends State<GoalsPage> {
     ]);
   }
 
+
+  Future<void> _editGoal(SavingsGoal goal) async {
+    final name = TextEditingController(text: goal.name);
+    final target = TextEditingController(text: s.money(goal.targetCents));
+    final saved = TextEditingController(text: s.money(goal.savedCents));
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.t('goal_edit')),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                key: const ValueKey('goalEditName'),
+                controller: name,
+                autofocus: true,
+                decoration: InputDecoration(labelText: s.t('goal_name')),
+              ),
+              TextField(
+                key: const ValueKey('goalEditTarget'),
+                controller: target,
+                textDirection: TextDirection.ltr,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(labelText: s.t('goal_target')),
+              ),
+              TextField(
+                key: const ValueKey('goalEditSaved'),
+                controller: saved,
+                textDirection: TextDirection.ltr,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(labelText: s.t('goal_saved')),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(s.t('cancel')),
+          ),
+          FilledButton(
+            key: const ValueKey('goal-edit-save'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(s.t('save')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    int targetCents;
+    int savedCents;
+    try {
+      targetCents = parseMoney(target.text);
+      savedCents = saved.text.trim().isEmpty ? 0 : parseMoney(saved.text);
+    } on ArgumentError {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(s.t('two_decimals'))));
+      return;
+    }
+    final label = name.text.trim();
+    if (label.isEmpty || targetCents <= 0) return;
+    await _save([
+      for (final g in goals)
+        g.id == goal.id
+            ? g.copyWith(
+                name: label,
+                targetCents: targetCents,
+                savedCents: savedCents,
+              )
+            : g,
+    ]);
+  }
+
   Future<void> _addMoney(SavingsGoal goal) async {
     final amount = TextEditingController();
     final ok = await showDialog<bool>(
@@ -224,6 +303,12 @@ class _GoalsPageState extends State<GoalsPage> {
                                 goal.name,
                                 style: theme.textTheme.titleLarge,
                               ),
+                            ),
+                            IconButton(
+                              key: ValueKey('goal-edit-${goal.id}'),
+                              tooltip: s.t('edit'),
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () => _editGoal(goal),
                             ),
                             IconButton(
                               tooltip: s.t('delete'),
