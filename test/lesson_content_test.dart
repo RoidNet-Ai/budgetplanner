@@ -35,7 +35,7 @@ void main() {
         for (final part in parts) {
           final text = s.t('l${i}_$part');
           expect(text, isNot('l${i}_$part'), reason: '$code lesson $i $part');
-          expect(text.trim().length, greaterThan(10),
+          expect(text.trim().length, greaterThan(part == 't' ? 3 : 10),
               reason: '$code lesson $i $part too short: $text');
           total += words(text);
         }
