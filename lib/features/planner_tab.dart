@@ -28,7 +28,7 @@ class _PlannerTabState extends State<PlannerTab> {
             .split('')
             .map((ch) {
               final d = int.tryParse(ch);
-              return d == null ? ch : '٠١٢٣٤٥٦٧٨٩'[d];
+              return d == null ? ch : '0123456789'[d];
             })
             .join();
       }
@@ -103,7 +103,7 @@ class _PlannerTabState extends State<PlannerTab> {
         Text(
           t(
             'Sample figures in one two-decimal currency. The 50/30/20 split is a teaching heuristic, not advice.',
-            'أرقام مثال بعملة واحدة من منزلتين. تقسيم ٥٠ و٣٠ و٢٠ قاعدة تعليمية استرشادية لا نصيحة.',
+            'أرقام مثال بعملة واحدة من منزلتين. تقسيم 50 و30 و20 قاعدة تعليمية استرشادية لا نصيحة.',
           ),
         ),
         const SizedBox(height: 16),
@@ -128,11 +128,11 @@ class _PlannerTabState extends State<PlannerTab> {
             badSum
                 ? t(
                     'The three percents must sum to exactly 100. Adjust one of them.',
-                    'يجب أن يجمع مجموع النسب الثلاث ١٠٠ بالضبط. عدل إحداها.',
+                    'يجب أن يجمع مجموع النسب الثلاث 100 بالضبط. عدل إحداها.',
                   )
                 : t(
                     'Income with up to two decimals, dot or comma, up to 9,999,999.99. Each percent runs from 0 to 100 with up to two decimals.',
-                    'الدخل بمنزلتين كحد أقصى بنقطة أو فاصلة حتى ٩٩٩٩٩٩٩٫٩٩. كل نسبة من ٠ إلى ١٠٠ بمنزلتين كحد أقصى.',
+                    'الدخل بمنزلتين كحد أقصى بنقطة أو فاصلة حتى 9999999.99. كل نسبة من 0 إلى 100 بمنزلتين كحد أقصى.',
                   ),
           )
         else ...[
@@ -156,7 +156,7 @@ class _PlannerTabState extends State<PlannerTab> {
                   row(
                     t(
                       'Savings per year (12 months)',
-                      'الادخار السنوي (١٢ شهراً)',
+                      'الادخار السنوي (12 شهراً)',
                     ),
                     widget.s.money(p!.yearlySavingsCents),
                     style,

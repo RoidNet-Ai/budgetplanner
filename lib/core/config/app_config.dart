@@ -44,4 +44,12 @@ class AppConfig {
 
   static String get playStoreUrl =>
       'https://play.google.com/store/apps/details?id=$packageName';
+
+  /// Where a subscriber manages or cancels: the store that sold the
+  /// subscription, one tap from Settings and the paywall. Cancelling
+  /// must never be a hunt (the competitors' most-hated failure).
+  static const String playSubscriptionsUrl =
+      'https://play.google.com/store/account/subscriptions';
+  static const String appStoreSubscriptionsUrl =
+      'https://apps.apple.com/account/subscriptions';
 }

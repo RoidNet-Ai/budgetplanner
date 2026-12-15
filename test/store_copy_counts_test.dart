@@ -50,7 +50,7 @@ void main() {
   };
 
   // Either digit system: the English copy states 3,000.00 and the Arabic copy
-  // states ٣٠٠٠٫٠٠. A gate that only knows Latin digits would quietly stop
+  // states 3000.00. A gate that only knows Latin digits would quietly stop
   // reading the Arabic sentence.
   final moneyToken = RegExp(
     r'(?:[0-9\u0660-\u0669]{1,3}(?:[,\u066C][0-9\u0660-\u0669]{3})+|[0-9\u0660-\u0669]+)[.\u066B][0-9\u0660-\u0669]{2}',

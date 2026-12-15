@@ -1,6 +1,6 @@
 import '../core/strings.dart';
 
-/// The day and the month by name, in the locale's digits. One place, so
+/// The day and the month by name, in Latin digits (0-9), Arabic included. One place, so
 /// every screen writes a date the same way.
 String dateLabel(S s, DateTime d) {
   const monthsEn = [

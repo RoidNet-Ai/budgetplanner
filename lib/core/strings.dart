@@ -9,43 +9,32 @@ class S {
   String t(String k) => _tables[code]?[k] ?? _tables['en']![k] ?? k;
   String f(String k, Map<String, Object> v) {
     var s = t(k);
-    // Every value goes through the digit formatter, so a figure cannot reach an
-    // Arabic sentence in Latin digits by being interpolated here. That is how
-    // "تبدأ في اليوم 25" shipped: the call site passed a bare int.
+    // Every value goes through the digit formatter, so a figure always
+    // reaches the screen in Latin digits (0-9), Arabic included.
     v.forEach((a, b) => s = s.replaceAll('{$a}', digits(b)));
     return s;
   }
 
   static Set<String> debugKeys(String l) => _tables[l]!.keys.toSet();
 
-  /// Money as this locale writes it: Arabic-Indic digits and the Arabic
-  /// decimal separator in Arabic, Latin digits and a full stop in English.
-  ///
-  /// The separator matters as much as the digits. U+066B is the Arabic decimal
-  /// separator; a full stop between Arabic-Indic digits reads as the end of a
-  /// sentence, so ٦٠٠.٠٠ is not the same statement as ٦٠٠٫٠٠.
+  /// Money, always in Latin digits (0-9) with a full-stop decimal
+  /// separator, in Arabic exactly as in English (Muhammad's rule,
+  /// 2026-12-15). [latinDigits] is kept for call-site compatibility and
+  /// no longer changes anything: there is no Arabic-Indic rendering.
   String money(int cents, {bool latinDigits = false}) {
     final negative = cents < 0;
     final abs = negative ? -cents : cents;
     final whole = _group('${abs ~/ 100}', groupSeparator);
     final fraction = (abs % 100).toString().padLeft(2, '0');
-    final separator = rtl && !latinDigits ? '\u066B' : '.';
-    final body = rtl && !latinDigits
-        ? '${_toArabicDigits(whole)}$separator${_toArabicDigits(fraction)}'
-        : '$whole$separator$fraction';
+    final body = '$whole.$fraction';
     // The sign is added here, not by the widget, so it cannot be separated from
     // the number by a line break or by the bidi algorithm.
     return negative ? '-$body' : body;
   }
 
-  /// The thousands separator this locale writes: a comma in English, and the
-  /// Arabic thousands separator U+066C in Arabic, which is not the same mark as
-  /// the decimal separator and must not be confused with it.
-  ///
-  /// Grouping lives here so every screen agrees. The amounts that matter in a
-  /// budget are the four and five figure ones, and 120000 read as 120000 is a
-  /// quantity a person has to count digits to understand.
-  String get groupSeparator => rtl ? '\u066C' : ',';
+  /// Thousands are grouped with a comma in every language, so a figure
+  /// reads the same way on an Arabic screen as on an English one.
+  String get groupSeparator => ',';
 
   /// Inserts the separator every three digits from the right.
   static String _group(String digits, String separator) {
@@ -57,19 +46,17 @@ class S {
     return out.toString();
   }
 
-  static String _toArabicDigits(String value) => value.split('').map((c) {
-    final d = int.tryParse(c);
-    return d == null ? c : '٠١٢٣٤٥٦٧٨٩'[d];
+  /// A whole number in Latin digits (0-9), always. Arabic-Indic digits
+  /// in the input (for example a figure pasted into a template value)
+  /// are converted to Latin, never the other way round.
+  String digits(Object value) => '$value'.split('').map((ch) {
+    final i = '0123456789'.indexOf(ch);
+    if (i >= 0) return ch;
+    final code = ch.codeUnitAt(0);
+    // Arabic-Indic digit block U+0660..U+0669.
+    if (code >= 0x0660 && code <= 0x0669) return '${code - 0x0660}';
+    return ch;
   }).join();
-
-  /// A whole number in the digits this locale writes.
-  ///
-  /// One place, because a screen that writes its own figures reads as two
-  /// numeral systems on one page: the paydays screen said "تبدأ في اليوم 25"
-  /// beside "٢٥ ديسمبر", and the cause was a second conversion written inline
-  /// that looked up the Arabic digits by an ASCII character, found nothing and
-  /// passed the Latin figure through unchanged.
-  String digits(Object value) => rtl ? _toArabicDigits('$value') : '$value';
 
   /// An Arabic count agrees with its noun: one, two, three to ten, and eleven
   /// and up each take a different form. The few and many forms follow the last
@@ -84,10 +71,7 @@ class S {
     if (n == 1) return one;
     if (n == 2) return two;
     final rest = n % 100;
-    final digits = '$n'.split('').map((c) {
-      final d = int.tryParse(c);
-      return d == null ? c : '٠١٢٣٤٥٦٧٨٩'[d];
-    }).join();
+    final digits = '$n'; // Latin digits, always (see [S.digits]).
     if (rest >= 3 && rest <= 10) return few.replaceAll('{count}', digits);
     return many.replaceAll('{count}', digits);
   }
@@ -215,6 +199,20 @@ class S {
     'paywall_privacy': 'Privacy Policy',
     'pro_open': 'Budget Planner Pro',
     'pro_active': 'Pro is active: every lesson is open and ads are removed.',
+    'backup_title': 'Backup and restore (free)',
+    'backup_body': 'Your budget lives on this phone. Export one backup file and restore it on any phone. Free, always.',
+    'backup_export': 'Export backup file',
+    'backup_restore': 'Restore from backup file',
+    'backup_restore_confirm_title': 'Restore this backup?',
+    'backup_restore_confirm_body': 'Restoring replaces the budget data on this phone with the data in the backup file.',
+    'backup_restored': 'Backup restored.',
+    'backup_failed': 'That file is not a Budget Planner backup. Nothing was changed.',
+    'manage_subscription': 'Manage or cancel subscription',
+    'subscription_terms': 'Subscriptions renew automatically until you cancel in your store account. The price shown is the full price for the period. Lifetime is one payment and never renews. No countdowns: the welcome prices are real store products.',
+    'plan_period_weekly': 'Full price for 1 week, renews automatically',
+    'plan_period_monthly': 'Full price for 1 month, renews automatically',
+    'plan_period_yearly': 'Full price for 1 year, renews automatically',
+    'plan_period_lifetime': 'One payment, never renews',
     'lesson_free_line': '{free} of {total} lessons are free',
     'lesson_locked': 'Locked lesson',
     'lesson_locked_body': 'This lesson is part of Pro. Watch a rewarded ad to open this one lesson, or open every lesson with Pro.',
@@ -374,14 +372,14 @@ class S {
     'line_carried': 'المرحّل {carried}',
     'planned_for_period': 'المخطط لهذه الفترة',
     'payday_day': 'في أي يوم تبدأ الفترة؟',
-    'payday_hint': 'اختر يوم وصول الراتب، من ١ إلى ٢٨. الأيام ٢٩ و٣٠ و٣١ لا توجد في كل شهر، فكانت الفترة ستتزحزح.',
+    'payday_hint': 'اختر يوم وصول الراتب، من 1 إلى 28. الأيام 29 و30 و31 لا توجد في كل شهر، فكانت الفترة ستتزحزح.',
     'payday_on': 'تبدأ في اليوم {day}',
-    'payday_cycle_28': 'كل ٢٨ يومًا من {date}',
+    'payday_cycle_28': 'كل 28 يومًا من {date}',
     'pay_schedule_title': 'كيف يُدفع لك',
     'pay_schedule_intro':
         'تبدأ الفترة في يوم وصول المال. تغيير هذا الآن لا يحرك فترة استخدمتها من قبل.',
     'pay_cycle_monthly': 'يوم من الشهر',
-    'pay_cycle_four_weekly': 'كل ٢٨ يومًا',
+    'pay_cycle_four_weekly': 'كل 28 يومًا',
     'previous_period': 'الفترة السابقة',
     'next_period': 'الفترة التالية',
     'add_spending': 'سجّل مصروفًا',
@@ -442,7 +440,7 @@ class S {
     'category': 'الفئة',
     'save': 'حفظ',
     'cancel': 'إلغاء',
-    'two_decimals': 'خانتان عشريتان على الأكثر، مثل ١٢٫٥٠',
+    'two_decimals': 'خانتان عشريتان على الأكثر، مثل 12.50',
     'course_title': 'حساب تقسيم الميزانية',
     'course_intro':
         'اثنا عشر درسًا أصليًا محلولًا. أرقام مثال فقط والتقسيم قاعدة استرشادية.',
@@ -477,6 +475,20 @@ class S {
     'paywall_privacy': 'سياسة الخصوصية',
     'pro_open': 'مخطط الميزانية برو',
     'pro_active': 'برو مفعّل: كل الدروس مفتوحة والإعلانات مزالة.',
+    'backup_title': 'النسخ الاحتياطي والاستعادة (مجانًا)',
+    'backup_body': 'ميزانيتك على هذا الهاتف. صدّر ملف نسخ واحدًا واستعده على أي هاتف. مجانًا دائمًا.',
+    'backup_export': 'تصدير ملف النسخ الاحتياطي',
+    'backup_restore': 'الاستعادة من ملف نسخ احتياطي',
+    'backup_restore_confirm_title': 'استعادة هذا النسخ الاحتياطي؟',
+    'backup_restore_confirm_body': 'الاستعادة تستبدل بيانات الميزانية على هذا الهاتف ببيانات ملف النسخ الاحتياطي.',
+    'backup_restored': 'تمت استعادة النسخ الاحتياطي.',
+    'backup_failed': 'هذا الملف ليس نسخًا احتياطيًا لمخطط الميزانية. لم يتغيّر شيء.',
+    'manage_subscription': 'إدارة الاشتراك أو إلغاؤه',
+    'subscription_terms': 'الاشتراكات تتجدد تلقائيًا حتى تلغيها من حساب متجرك. السعر المعروض هو السعر الكامل للمدة. مدى الحياة دفعة واحدة ولا يتجدد أبدًا. لا عدّادات وهمية: أسعار الترحيب منتجات متجر حقيقية.',
+    'plan_period_weekly': 'السعر الكامل لأسبوع واحد، يتجدد تلقائيًا',
+    'plan_period_monthly': 'السعر الكامل لشهر واحد، يتجدد تلقائيًا',
+    'plan_period_yearly': 'السعر الكامل لسنة واحدة، يتجدد تلقائيًا',
+    'plan_period_lifetime': 'دفعة واحدة، لا يتجدد أبدًا',
     'lesson_free_line': '{free} من {total} دروس مجانية',
     'lesson_locked': 'درس مقفل',
     'lesson_locked_body': 'هذا الدرس ضمن برو. شاهد إعلانًا بمكافأة لفتح هذا الدرس وحده، أو افتح كل الدروس مع برو.',
@@ -504,7 +516,7 @@ class S {
     'section_reports': 'تقرير الشهر',
     'section_debts': 'الديون',
     'section_paydays': 'الرواتب القادمة',
-    'section_calc': 'حاسبة ٥٠/٣٠/٢٠',
+    'section_calc': 'حاسبة 50/30/20',
     'section_forecast': 'توقّع التدفق النقدي',
     'pro_tag': 'برو',
     'rewarded_card_title': 'افتح درسًا إضافيًا مجانًا',
@@ -569,26 +581,26 @@ class S {
     'plan_lifetime_welcome': 'مدى الحياة · سعر الترحيب',
     'currency_label': 'العملة',
     'l1_t': 'مثال ميزانية مغلق',
-    'l1_b': 'دخل شهري ٣٠٠٠٫٠٠ بعملة من منزلتين مقسم ٥٠ و٣٠ و٢٠ في المئة يعطي ١٥٠٠٫٠٠ للحاجات و٩٠٠٫٠٠ للرغبات و٦٠٠٫٠٠ للادخار. يحسب المخطط المبالغ الثلاثة وقراءة سنوية. كل الأرقام بما فيها النسب قابلة للتعديل.',
-    'l1_q': 'كم مبلغ الحاجات من ٣٠٠٠٫٠٠ بنسبة ٥٠ في المئة؟',
-    'l1_a': '١٥٠٠٫٠٠.',
+    'l1_b': 'دخل شهري 3000.00 بعملة من منزلتين مقسم 50 و30 و20 في المئة يعطي 1500.00 للحاجات و900.00 للرغبات و600.00 للادخار. يحسب المخطط المبالغ الثلاثة وقراءة سنوية. كل الأرقام بما فيها النسب قابلة للتعديل.',
+    'l1_q': 'كم مبلغ الحاجات من 3000.00 بنسبة 50 في المئة؟',
+    'l1_a': '1500.00.',
     'l2_t': 'التقسيم قاعدة استرشادية لا حكم',
     'l2_b': 'خمسون وثلاثون وعشرون تقسيم تعليمي شائع لا أكثر. المدن غالية الإيجار تدفع الحاجات فوق النصف، والأهداف الجريئة ترفع الادخار. يقبل المخطط أي ثلاث نسب مجموعها مئة ويرفض غيرها.',
-    'l2_q': 'هل يجب أن تكون النسب ٥٠ و٣٠ و٢٠ دائماً؟',
-    'l2_a': 'لا، أي ثلاث قيم مجموعها ١٠٠ تعمل.',
+    'l2_q': 'هل يجب أن تكون النسب 50 و30 و20 دائماً؟',
+    'l2_a': 'لا، أي ثلاث قيم مجموعها 100 تعمل.',
     'l3_t': 'نسب من الدخل الكامل',
-    'l3_b': 'كل مبلغ هو الدخل في نسبته على مئة مقرباً لأقرب جزء من مئة. عشرة في المئة من ٣٠٠٠٫٠٠ هي ٣٠٠٫٠٠ وخمسة في المئة نصفها. يطابق المخطط تلك المراجع بالضبط.',
+    'l3_b': 'كل مبلغ هو الدخل في نسبته على مئة مقرباً لأقرب جزء من مئة. عشرة في المئة من 3000.00 هي 300.00 وخمسة في المئة نصفها. يطابق المخطط تلك المراجع بالضبط.',
     'l3_q':
-        'كم مبلغ ٢٠ في المئة من ٣٠٠٠٫٠٠؟',
-    'l3_a': '٦٠٠٫٠٠.',
+        'كم مبلغ 20 في المئة من 3000.00؟',
+    'l3_a': '600.00.',
     'l4_t': 'قد يزيح التقريب جزءاً من مئة',
     'l4_b': 'تقرب المبالغ الثلاثة كل على حدة والنصف للأعلى فيمكن أن يختلف مجموعها عن الدخل بجزء من مئة في أي اتجاه. يعرض المخطط المجموع بجانب الدخل ليبقى الأثر مرئياً بدل إخفائه.',
     'l4_q': 'هل يجمع المبلغان المقربان الدخل دائماً؟',
     'l4_a': 'ليس دائماً، قد يزيح التقريب جزءاً من مئة.',
     'l5_t': 'السنة اثنا عشر شهراً نموذجياً',
     'l5_b': 'تضرب القراءة السنوية المبالغ الشهرية باثني عشر. الدخل والأسعار الحقيقية تتحرك خلال السنة فاعتبر الرقم السنوي إسقاطاً بسيطاً لشهر واحد مستقر لا توقعاً.',
-    'l5_q': 'كم الادخار السنوي بمعدل ٦٠٠٫٠٠ شهرياً؟',
-    'l5_a': '٧٢٠٠٫٠٠ أي اثنا عشر شهراً نموذجياً.',
+    'l5_q': 'كم الادخار السنوي بمعدل 600.00 شهرياً؟',
+    'l5_a': '7200.00 أي اثنا عشر شهراً نموذجياً.',
     'l6_t': 'صافي الدخل هو المدخل الصادق',
     'l6_b': 'وازن من المال الذي يصل فعلاً بعد الضريبة واقتطاعات الرواتب. إدخال رقم إجمالي ينفخ كل حصة. لا يمكن للمخطط معرفة اقتطاعاتك؛ أدخل الصافي من قسيمة راتب حقيقية.',
     'l6_q': 'أي رقم دخل تدخل؟',
@@ -598,11 +610,11 @@ class S {
     'l7_q': 'هل يتتبع المخطط إنفاقك؟',
     'l7_a': 'لا، يحسب تقسيماً والتتبع عادة منفصلة.',
     'l8_t': 'عدل رافعة واحدة كل مرة',
-    'l8_b': 'عندما لا يناسب التقسيم حرك نسبة واحدة وراقب المبالغ. خمس نقاط من الرغبات إلى الادخار على ٣٠٠٠٫٠٠ تنقل ١٥٠٫٠٠ شهرياً أي ١٨٠٠٫٠٠ سنوياً. رافعة صغيرة وحساب صادق ومقايضة مرئية.',
-    'l8_q': 'ما أثر نقل ٥ في المئة على ٣٠٠٠٫٠٠؟',
-    'l8_a': 'ينتقل ١٥٠٫٠٠ شهرياً بين الحصص.',
+    'l8_b': 'عندما لا يناسب التقسيم حرك نسبة واحدة وراقب المبالغ. خمس نقاط من الرغبات إلى الادخار على 3000.00 تنقل 150.00 شهرياً أي 1800.00 سنوياً. رافعة صغيرة وحساب صادق ومقايضة مرئية.',
+    'l8_q': 'ما أثر نقل 5 في المئة على 3000.00؟',
+    'l8_a': 'ينتقل 150.00 شهرياً بين الحصص.',
     'l9_t': 'تبدأ الفترة يوم الراتب',
-    'l9_b': 'الشهر الذي يبدأ في الأول شهر يصعب تتبعه: يخرج الإيجار قبل وصول المال، ويُقضى الأسبوع الأخير في الانتظار. هنا تبدأ الفترة يوم وصول راتبك، فكل رقم على الشاشة مال بين يديك. واليوم محصور بين ١ و٢٨، لأن ٢٩ و٣٠ و٣١ لا توجد في كل شهر، والفترة التي تتزحزح تتزحزح معها أرقامها.',
+    'l9_b': 'الشهر الذي يبدأ في الأول شهر يصعب تتبعه: يخرج الإيجار قبل وصول المال، ويُقضى الأسبوع الأخير في الانتظار. هنا تبدأ الفترة يوم وصول راتبك، فكل رقم على الشاشة مال بين يديك. واليوم محصور بين 1 و28، لأن 29 و30 و31 لا توجد في كل شهر، والفترة التي تتزحزح تتزحزح معها أرقامها.',
     'l9_q': 'لماذا تبدأ الفترة يوم الراتب لا في أول الشهر؟',
     'l9_a': 'لأن المال يصل يوم الراتب، فتحتوي الفترة مالًا تملكه فعلًا.',
     'l10_t': 'المتبقي يُرحَّل والعجز يُظهر',
@@ -610,12 +622,12 @@ class S {
     'l10_q': 'ما مصير المال المتبقي في فئة عند نهاية الفترة؟',
     'l10_a': 'يُرحَّل إلى الفترة التالية، والتجاوز يُرحَّل أيضًا ويُعلَّم.',
     'l11_t': 'الراتب كل أربعة أسابيع يعني ثلاثة عشر راتبًا',
-    'l11_b': 'أربعة أسابيع ٢٨ يومًا، والسنة تحمل ثلاثة عشر منها، فمن يُدفع له كل أربعة أسابيع يتقاضى ثلاثة عشر مرة لا اثنتي عشرة. وكل راتب يقع قبل سابقه بيومين أو ثلاثة في الشهر، ومرة في السنة يحمل شهر راتبين. والخطة المبنية على دخل شهري واحد تُنقص تلك السنة راتبًا كاملًا دون أن تشعر. هنا تُثبَّت الفترة على يوم الراتب الفعلي وتستمر ٢٨ يومًا. والقراءة السنوية في شاشة المخطط تبقى اثني عشر شهرًا نموذجيًا، فلدخل كل أربعة أسابيع تُنقص راتبًا واحدًا؛ والشاشة تقول اثني عشر وتعني اثني عشر.',
+    'l11_b': 'أربعة أسابيع 28 يومًا، والسنة تحمل ثلاثة عشر منها، فمن يُدفع له كل أربعة أسابيع يتقاضى ثلاثة عشر مرة لا اثنتي عشرة. وكل راتب يقع قبل سابقه بيومين أو ثلاثة في الشهر، ومرة في السنة يحمل شهر راتبين. والخطة المبنية على دخل شهري واحد تُنقص تلك السنة راتبًا كاملًا دون أن تشعر. هنا تُثبَّت الفترة على يوم الراتب الفعلي وتستمر 28 يومًا. والقراءة السنوية في شاشة المخطط تبقى اثني عشر شهرًا نموذجيًا، فلدخل كل أربعة أسابيع تُنقص راتبًا واحدًا؛ والشاشة تقول اثني عشر وتعني اثني عشر.',
     'l11_q': 'إذا كان راتبك كل أربعة أسابيع، فكم راتبًا في السنة؟',
     'l11_a': 'ثلاثة عشر. اثنان وخمسون أسبوعًا هي ثلاثة عشر فترة من أربعة أسابيع، فشهر واحد في السنة يحمل راتبين.',
     'l12_t': 'دين بفائدة، محسوب شهرًا بشهر',
-    'l12_b': 'دين قدره ١٬٢٠٠٫٠٠ بفائدة ١٢ بالمئة سنويًا ودفعة ١١٠٫٠٠ شهريًا يُسدَّد في ١٢ شهرًا ويكلّف ٧٧٫١١ فائدة. تُحتسب الفائدة على الرصيد في أول كل شهر بواحد على اثني عشر من المعدل السنوي، ثم تُخصم الدفعة بعدها: هكذا يُعرض القسط الاستهلاكي عادة، وهي القراءة التي يستطيع الشخص مقارنتها بكشف حسابه. والمعدل الثابت على أصل الدين يُظهر رقمًا أصغر بكثير للدين نفسه، ولهذا تذكر شاشة الديون أي طريقة تستخدم قبل أن تعرض أي رقم.',
-    'l12_q': 'كم فائدة ١٬٢٠٠٫٠٠ بمعدل ١٢ بالمئة سنويًا ودفعة ١١٠٫٠٠ شهريًا؟',
-    'l12_a': '٧٧٫١١ على ١٢ شهرًا. والدفعة الأخيرة أصغر، ٦٧٫١١، لأن الرصيد قد نزل.',
+    'l12_b': 'دين قدره 1,200.00 بفائدة 12 بالمئة سنويًا ودفعة 110.00 شهريًا يُسدَّد في 12 شهرًا ويكلّف 77.11 فائدة. تُحتسب الفائدة على الرصيد في أول كل شهر بواحد على اثني عشر من المعدل السنوي، ثم تُخصم الدفعة بعدها: هكذا يُعرض القسط الاستهلاكي عادة، وهي القراءة التي يستطيع الشخص مقارنتها بكشف حسابه. والمعدل الثابت على أصل الدين يُظهر رقمًا أصغر بكثير للدين نفسه، ولهذا تذكر شاشة الديون أي طريقة تستخدم قبل أن تعرض أي رقم.',
+    'l12_q': 'كم فائدة 1,200.00 بمعدل 12 بالمئة سنويًا ودفعة 110.00 شهريًا؟',
+    'l12_a': '77.11 على 12 شهرًا. والدفعة الأخيرة أصغر، 67.11، لأن الرصيد قد نزل.',
   };
 }

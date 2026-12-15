@@ -39,7 +39,7 @@ void main() {
     expect(find.textContaining('راتبان في هذه الفترة'), findsNothing);
     // And the screen does not say the period starts on a day of the month when
     // it starts on a payday.
-    expect(find.textContaining('كل ٢٨ يومًا'), findsOneWidget);
+    expect(find.textContaining('كل 28 يومًا'), findsOneWidget);
     expect(find.textContaining('تبدأ في اليوم'), findsNothing);
   });
 

@@ -43,8 +43,8 @@ void main() {
     await tester.tap(find.text('أضف فاتورة'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('billName')), 'الإنترنت');
-    await tester.enterText(find.byKey(const ValueKey('billAmount')), '٢٥٠٫٠٠');
-    await tester.enterText(find.byKey(const ValueKey('billDay')), '٢٠');
+    await tester.enterText(find.byKey(const ValueKey('billAmount')), '250.00');
+    await tester.enterText(find.byKey(const ValueKey('billDay')), '20');
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
 
@@ -76,7 +76,7 @@ void main() {
     await tester.tap(find.text('الإنترنت'));
     await tester.pumpAndSettle();
     expect(find.text('عدّل هذه الفاتورة'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('billAmount')), '٣٠٠٫٠٠');
+    await tester.enterText(find.byKey(const ValueKey('billAmount')), '300.00');
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
 
@@ -104,7 +104,7 @@ void main() {
       ),
     ]);
     await pumpPeriod(tester, store);
-    expect(find.text('٢٥٠٫٠٠'), findsWidgets);
+    expect(find.text('250.00'), findsWidgets);
 
     await tester.tap(find.byType(Checkbox).first);
     await tester.pumpAndSettle();
@@ -114,6 +114,6 @@ void main() {
     // four-weekly periods starting in one calendar month.
     expect(reloaded.paidBills, contains(Store.paidKey(start, 'net')),
         reason: 'the paid marker key must carry the full period start');
-    expect(find.text('٠٫٠٠'), findsWidgets);
+    expect(find.text('0.00'), findsWidgets);
   });
 }

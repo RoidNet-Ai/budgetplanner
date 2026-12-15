@@ -371,15 +371,43 @@ def main():
     tap_text("Settings", "settings-tab")
     expect("Language", "settings")
     shot("15-settings")
+    # Free backup/restore and store subscription management are visible
+    # in Settings (competitor-gap fixes), not buried or paywalled.
+    tap_text_scroll("Export backup file", "settings-backup-visible") \
+        if False else None
+    for _ in range(4):
+        if find("Export backup file", timeout=3):
+            break
+        swipe_up()
+    expect("Backup and restore (free)", "settings-backup-title")
+    expect("Restore from backup file", "settings-backup-restore")
+    shot("15a-settings-backup")
+    for _ in range(4):
+        if find("Manage or cancel subscription", timeout=3):
+            break
+        swipe_up()
+    expect("Manage or cancel subscription", "settings-manage-subscription")
+    expect("Restore purchases", "settings-restore-purchases")
+    shot("15b-settings-subscription")
+    for _ in range(4):
+        if find("العربية", timeout=3):
+            break
+        swipe_down()
     tap_text("العربية", "settings-arabic")
     time.sleep(2)
-    shot("15b-settings-arabic")
+    shot("15c-settings-arabic")
     print("ARABIC_SETTINGS_TEXTS", texts(), flush=True)
     tap_text("اليوم", "arabic-today-tab")
     expect("آمن للإنفاق اليوم", "arabic-home")
     time.sleep(8)
     shot("16-home-arabic")
-    print("ARABIC_HOME_TEXTS", texts(), flush=True)
+    arabic_texts = texts()
+    print("ARABIC_HOME_TEXTS", arabic_texts, flush=True)
+    bad = [t for t in arabic_texts if any("\u0660" <= ch <= "\u0669" for ch in t)]
+    print("ARABIC_INDIC_DIGITS_ON_HOME", bad, flush=True)
+    if bad:
+        raise SystemExit(f"FAIL latin-digits: Arabic-Indic digits on home {bad}")
+    print("ok latin-digits: Arabic home uses 0-9 only", flush=True)
 
     finish()
 

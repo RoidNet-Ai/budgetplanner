@@ -412,6 +412,98 @@ class Store {
   static String legacyPaidKey(DateTime periodStart, String billId) =>
       '${periodStart.year}-${periodStart.month}-$billId';
 
+  /// Keys that make up the person's budget. A backup file carries exactly
+  /// these, nothing else: the cached Pro entitlement is deliberately not
+  /// in a backup (a file must never grant Pro; Restore Purchases does
+  /// that through the store), and no identifier leaves the phone.
+  static const backupKeys = <String>[
+    'locale',
+    'currency',
+    'payday',
+    'expectedIncome',
+    'categories',
+    'plans',
+    'entries',
+    'bills',
+    'goals',
+    'debts',
+    'paySchedule',
+    'payScheduleEras',
+    'paySchedulePrevious',
+    'payScheduleChangedOn',
+    'bonusPaydays',
+    'bonusTargets',
+    'bonusAmounts',
+    'paidBills',
+    'done',
+    'rewardedLessons',
+    'onboardingSeen',
+    'paywallShown',
+    'welcomePaywallShown',
+  ];
+
+  /// One free backup file: every budget figure on this phone as JSON the
+  /// person can keep anywhere and restore on any phone. Competitors lock
+  /// export behind Premium or lose data in a sync failure; a local app
+  /// without restore would repeat the second failure, so this is free
+  /// and complete, never a Pro feature.
+  Map<String, Object?> exportBackup() => {
+    'app': 'budgetplanner',
+    'backupVersion': 1,
+    'exportedAt': DateTime.now().toIso8601String(),
+    'data': {
+      for (final key in backupKeys)
+        if (_p.get(key) != null) key: _p.get(key),
+    },
+  };
+
+  /// Restore a backup made by [exportBackup]. Returns false and changes
+  /// nothing when the file is not one of ours or a value has the wrong
+  /// type: a bad file must never half-replace a real budget. On success
+  /// the restored data replaces the current budget wholesale.
+  Future<bool> importBackup(Map<String, Object?> backup) async {
+    if (backup['app'] != 'budgetplanner' || backup['backupVersion'] != 1) {
+      return false;
+    }
+    final data = backup['data'];
+    if (data is! Map) return false;
+    // Validate every value, with the type its key is stored as, before
+    // touching anything: a backup with the wrong shape is refused
+    // whole, never half-applied over a real budget.
+    const intKeys = {'payday', 'expectedIncome'};
+    const boolKeys = {'onboardingSeen', 'paywallShown', 'welcomePaywallShown'};
+    const listKeys = {'bonusPaydays', 'paidBills', 'done', 'rewardedLessons'};
+    for (final entry in data.entries) {
+      final key = entry.key;
+      if (key is! String || !backupKeys.contains(key)) return false;
+      final value = entry.value;
+      final ok = intKeys.contains(key)
+          ? value is int
+          : boolKeys.contains(key)
+          ? value is bool
+          : listKeys.contains(key)
+          ? value is List && value.every((e) => e is String)
+          : value is String;
+      if (!ok) return false;
+    }
+    for (final key in backupKeys) {
+      final value = data[key];
+      if (value == null) {
+        await _p.remove(key);
+      } else if (value is String) {
+        await _p.setString(key, value);
+      } else if (value is int) {
+        await _p.setInt(key, value);
+      } else if (value is bool) {
+        await _p.setBool(key, value);
+      } else if (value is List) {
+        await _p.setStringList(key, [for (final e in value) e as String]);
+      }
+    }
+    localeChanges.value++;
+    return true;
+  }
+
   bool isBillPaid(DateTime periodStart, String billId) =>
       paidBills.contains(paidKey(periodStart, billId)) ||
       paidBills.contains(legacyPaidKey(periodStart, billId));

@@ -51,7 +51,7 @@ class _LearnTabState extends State<LearnTab> {
         const SizedBox(height: 4),
         Text(s.t('course_intro'), style: theme.textTheme.bodyMedium),
         const SizedBox(height: 4),
-        // "٢ من ٨", not "٢ / ٨": two slashed numerals in a right-to-left line
+        // "2 من 8", not "2 / 8": two slashed numerals in a right-to-left line
         // can be read in either direction, and the wrong reading says eight of
         // two. One direction, both counts named.
         Text(

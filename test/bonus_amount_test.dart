@@ -79,11 +79,11 @@ void main() {
     expect(tester.widget<TextField>(field).controller!.text, isEmpty);
 
     // Arabic-Indic digits are what an Arabic keyboard types.
-    await tester.enterText(field, '٢٥٠');
+    await tester.enterText(field, '250');
     await tester.tap(find.text('حفظ'));
     await tester.pumpAndSettle();
 
-    expect(find.text('خطتك: ٢٥٠٫٠٠'), findsOneWidget);
+    expect(find.text('خطتك: 250.00'), findsOneWidget);
     expect(store.bonusAmounts[Store.bonusKey(DateTime(2026, 12, 24))], 25000);
 
     // Clearing the field keeps the label and drops only the number.
@@ -93,7 +93,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.widget<TextField>(field).controller!.text,
-      '٢٥٠٫٠٠',
+      '250.00',
       reason: 'the person edits their own number, not an app figure',
     );
     await tester.enterText(field, '');
