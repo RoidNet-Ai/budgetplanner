@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: macos-latest
+    runs-on: macos-14
     timeout-minutes: 60
     env:
       BUNDLE_ID: com.roidnet.budgetplanner
