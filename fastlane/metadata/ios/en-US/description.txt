@@ -5,3 +5,7 @@ Enter a net monthly income and three percents for needs, wants and savings; the 
 The 50, 30, 20 split is a teaching heuristic, not advice. Budget from net income, not gross. Taxes and irregular income are outside the model. Spending, recurring bills and debt payoff are inside it, entered by hand, with no bank connection. Twelve original EN+AR worked lessons. Offline, no account.
 
 Contains ads (Google AdMob).
+
+Support: info@roidnet.com
+Privacy Policy: https://roidnet.com/links/app-privacy.html
+Terms of Use (EULA): https://roidnet.com/links/app-terms.html
