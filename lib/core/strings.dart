@@ -484,7 +484,7 @@ class S {
     'l11_s2': 'Each pay comes 2 or 3 days earlier in the month. Once a year, one month has two pays. That month feels rich. Plan it, do not waste it.',
     'l11_s3': 'Budget each 28 days as its own period. Bills that come monthly still need care. Some periods will hold a bill, some will not.',
     'l11_s4': 'Use the extra pay with a plan. Safety money, debt, or a goal. One extra pay a year can change your year.',
-    'l11_b': 'Rania is paid 2,000 dollars every 4 weeks. Twelve pays would be 24,000 dollars. Thirteen pays is 26,000 dollars. The extra 2,000 dollars pays her yearly car costs and adds 800 dollars to safety money. Note: the yearly reading in the calculator uses twelve sample months, so it shows twelve, and it means twelve.',
+    'l11_b': 'Rania is paid 2,000 dollars every 4 weeks. Twelve pays would be 24,000 dollars. That is thirteen pays: 26,000 dollars. The extra 2,000 dollars pays her yearly car costs and adds 800 dollars to safety money. Note: the yearly reading in the calculator uses twelve sample months, so it shows twelve, and it means twelve.',
     'l11_mistake': 'A common mistake: thinking the two-pay month is free money. Bills still come. Give the extra pay a job before it arrives.',
     'l11_try': 'Try it now: open Next paydays in the app. See your coming paydays and the bills before each one.',
     'l11_sum': 'Every 4 weeks means thirteen pays a year. Plan each 28 days. Give the extra pay a job.',
