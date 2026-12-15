@@ -141,6 +141,7 @@ class SettingsTab extends StatelessWidget {
           : parseMoney(controller.text);
       await store.setExpectedIncomeCents(cents);
     } on ArgumentError {
+      if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(s.t('two_decimals'))));
