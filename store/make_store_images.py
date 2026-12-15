@@ -3,8 +3,7 @@
 import os, math
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-ROOT = os.path.expanduser("~/workspace/budgetplanner-store-work/repo")
-OUT = os.path.expanduser("~/workspace/budgetplanner-store-work/out")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FB = f"{ROOT}/assets/fonts/Almarai-Bold.ttf"
 FR = f"{ROOT}/assets/fonts/Almarai-Regular.ttf"
 
@@ -79,44 +78,41 @@ def load(p): return Image.open(os.path.join(ROOT,p)).convert("RGB")
 def crop_frac(im,y0,y1,x0=0.0,x1=1.0):
     return im.crop((int(im.width*x0),int(im.height*y0),int(im.width*x1),int(im.height*y1)))
 
-# ---- sources (real screens) ----
-EN_PERIOD=load("store/frames/en/01-period.png")
-AR_PERIOD=load("store/frames/ar/01-period.png")
-EN_COURSE=load("store/frames/en/02-course.png")
-AR_COURSE=load("store/frames/ar/02-course.png")
-EN_CALC=load("fastlane/screenshots/en-US/04-calculator.png")
-EN_CALC2=load("store_shots/en/3.png")          # 50/35/15 variant
-EN_SET=load("fastlane/screenshots/en-US/03-settings.png")
-EN_LESSON=load("store_shots/en/4.png")
-AR_CALC=load("store_shots/ar/1.png")
-AR_LESSON=load("store_shots/ar/2.png")
-EN_HOME=load("fastlane/screenshots/en-US/01-home.png")
+# ---- sources (real screens captured by test/qa_store_shots_test.dart) ----
+def frame(lang, name):
+    return load(f"store/frames/capture/{lang}/bp-{name}.png")
 
-# shot: (headline, sub, screen)
-EN=[
- ("Split your pay\n50 / 30 / 20","Needs, wants and savings — in one tap",crop_frac(EN_CALC,0.02,0.86)),
- ("See what's left\nthis period","Planned vs spent, always up to date",crop_frac(EN_PERIOD,0.0,0.62)),
- ("Every bill,\none clear view","Rent, phone, internet — due dates included",crop_frac(EN_PERIOD,0.28,1.0)),
- ("Each category\nagainst its plan","Home, food, transport and more",crop_frac(EN_PERIOD,0.46,1.0)),
- ("Your split,\nyour rules","Any percentages that add up to 100",crop_frac(EN_CALC2,0.02,0.80)),
- ("Watch savings\ngrow for a year","600 a month becomes 7,200 a year",crop_frac(EN_CALC,0.42,0.98)),
- ("12 short lessons,\nworked by hand","Budget maths, step by step",crop_frac(EN_COURSE,0.0,0.80)),
- ("One idea at a time,\nthen practice","A quick question after every lesson",crop_frac(EN_LESSON,0.20,1.0)),
- ("Your period starts\non payday","Monthly or every 28 days — you choose",crop_frac(EN_PERIOD,0.0,0.86)),
- ("Private by design.\nNo account.","Everything stays on your phone · EN + عربي",crop_frac(EN_SET,0.0,0.82)),
+NAMES = ["01-today", "02-budget", "03-goals", "04-reports", "05-bills",
+         "06-calc", "07-paydays", "08-debts", "09-course", "10-settings"]
+EN_COPY = [
+ ("Safe to spend\ntoday", "One clear number every morning"),
+ ("Your budget\nby payday", "Planned vs spent, always current"),
+ ("Watch your goal\ngrow", "A savings goal with visible progress"),
+ ("Your month,\nin one report", "See where the money went"),
+ ("Every bill,\none clear view", "Due dates and paid marks included"),
+ ("Split your pay\n50 / 30 / 20", "Needs, wants and savings"),
+ ("Know your\nnext payday", "And the bills due before it"),
+ ("A clear plan\nfor every debt", "Payoff time and interest, estimated"),
+ ("12 short lessons,\nworked by hand", "Budget maths, step by step"),
+ ("Private by design.\nNo account.", "Everything stays on your phone · EN + عربي"),
 ]
-AR=[
- ("قسّم راتبك\n٥٠ / ٣٠ / ٢٠","حاجات ورغبات وادخار — بلمسة واحدة",crop_frac(AR_CALC,0.02,0.88)),
- ("شاهد المتبقي\nفي هذه الفترة","المخطط مقابل المصروف، محدّث دائمًا",crop_frac(AR_PERIOD,0.0,0.62)),
- ("كل فاتورة\nفي نظرة واحدة","إيجار وهاتف وإنترنت — مع مواعيد الاستحقاق",crop_frac(AR_PERIOD,0.28,1.0)),
- ("كل فئة\nمقابل خطتها","البيت والطعام والمواصلات وغيرها",crop_frac(AR_PERIOD,0.46,1.0)),
- ("تقسيمك أنت،\nبقواعدك أنت","أي نسب مجموعها مئة",crop_frac(AR_CALC,0.10,0.78)),
- ("شاهد ادخارك\nينمو طوال عام","٦٠٠ شهريًا تصبح ٧٬٢٠٠ سنويًا",crop_frac(AR_CALC,0.44,0.98)),
- ("١٢ درسًا قصيرًا\nبأمثلة محلولة","حساب الميزانية خطوة بخطوة",crop_frac(AR_COURSE,0.0,0.80)),
- ("فكرة واحدة كل مرة،\nثم تدرّب","سؤال سريع بعد كل درس",crop_frac(AR_LESSON,0.08,0.92)),
- ("فترتك تبدأ\nيوم الراتب","شهريًا أو كل ٢٨ يومًا — أنت تختار",crop_frac(AR_PERIOD,0.0,0.86)),
- ("تقدّمك محفوظ\nعلى هاتفك. بلا حساب.","دروسك وميزانيتك تبقى على جهازك · عربي + EN",crop_frac(AR_COURSE,0.30,1.0)),
+AR_COPY = [
+ ("الآمن للإنفاق\nاليوم", "رقم واحد واضح كل صباح"),
+ ("ميزانيتك\nحتى يوم الراتب", "المخطط مقابل المصروف، محدّث دائمًا"),
+ ("شاهد هدفك\nينمو", "هدف ادخار بتقدّم واضح أمامك"),
+ ("شهرك كله\nفي تقرير واحد", "شاهد أين ذهب المال"),
+ ("كل فاتورة\nفي نظرة واحدة", "مواعيد الاستحقاق وعلامات الدفع"),
+ ("قسّم راتبك\n٥٠ / ٣٠ / ٢٠", "حاجات ورغبات وادخار"),
+ ("اعرف موعد\nراتبك القادم", "والفواتير المستحقة قبله"),
+ ("خطة واضحة\nلكل دين", "تقدير مدة السداد والفائدة"),
+ ("١٢ درسًا قصيرًا\nبأمثلة محلولة", "حساب الميزانية خطوة بخطوة"),
+ ("خصوصية بالتصميم.\nبلا حساب.", "كل شيء يبقى على هاتفك · عربي + EN"),
 ]
+EN = [(hl, sub, crop_frac(frame("en", n), 0.0, 0.94))
+      for (hl, sub), n in zip(EN_COPY, NAMES)]
+AR = [(hl, sub, crop_frac(frame("ar", n), 0.0, 0.94))
+      for (hl, sub), n in zip(AR_COPY, NAMES)]
+
 LABELS={"en":["Needs 50%","Wants 30%","Save 20%"],"ar":["الحاجات ٥٠٪","الرغبات ٣٠٪","الادخار ٢٠٪"]}
 
 def shot(w,h,headline,sub,screen,lang,idx):
@@ -153,11 +149,11 @@ def wide(w,h,lang,kind):
     rtl=(lang=="ar"); s=w/3840
     im=bg(w,h,seed=1 if kind=="header" else 2); d=ImageDraw.Draw(im,"RGBA")
     title="Budget Planner" if lang=="en" else "مخطط الميزانية"
-    sub=("Split your pay 50 / 30 / 20 — needs, wants, savings.\nBills, payday periods and 12 short lessons."
+    sub=("Safe to spend today — bills, goals, reports.\nPayday budgeting with 12 short lessons."
          if lang=="en" else
-         "قسّم راتبك ٥٠ / ٣٠ / ٢٠ — حاجات ورغبات وادخار.\nفواتير وفترات راتب و١٢ درسًا قصيرًا.")
-    screen=crop_frac(EN_PERIOD,0,0.9) if lang=="en" else crop_frac(AR_PERIOD,0,0.9)
-    screen2=crop_frac(EN_CALC,0.02,0.9) if lang=="en" else crop_frac(AR_CALC,0.02,0.9)
+         "الآمن للإنفاق اليوم — فواتير وأهداف وتقارير.\nميزانية حتى يوم الراتب مع ١٢ درسًا قصيرًا.")
+    screen=crop_frac(frame(lang, "01-today"),0,0.94)
+    screen2=crop_frac(frame(lang, "03-goals"),0,0.94)
     if kind=="header":
         tx=int(w*0.07) if not rtl else int(w*0.93)
         anchor="la" if not rtl else "ra"
@@ -183,8 +179,8 @@ def feature(lang):
     w,h=1024,500; rtl=(lang=="ar")
     im=bg(w,h,seed=3); d=ImageDraw.Draw(im,"RGBA")
     title="Budget Planner" if lang=="en" else "مخطط الميزانية"
-    sub="Split your pay 50 / 30 / 20" if lang=="en" else "قسّم راتبك ٥٠ / ٣٠ / ٢٠"
-    sub2="Needs · Wants · Savings" if lang=="en" else "حاجات · رغبات · ادخار"
+    sub="Safe to spend today" if lang=="en" else "الآمن للإنفاق اليوم"
+    sub2="Bills · Goals · Reports" if lang=="en" else "فواتير · أهداف · تقارير"
     tx=56 if not rtl else w-56; anchor="la" if not rtl else "ra"
     ic=icon(512).resize((120,120),Image.LANCZOS)
     mask=Image.new("L",(120,120),0); ImageDraw.Draw(mask).rounded_rectangle([0,0,120,120],radius=28,fill=255)
@@ -193,23 +189,46 @@ def feature(lang):
     text(d,(tx,284),sub,font(FB,40),SOFT,anchor=anchor,rtl=rtl)
     text(d,(tx,352),sub2,font(FR,38),SOFT,anchor=anchor,rtl=rtl)
     seg_bar(d,56 if not rtl else w-56-470,420,470,44,rtl=rtl,labels=None)
-    screen=crop_frac(EN_PERIOD,0,0.95) if lang=="en" else crop_frac(AR_PERIOD,0,0.95)
+    screen=crop_frac(frame(lang, "01-today"),0,0.95)
     phone(im,screen,int(w*0.79) if not rtl else int(w*0.21),46,300)
     return im.convert("RGB")
 
 def main():
-    os.makedirs(OUT,exist_ok=True)
-    for lang,shots in (("en",EN),("ar",AR)):
-        for i,(hl,sub,scr) in enumerate(shots,1):
-            im=shot(1320,2868,hl,sub,scr,lang,i)
-            d=f"{OUT}/{lang}"; os.makedirs(d,exist_ok=True)
-            im.save(f"{d}/{i:02d}-1320x2868.png")
-            im.resize((1179,2556),Image.LANCZOS).save(f"{d}/{i:02d}-1179x2556.png")
-        wide(3840,1646,lang,"header").save(f"{OUT}/{lang}/header-3840x1646.png")
-        wide(3840,2560,lang,"search").save(f"{OUT}/{lang}/search-3840x2560.png")
-        feature(lang).save(f"{OUT}/{lang}/feature-1024x500.png")
-    icon(1024).save(f"{OUT}/icon-1024.png")
-    icon(512).save(f"{OUT}/icon-512.png")
-    print("generated",OUT)
+    import hashlib
+    manifest = {}
+    for lang, shots in (("en", EN), ("ar", AR)):
+        ios_loc = "en-US" if lang == "en" else "ar-SA"
+        play_loc = "en-US" if lang == "en" else "ar"
+        for i, (hl, sub, scr) in enumerate(shots, 1):
+            im = shot(1320, 2868, hl, sub, scr, lang, i)
+            d = f"{ROOT}/fastlane/screenshots/{ios_loc}/designed"
+            os.makedirs(d, exist_ok=True)
+            im.save(f"{d}/{i:02d}.png")
+            d2 = f"{ROOT}/fastlane/screenshots/{ios_loc}/designed-1179x2556"
+            os.makedirs(d2, exist_ok=True)
+            im.resize((1179, 2556), Image.LANCZOS).save(f"{d2}/{i:02d}.png")
+            if i <= 8:
+                d3 = (f"{ROOT}/fastlane/metadata/android/{play_loc}"
+                      "/images/phoneScreenshots/designed")
+                os.makedirs(d3, exist_ok=True)
+                im.resize((1080, 2347), Image.LANCZOS).save(f"{d3}/{i:02d}.png")
+        wide(3840, 1646, lang, "header").save(
+            f"{ROOT}/store/ios/header/header_{lang}.png")
+        wide(3840, 2560, lang, "search").save(
+            f"{ROOT}/store/ios/search/search_{lang}.png")
+        feat = (f"fastlane/metadata/android/{play_loc}"
+                "/images/featureGraphic.png")
+        feature(lang).save(f"{ROOT}/{feat}")
+        manifest[feat] = hashlib.sha256(
+            open(f"{ROOT}/{feat}", "rb").read()).hexdigest()
+        print("generated", lang, "10 apple x2 sizes, 8 play, header, search, feature")
+    lines = [
+        "# Feature graphics the store uploads.",
+        "# path<TAB>sha256<TAB>painted lesson count (0 = no count claim).",
+    ]
+    for path in sorted(manifest):
+        lines.append(f"{path}\t{manifest[path]}\t0")
+    open(f"{ROOT}/store/art_manifest.txt", "w").write("\n".join(lines) + "\n")
+    print("manifest updated", manifest)
 
 if __name__=="__main__": main()
