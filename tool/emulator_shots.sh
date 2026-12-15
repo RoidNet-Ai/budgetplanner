@@ -42,22 +42,47 @@ EOF2
   sleep "$wait"
 }
 
+# The store set is captured in the listing's language. This app keeps its own
+# language setting rather than following the device, so the capture build seeds
+# that setting from CAPTURE_LOCALE; the taps below follow the same choice.
+LOC="${CAPTURE_LOCALE:-en}"
+if [ "$LOC" = "ar" ]; then
+  L_COURSE='الدورة'; L_LESSON='الدرس|مثال ميزانية'; L_CALC='الحاسبة'
+  L_PERIOD='الفترة'; L_ADDBILL='أضف فاتورة'; L_SETTINGS='الإعدادات'
+  L_NAME='ما هي'; L_AMOUNT='المبلغ'; L_CANCEL='إلغاء'
+  FX_COURSE=38; FX_CALC=63; FX_PERIOD=88; FX_ADDBILL=15; FX_SETTINGS=12
+else
+  L_COURSE='Course'; L_LESSON='Lesson|Start the course|Begin'; L_CALC='Calculator'
+  L_PERIOD='Period'; L_ADDBILL='Add a bill'; L_SETTINGS='Settings'
+  L_NAME='What is it'; L_AMOUNT='Amount'; L_CANCEL='Cancel'
+  FX_COURSE=62; FX_CALC=37; FX_PERIOD=12; FX_ADDBILL=85; FX_SETTINGS=88
+fi
+
 # The bottom bar carries the four rooms of the app: Period, Calculator, Course,
 # Settings. A lesson is a pushed page with no bar, so come back before the next
 # tap, or every later tap lands on the lesson.
-tapw 'Course' 62 96 8
+tapw "$L_COURSE" $FX_COURSE 96 8
 shot 03-course
-tapw 'Lesson|Start the course|Begin' 50 35 8
+tapw "$L_LESSON" 50 35 8
 shot 04-lesson
 adb shell input keyevent 4 || true; sleep 4
-tapw 'Calculator' 37 96 8
+tapw "$L_CALC" $FX_CALC 96 8
 shot 05-calculator
-tapw 'Period' 12 96 8
+tapw "$L_PERIOD" $FX_PERIOD 96 8
 shot 06-period
-tapw 'Add a bill' 85 33 8
+tapw "$L_ADDBILL" $FX_ADDBILL 33 8
+# A form filled in, not a blank one: the dialog is worth a frame only when it
+# shows what a bill looks like being entered.
+tapw "$L_NAME" 50 40 3
+adb shell input text "Internet" || true
+sleep 2
+tapw "$L_AMOUNT" 50 55 3
+adb shell input text "320" || true
+sleep 2
 shot 07-add-bill
+tapw "$L_CANCEL" 40 72 3
 adb shell input keyevent 4 || true; sleep 3
-tapw 'Settings' 88 96 8
+tapw "$L_SETTINGS" $FX_SETTINGS 96 8
 shot 08-settings
 
 ls -la "$out"

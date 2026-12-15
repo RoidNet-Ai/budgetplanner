@@ -8,6 +8,9 @@ on:
     inputs:
       lane:
         description: Which lane is running this build (keeps two pushers from cancelling each other)
+      locale:
+        description: 'Capture locale: en or ar (the store set is captured in the listing language)'
+        default: 'en'
         required: false
         default: default
 
@@ -119,13 +122,13 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
           restore-keys: |
             gradle-${{ runner.os }}-
-      - name: flutter build apk --debug --dart-define=CAPTURE_MODE=true
+      - name: flutter build apk --debug --dart-define=CAPTURE_MODE=true --dart-define=CAPTURE_LOCALE=${{ github.event.inputs.locale || 'en' }}
         run: |
-          if ! flutter build apk --debug --dart-define=CAPTURE_MODE=true; then
+          if ! flutter build apk --debug --dart-define=CAPTURE_MODE=true --dart-define=CAPTURE_LOCALE=${{ github.event.inputs.locale || 'en' }}; then
             echo "first attempt failed, waiting 30s, then running it once more"
             sleep 30
             echo "attempt 2 of 2, retry after a failed first attempt, not a clean build"
-            flutter build apk --debug --dart-define=CAPTURE_MODE=true
+            flutter build apk --debug --dart-define=CAPTURE_MODE=true --dart-define=CAPTURE_LOCALE=${{ github.event.inputs.locale || 'en' }}
           fi
       - name: Enable KVM
         run: |
@@ -193,11 +196,11 @@ jobs:
             # the frame and say what it showed instead of failing the lane on it.
             python3 tool/screenshot_guard.py build/emulator-shots/01_home.png build/emulator-shots/02_after_swipe.png --min-diff 0.02 || echo "the swipe changed almost nothing: the home card does not scroll" 
             rm -f build/emulator-shots/candidate.png
-            bash tool/emulator_shots.sh || echo "the labelled walk stopped early; the frames it reached are kept"
+            CAPTURE_LOCALE=${{ github.event.inputs.locale || 'en' }} bash tool/emulator_shots.sh || echo "the labelled walk stopped early; the frames it reached are kept"
             adb shell dumpsys window | grep -m1 mCurrentFocus || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: emulator-screenshots
+          name: emulator-screenshots-${{ github.event.inputs.locale || 'en' }}
           path: build/emulator-shots/
           if-no-files-found: error

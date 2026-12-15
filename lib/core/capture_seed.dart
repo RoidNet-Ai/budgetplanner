@@ -17,6 +17,16 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
   if (!AdConfig.captureMode) return;
   if (prefs.getBool('capture_seeded') == true) return;
 
+  // The store set is captured in the listing's language. This app keeps its own
+  // language setting instead of following the device, so the capture build
+  // seeds the same value the reader would have picked in Settings.
+  const captureLocale = String.fromEnvironment('CAPTURE_LOCALE', defaultValue: 'en');
+  await prefs.setString('locale', captureLocale);
+
+  // A course frame may not open on "0 of 12 lessons done": three lessons read
+  // is what an ordinary week looks like.
+  await prefs.setStringList('done', ['l1', 'l2', 'l3']);
+
   const planned = <String, int>{
     'home': 120000,
     'food': 95000,
