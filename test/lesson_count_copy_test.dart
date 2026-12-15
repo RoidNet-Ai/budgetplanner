@@ -8,7 +8,7 @@ import 'package:budgetplanner/features/learn_tab.dart' show lessonCount;
 /// describing a course it does not have.
 ///
 /// Both languages are read as the person reads them. The Arabic sentence spells
-/// the number as a word, and a numeral there would be wrong twice over: "٨ دروس"
+/// the number as a word, and a numeral there would be wrong twice over: "8 دروس"
 /// puts a digit in a sentence whose noun form is chosen by the number, which is
 /// the defect this file also guards.
 void main() {
