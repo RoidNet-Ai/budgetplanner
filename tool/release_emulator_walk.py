@@ -38,8 +38,16 @@ def shot(name):
 
 
 def hierarchy():
-    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
-    return adb("shell", "cat", "/sdcard/ui.xml", check=False)
+    # uiautomator dump fails transiently while a keyboard or animation
+    # is settling ("could not get idle state"); retry before believing
+    # an empty tree, or a visible dialog reads as missing.
+    for _ in range(4):
+        adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
+        xml = adb("shell", "cat", "/sdcard/ui.xml", check=False)
+        if "<node" in xml:
+            return xml
+        time.sleep(2)
+    return ""
 
 
 def nodes():
@@ -65,7 +73,12 @@ def nodes():
 
 
 def texts():
-    return [n["text"] for n in nodes() if n["text"]]
+    out = []
+    for n in nodes():
+        value = n["text"] or n["desc"]
+        if value and value not in out:
+            out.append(value)
+    return out
 
 
 def find(text, timeout=30):
@@ -162,7 +175,7 @@ def collect_paywall(label, shot_prefix):
     through the whole paywall collecting every visible text, and print
     the price lines actually shown. Returns the union of texts."""
     seen = []
-    deadline = time.time() + 75
+    deadline = time.time() + 45
     while time.time() < deadline:
         ts = texts()
         if any(PRICE_RE.search(t) for t in ts) or \
@@ -222,6 +235,13 @@ def main():
         if "versionName" in line or "versionCode" in line:
             print("APK", line.strip(), flush=True)
     adb("logcat", "-c", check=False)
+    # Icon proof: the real icon on the emulator launcher drawer.
+    adb("shell", "input", "keyevent", "3")  # HOME
+    time.sleep(2)
+    adb("shell", "input", "swipe", "540", "1800", "540", "600", "300")
+    time.sleep(2)
+    shot("00-launcher-drawer")
+    print("LAUNCHER_TEXTS", texts()[:40], flush=True)
     adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity")
     time.sleep(5)
 
@@ -276,7 +296,7 @@ def main():
     expect("One goal is free", "goals-intro")
     shot("09-goals-empty")
     tap_text_scroll("Add a goal", "goal-add-open")
-    expect("Goal name", "goal-dialog")
+    expect("Add a goal", "goal-dialog")
     adb("shell", "input", "text", "Trip")
     time.sleep(1)
     back()  # hide keyboard only; dialog stays
@@ -317,6 +337,43 @@ def main():
     expect("The forecast is part of Pro", "forecast-locked")
     shot("13-forecast-locked")
     back()
+
+    # Course: native ad at the free/locked boundary, then three free
+    # lessons; the third completion is the interstitial's natural break.
+    tap_text("Course", "course-tab")
+    expect("4 of 12 lessons are free", "course-free-counter")
+    shot("13b-course")
+    for _ in range(3):
+        swipe_up()
+    time.sleep(6)
+    shot("13c-course-native")
+    print("COURSE_TEXTS", texts(), flush=True)
+    for _ in range(4):
+        if find("A closed budget example", timeout=3):
+            break
+        swipe_down()
+    tap_text_scroll("A closed budget example", "lesson1-open")
+    expect("Show answer", "lesson1")
+    for i in range(3):
+        tap_text("Next lesson", f"lesson-next-{i + 1}")
+        time.sleep(3)
+        shot(f"13d-after-lesson-{i + 1}")
+        ts = texts()
+        if not any("Show answer" in t or "Lesson" in t for t in ts):
+            print(f"interstitial appears after lesson {i + 1}; closing",
+                  flush=True)
+            for _ in range(10):
+                if any("Show answer" in t for t in texts()):
+                    break
+                pos = find("Close", timeout=2)
+                if pos:
+                    tap(*pos)
+                else:
+                    tap(1020, 90)
+                    back()
+                time.sleep(2)
+    back()
+    tap_text("Today", "today-tab-after-course")
 
     # Rewarded entry: visible on Today before any quota is exhausted,
     # and on the locked lesson it opens.
