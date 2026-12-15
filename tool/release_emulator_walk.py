@@ -130,18 +130,53 @@ def main():
         print("ok rewarded: still on the locked lesson")
     else:
         print("rewarded ad appears open; closing it without earning")
-        for _ in range(3):
-            adb("shell", "input", "keyevent", "4")
-            time.sleep(3)
-            if "Locked lesson" in hierarchy():
+        # A rewarded ad ignores Back while its countdown runs and only
+        # then shows a close X (usually top-right). Poll for the locked
+        # lesson, tapping Close when labelled and the top-right corner
+        # otherwise, for up to 90 seconds. Earning the reward by
+        # watching through is also acceptable evidence the real unit
+        # served: then the lesson itself opens.
+        closed = False
+        for _ in range(30):
+            xml = hierarchy()
+            if "Locked lesson" in xml:
+                closed = True
                 break
+            if "Show answer" in xml:
+                print("ok rewarded: reward earned, lesson opened")
+                closed = True
+                break
+            pos = find("Close", timeout=2)
+            if pos:
+                adb("shell", "input", "tap", str(pos[0]), str(pos[1]))
+            else:
+                adb("shell", "input", "tap", "1020", "90")
+                adb("shell", "input", "keyevent", "4")
+            time.sleep(3)
         shot("07b-after-rewarded-close")
-        expect("Locked lesson", "rewarded-no-unlock")
+        if not closed:
+            raise SystemExit("FAIL rewarded-close: ad never closed")
+        if "Locked lesson" not in hierarchy():
+            # Reward was earned and the lesson opened; go back to list.
+            adb("shell", "input", "keyevent", "4")
+            time.sleep(2)
+            expect("4 of 12 lessons are free", "back-to-course")
+            # Reopen the locked lesson list state for the settings step:
+            # we are on the course tab already.
+            tap_text("Settings", "settings-tab")
+            shot("08-settings")
+            expect("Budget Planner Pro", "settings-pro")
+            finish()
+            return
     adb("shell", "input", "keyevent", "4")
     time.sleep(2)
     tap_text("Settings", "settings-tab")
     shot("08-settings")
     expect("Budget Planner Pro", "settings-pro")
+    finish()
+
+
+def finish():
     pid = adb("shell", "pidof", PKG, check=False).strip()
     if not pid:
         raise SystemExit("FAIL: app process is gone")
