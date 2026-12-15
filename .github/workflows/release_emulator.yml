@@ -1,0 +1,54 @@
+name: Release emulator proof
+
+# The shipped artefact, not a debug or capture-seeded build: release APK
+# (R8 on), fresh install, cold launch, onboarding, one-time paywall, free
+# lesson open, locked lesson locked, settings, screenshots, no FATAL.
+# This lane exists because a sibling app crashed on open in release while
+# debug/seeded emulator runs stayed green.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  release-emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get
+      - name: Build release APK (x86_64 for the emulator, R8 on)
+        run: flutter build apk --release --target-platform android-x64
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install, cold launch and walk the release build
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: python3 tool/release_emulator_walk.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-emulator-shots
+          path: build/release-shots/
+          if-no-files-found: error

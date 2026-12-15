@@ -26,6 +26,9 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
   // A course frame may not open on "0 of 12 lessons done": three lessons read
   // is what an ordinary week looks like.
   await prefs.setStringList('done', ['l1', 'l2', 'l3']);
+  // Store frames show the app in use, not its first-run flow.
+  await prefs.setBool('onboardingSeen', true);
+  await prefs.setBool('paywallShown', true);
 
   const planned = <String, int>{
     'home': 120000,

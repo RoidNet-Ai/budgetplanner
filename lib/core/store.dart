@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'config.dart';
+import 'config/app_config.dart';
 import 'debt.dart';
 import 'paydays.dart';
 import 'period.dart';
@@ -36,6 +36,60 @@ class Store {
       (_p.getStringList('done') ?? const <String>[]).toSet();
   Future<void> setDone(Set<String> v) => _p.setStringList('done', v.toList());
 
+  /// Lessons opened one at a time by a rewarded ad. Persisted, so a reward
+  /// the person earned is not taken back on the next launch.
+  Set<String> get rewardedLessons =>
+      (_p.getStringList('rewardedLessons') ?? const <String>[]).toSet();
+  Future<void> unlockRewardedLesson(String id) =>
+      _p.setStringList('rewardedLessons', {...rewardedLessons, id}.toList());
+
+  /// First-run flow state. The paywall is offered once, after onboarding,
+  /// and never again on its own; these flags are what keep that promise.
+  bool get onboardingSeen => _p.getBool('onboardingSeen') ?? false;
+  Future<void> setOnboardingSeen() => _p.setBool('onboardingSeen', true);
+  bool get paywallShown => _p.getBool('paywallShown') ?? false;
+  Future<void> setPaywallShown() => _p.setBool('paywallShown', true);
+
+  /// Cached Pro entitlement. Read before RevenueCat answers (and kept when
+  /// it cannot), so a subscriber is never locked out by a network failure
+  /// and a non-subscriber is never let in by one either.
+  bool get cachedPro => _p.getBool('is_premium') ?? false;
+  Future<void> setCachedPro(bool v) => _p.setBool('is_premium', v);
+
+  /// Decode a stored JSON list, dropping entries that no longer parse
+  /// instead of crashing the app on open over one corrupt record. The
+  /// person's remaining records are worth more than a clean failure.
+  List<T> _decodeList<T>(String key, T Function(Map<String, Object?>) from) {
+    final raw = _p.getString(key);
+    if (raw == null) return const [];
+    try {
+      final list = jsonDecode(raw);
+      if (list is! List) return const [];
+      final out = <T>[];
+      for (final e in list) {
+        try {
+          if (e is Map) out.add(from(Map<String, Object?>.from(e)));
+        } catch (_) {
+          // One unreadable record is dropped; the rest still load.
+        }
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Map<String, Object?>? _decodeMap(String key) {
+    final raw = _p.getString(key);
+    if (raw == null) return null;
+    try {
+      final value = jsonDecode(raw);
+      return value is Map ? Map<String, Object?>.from(value) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// The day of the month the pay period starts, 1 to 28.
   int get paydayDay => clampPayday(_p.getInt('payday') ?? 1);
   Future<void> setPaydayDay(int v) => _p.setInt('payday', clampPayday(v));
@@ -43,12 +97,9 @@ class Store {
   /// Categories the person plans money into. Seeded on first open with the
   /// everyday ones, because an empty planner teaches nothing.
   List<Category> get categories {
-    final raw = _p.getString('categories');
-    if (raw == null) return seedCategories;
-    final list = jsonDecode(raw) as List<dynamic>;
-    return list
-        .map((e) => Category.fromJson(e as Map<String, Object?>))
-        .toList();
+    if (_p.getString('categories') == null) return seedCategories;
+    final decoded = _decodeList('categories', Category.fromJson);
+    return decoded.isEmpty ? seedCategories : decoded;
   }
 
   Future<void> setCategories(List<Category> v) =>
@@ -62,9 +113,13 @@ class Store {
   /// number. Nothing a person has already seen moves, which is the only
   /// acceptable outcome for a migration of money.
   PlanBook get plans {
-    final raw = _p.getString('plans');
-    if (raw != null) {
-      return PlanBook.fromJson(jsonDecode(raw) as Map<String, Object?>);
+    final decoded = _decodeMap('plans');
+    if (decoded != null) {
+      try {
+        return PlanBook.fromJson(decoded);
+      } catch (_) {
+        // Fall through to the migration below rather than crash on open.
+      }
     }
     final migrated = _migratedPlans();
     _p.setString('plans', jsonEncode(migrated.toJson()));
@@ -111,24 +166,14 @@ class Store {
     await _p.setString('plans', jsonEncode(next.toJson()));
   }
 
-  List<Entry> get entries {
-    final raw = _p.getString('entries');
-    if (raw == null) return const [];
-    final list = jsonDecode(raw) as List<dynamic>;
-    return list.map((e) => Entry.fromJson(e as Map<String, Object?>)).toList();
-  }
+  List<Entry> get entries => _decodeList('entries', Entry.fromJson);
 
   Future<void> setEntries(List<Entry> v) =>
       _p.setString('entries', jsonEncode([for (final e in v) e.toJson()]));
 
   /// Bills that come back every month. Empty until the person adds one: a
   /// guessed rent would be a number about their life that they never gave.
-  List<Bill> get bills {
-    final raw = _p.getString('bills');
-    if (raw == null) return const [];
-    final list = jsonDecode(raw) as List<dynamic>;
-    return list.map((e) => Bill.fromJson(e as Map<String, Object?>)).toList();
-  }
+  List<Bill> get bills => _decodeList('bills', Bill.fromJson);
 
   Future<void> setBills(List<Bill> v) =>
       _p.setString('bills', jsonEncode([for (final b in v) b.toJson()]));
@@ -136,9 +181,13 @@ class Store {
   /// How the person is paid. Defaults to the period's own payday day, so an
   /// app that has never been told still answers sensibly.
   PaySchedule get paySchedule {
-    final raw = _p.getString('paySchedule');
-    if (raw == null) return PaySchedule.monthly(paydayDay);
-    return PaySchedule.fromJson(jsonDecode(raw) as Map<String, Object?>);
+    final decoded = _decodeMap('paySchedule');
+    if (decoded == null) return PaySchedule.monthly(paydayDay);
+    try {
+      return PaySchedule.fromJson(decoded);
+    } catch (_) {
+      return PaySchedule.monthly(paydayDay);
+    }
   }
 
   /// Where periods begin and end for the schedule the person set.
@@ -161,33 +210,47 @@ class Store {
   List<({PaySchedule schedule, DateTime? since})> get _eras {
     final raw = _p.getString('payScheduleEras');
     if (raw != null) {
-      final list = jsonDecode(raw) as List<dynamic>;
-      final eras = <({PaySchedule schedule, DateTime? since})>[];
-      for (final e in list) {
-        final map = e as Map<String, Object?>;
-        eras.add((
-          schedule: PaySchedule.fromJson(
-            map['schedule'] as Map<String, Object?>,
-          ),
-          since: DateTime.tryParse((map['since'] as String?) ?? ''),
-        ));
+      try {
+        final list = jsonDecode(raw);
+        final eras = <({PaySchedule schedule, DateTime? since})>[];
+        if (list is List) {
+          for (final e in list) {
+            try {
+              final map = Map<String, Object?>.from(e as Map);
+              eras.add((
+                schedule: PaySchedule.fromJson(
+                  Map<String, Object?>.from(map['schedule'] as Map),
+                ),
+                since: DateTime.tryParse((map['since'] as String?) ?? ''),
+              ));
+            } catch (_) {
+              // Skip an unreadable era; the readable ones still frame dates.
+            }
+          }
+        }
+        if (eras.isNotEmpty) return eras;
+      } catch (_) {
+        // Corrupt eras fall back to the single current schedule below.
       }
-      if (eras.isNotEmpty) return eras;
     }
     // A store written by the first version of this feature kept one previous
     // schedule and one date; read it as the two eras it describes.
     final rawPrevious = _p.getString('paySchedulePrevious');
     final date = DateTime.tryParse(_p.getString('payScheduleChangedOn') ?? '');
     if (rawPrevious != null && date != null) {
-      return [
-        (
-          schedule: PaySchedule.fromJson(
-            jsonDecode(rawPrevious) as Map<String, Object?>,
+      try {
+        return [
+          (
+            schedule: PaySchedule.fromJson(
+              Map<String, Object?>.from(jsonDecode(rawPrevious) as Map),
+            ),
+            since: null,
           ),
-          since: null,
-        ),
-        (schedule: paySchedule, since: date),
-      ];
+          (schedule: paySchedule, since: date),
+        ];
+      } catch (_) {
+        // Unreadable previous schedule: current schedule alone frames dates.
+      }
     }
     return [(schedule: paySchedule, since: null)];
   }
@@ -231,14 +294,7 @@ class Store {
 
   /// The debts the person is paying off. Empty until they add one: a guessed
   /// balance would be a number about their life that they never gave.
-  List<Debt> get debts {
-    final raw = _p.getString('debts');
-    if (raw == null) return const [];
-    final list = jsonDecode(raw) as List<dynamic>;
-    return [
-      for (final e in list) Debt.fromJson(e as Map<String, Object?>),
-    ];
-  }
+  List<Debt> get debts => _decodeList('debts', Debt.fromJson);
 
   Future<void> setDebts(List<Debt> v) =>
       _p.setString('debts', jsonEncode([for (final d in v) d.toJson()]));
@@ -251,22 +307,24 @@ class Store {
   /// The category a bonus payday was put towards, by date, for the person's own
   /// reference. The label alone moves no money.
   Map<String, String> get bonusTargets {
-    final raw = _p.getString('bonusTargets');
-    if (raw == null) return const {};
-    return (jsonDecode(raw) as Map).map(
-      (k, v) => MapEntry(k as String, v as String),
-    );
+    final decoded = _decodeMap('bonusTargets');
+    if (decoded == null) return const {};
+    return {
+      for (final e in decoded.entries)
+        if (e.value is String) e.key: e.value as String,
+    };
   }
 
   /// The amount the person plans to put from a bonus towards its category, in
   /// cents, by date. Their own number: never pre-filled from pay history or
   /// from an earlier bonus, and absent when they left the field empty.
   Map<String, int> get bonusAmounts {
-    final raw = _p.getString('bonusAmounts');
-    if (raw == null) return const {};
-    return (jsonDecode(raw) as Map).map(
-      (k, v) => MapEntry(k as String, (v as num).toInt()),
-    );
+    final decoded = _decodeMap('bonusAmounts');
+    if (decoded == null) return const {};
+    return {
+      for (final e in decoded.entries)
+        if (e.value is num) e.key: (e.value as num).toInt(),
+    };
   }
 
   Future<void> setBonusPayday(
@@ -316,8 +374,20 @@ class Store {
   Set<String> get paidBills =>
       (_p.getStringList('paidBills') ?? const <String>[]).toSet();
 
+  /// Keyed by the full period-start date. Year-month alone collided for
+  /// four-weekly periods, two of which can start in one calendar month: a
+  /// bill marked paid in the first read as paid in the second.
   static String paidKey(DateTime periodStart, String billId) =>
+      '${_dateKey(periodStart)}-$billId';
+
+  /// The pre-fix year-month key, still honoured on read so a paid mark made
+  /// by an older build is not lost in the period it was made for.
+  static String legacyPaidKey(DateTime periodStart, String billId) =>
       '${periodStart.year}-${periodStart.month}-$billId';
+
+  bool isBillPaid(DateTime periodStart, String billId) =>
+      paidBills.contains(paidKey(periodStart, billId)) ||
+      paidBills.contains(legacyPaidKey(periodStart, billId));
 
   Future<void> setBillPaid(DateTime periodStart, String billId, bool paid) {
     final next = paidBills;
@@ -326,6 +396,7 @@ class Store {
       next.add(key);
     } else {
       next.remove(key);
+      next.remove(legacyPaidKey(periodStart, billId));
     }
     return _p.setStringList('paidBills', next.toList());
   }

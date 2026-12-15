@@ -1,0 +1,136 @@
+#!/usr/bin/env python3
+"""Walk the release build on an emulator the way a person would.
+
+Cold launch -> onboarding -> one-time paywall -> continue free -> home ->
+free lesson opens -> locked lesson shows the lock (not its content) ->
+rewarded button reports unavailable while no real unit id is wired ->
+settings. Screenshots at each step; fails on FATAL or a missing screen.
+No capture seed, no debug build: this is the shipped artefact.
+"""
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PKG = "com.roidnet.budgetplanner"
+OUT = "build/release-shots"
+
+
+def adb(*args, check=True):
+    r = subprocess.run(["adb", *args], capture_output=True, text=True)
+    if check and r.returncode != 0:
+        raise SystemExit(f"adb {' '.join(args)} failed: {r.stderr.strip()}")
+    return r.stdout
+
+
+def shot(name):
+    subprocess.run(f"mkdir -p {OUT}", shell=True)
+    with open(f"{OUT}/{name}.png", "wb") as f:
+        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=f)
+    print(f"shot {name}")
+
+
+def hierarchy():
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml", check=False)
+    return adb("shell", "cat", "/sdcard/ui.xml", check=False)
+
+
+def find(text, timeout=30):
+    """Bounds centre of the node whose text contains `text`, or None."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        xml = hierarchy()
+        try:
+            root = ET.fromstring(xml)
+        except ET.ParseError:
+            time.sleep(2)
+            continue
+        for node in root.iter("node"):
+            if text in (node.get("text") or "") or text in (
+                node.get("content-desc") or ""
+            ):
+                m = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds", ""))
+                if m:
+                    x1, y1, x2, y2 = map(int, m.groups())
+                    return (x1 + x2) // 2, (y1 + y2) // 2
+        time.sleep(2)
+    return None
+
+
+def expect(text, step):
+    pos = find(text)
+    if pos is None:
+        shot(f"FAIL-{step}")
+        raise SystemExit(f"FAIL {step}: '{text}' never appeared")
+    print(f"ok {step}: '{text}' at {pos}")
+    return pos
+
+
+def tap_text(text, step):
+    x, y = expect(text, step)
+    adb("shell", "input", "tap", str(x), str(y))
+    time.sleep(2)
+
+
+def main():
+    adb("shell", "settings", "put", "global", "hide_error_dialogs", "1", check=False)
+    adb("shell", "am", "force-stop", "com.google.android.apps.nexuslauncher", check=False)
+    adb("install", "-r", "build/app/outputs/flutter-apk/app-release.apk")
+    adb("shell", "pm", "clear", PKG)
+    adb("logcat", "-c", check=False)
+    adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity")
+    time.sleep(5)
+    shot("01-onboarding")
+    expect("Plan from payday to payday", "onboarding")
+    tap_text("Start planning", "onboarding-start")
+    shot("02-paywall")
+    expect("Budget Planner Pro", "paywall")
+    expect("Continue free", "paywall-free")
+    tap_text("Continue free", "paywall-dismiss")
+    shot("03-home")
+    expect("Left this period", "home")
+    tap_text("Course", "course-tab")
+    shot("04-course")
+    expect("4 of 12 lessons are free", "free-counter")
+    tap_text("A closed budget example", "free-lesson")
+    shot("05-free-lesson")
+    expect("Show answer", "free-lesson-open")
+    adb("shell", "input", "keyevent", "4")  # back
+    time.sleep(2)
+    # Scroll to lesson 5 and open it: it must show the lock, not content.
+    for _ in range(4):
+        if find("A year is twelve sample months", timeout=3):
+            break
+        adb("shell", "input", "swipe", "540", "1800", "540", "700", "300")
+        time.sleep(1)
+    tap_text("A year is twelve sample months", "locked-lesson")
+    shot("06-locked-lesson")
+    expect("Locked lesson", "locked")
+    expect("Watch an ad to open this lesson", "rewarded-button")
+    tap_text("Watch an ad to open this lesson", "rewarded-tap")
+    shot("07-rewarded-unavailable")
+    expect("Rewarded ads are not available yet", "rewarded-unavailable")
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
+    tap_text("Settings", "settings-tab")
+    shot("08-settings")
+    expect("Budget Planner Pro", "settings-pro")
+    pid = adb("shell", "pidof", PKG, check=False).strip()
+    if not pid:
+        raise SystemExit("FAIL: app process is gone")
+    print(f"app running pid={pid}")
+    log = adb("logcat", "-d", check=False)
+    with open(f"{OUT}/logcat.txt", "w") as f:
+        f.write(log)
+    if "FATAL EXCEPTION" in log or "Fatal signal" in log:
+        raise SystemExit("FAIL: FATAL in logcat")
+    print("no FATAL in logcat")
+    for line in log.splitlines():
+        if "Billing:" in line or "AdsInit:" in line:
+            print(line.strip()[-160:])
+    print("RELEASE WALK PASS")
+
+
+if __name__ == "__main__":
+    main()

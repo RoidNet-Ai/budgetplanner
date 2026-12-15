@@ -6,6 +6,8 @@
 
 يحتوي التطبيق على إعلانات (Google AdMob).
 
+مخطط الميزانية برو يفتح كل الدروس ويزيل كل الإعلانات. المخطط والحاسبة والفواتير والديون تبقى مجانية.
+
 الدعم: info@roidnet.com
 سياسة الخصوصية (Privacy Policy): https://roidnet.com/links/app-privacy.html
 شروط الاستخدام (Terms of Use (EULA)): https://roidnet.com/links/app-terms.html

@@ -1,0 +1,120 @@
+import 'package:flutter/foundation.dart';
+import 'package:purchases_flutter/purchases_flutter.dart' hide Store;
+
+import 'config/iap_config.dart';
+import 'store.dart';
+
+/// Pro entitlement state, fail-closed.
+///
+/// The gate is `!isPro`, always. It is never conditioned on RevenueCat
+/// being configured or initialising successfully: if the SDK key is
+/// missing or init fails, free content stays open and paid content stays
+/// locked for non-subscribers, while a cached entitlement still unlocks a
+/// subscriber who is offline. (Conditioning the gate on `configured` is
+/// the fleet bug that left every paid item free when billing failed.)
+class Billing {
+  Billing._();
+
+  /// True only for an active (or cached) `pro` entitlement.
+  static final ValueNotifier<bool> isPro = ValueNotifier<bool>(false);
+
+  /// Whether a RevenueCat SDK key was supplied at build time.
+  static bool configured = false;
+
+  /// Last failure, for diagnostics. Never shown as a price or a promise.
+  static String? lastError;
+
+  static bool get gating => !isPro.value;
+
+  /// Lesson gate: the free slice and rewarded unlocks are open to
+  /// everyone; the rest needs Pro. Core planning is never gated.
+  static bool lessonOpen({
+    required int number,
+    required int freeCount,
+    required Set<String> rewardedLessons,
+  }) =>
+      isPro.value || number <= freeCount || rewardedLessons.contains('l$number');
+
+  /// Free lessons for a section: 35% of the section, capped at 100.
+  static int freeLessonCount(int total) {
+    final slice = (total * 35) ~/ 100;
+    return slice > 100 ? 100 : slice;
+  }
+
+  /// Start billing beside the first frame. Never throws.
+  static Future<void> start(Store store) async {
+    isPro.value = store.cachedPro;
+    final key = defaultTargetPlatform == TargetPlatform.iOS
+        ? IAPConfig.revenueCatApiKeyIos
+        : IAPConfig.revenueCatApiKeyAndroid;
+    configured = key.isNotEmpty && !kIsWeb;
+    if (!configured) {
+      debugPrint('Billing: unconfigured (no SDK key), gate stays closed');
+      return;
+    }
+    try {
+      await Purchases.configure(PurchasesConfiguration(key));
+      final info = await Purchases.getCustomerInfo();
+      await _apply(store, info);
+      debugPrint('Billing: ready pro=${isPro.value}');
+    } catch (e) {
+      // Keep the cached entitlement exactly as it was: a billing failure
+      // neither grants Pro nor takes it away.
+      lastError = '$e';
+      debugPrint('Billing: init failed, cached pro=${isPro.value}');
+    }
+  }
+
+  static Future<void> _apply(Store store, CustomerInfo info) async {
+    final active =
+        info.entitlements.all[IAPConfig.entitlementId]?.isActive ?? false;
+    isPro.value = active;
+    await store.setCachedPro(active);
+  }
+
+  /// Packages of the current offering, in product-id order. Empty when
+  /// billing is unconfigured or the store has nothing to sell yet; the
+  /// paywall says so instead of inventing prices.
+  static Future<List<Package>> packages() async {
+    if (!configured) return const [];
+    try {
+      final offerings = await Purchases.getOfferings();
+      final available = offerings.current?.availablePackages ?? const [];
+      final byId = {for (final p in available) p.storeProduct.identifier: p};
+      return [
+        for (final id in IAPConfig.productIds)
+          if (byId[id] != null) byId[id]!,
+      ];
+    } catch (e) {
+      lastError = '$e';
+      return const [];
+    }
+  }
+
+  /// Buy [package]. Returns true when Pro is active afterwards.
+  static Future<bool> purchase(Store store, Package package) async {
+    if (!configured) return false;
+    try {
+      final result = await Purchases.purchase(PurchaseParams.package(package));
+      await _apply(store, result.customerInfo);
+      return isPro.value;
+    } catch (e) {
+      lastError = '$e';
+      return false;
+    }
+  }
+
+  /// Restore purchases (required by Apple). Returns true when Pro is
+  /// active afterwards.
+  static Future<bool> restore(Store store) async {
+    if (!configured) return isPro.value;
+    try {
+      final info = await Purchases.restorePurchases();
+      await _apply(store, info);
+      return isPro.value;
+    } catch (e) {
+      lastError = '$e';
+      return false;
+    }
+  }
+}

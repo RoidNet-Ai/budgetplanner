@@ -1,20 +1,25 @@
-/// Central app configuration (RoidNet standard).
+import 'package:material_ui/material_ui.dart' show Color;
+
+/// Central app configuration (RoidNet standard). Single source for app-wide
+/// values: identity, links, contact and theme seed.
 class AppConfig {
   AppConfig._();
 
   static const String appNameEn = 'Budget Planner';
-  static const String appNameAr = 'Budget Planner';
+  static const String appNameAr = 'مخطط الميزانية';
 
   // Standard RoidNet settings/contact config (skills: roidnet-standards)
   static const String packageName = 'com.roidnet.budgetplanner';
   static String get packageSuffix =>
       packageName.replaceFirst('com.roidnet.', '');
   static const bool isReligiousApp = false;
+  static const Color seed = Color(0xFF946B2D);
+  static const String defaultLocale = 'en';
   static const String feedbackCollection = 'feedback';
   static String get privacyPolicyUrl =>
-      'https://roidnet-ai.github.io/roidnet-dashboard/legal/app-privacy.html?utm_source=$packageSuffix';
+      'https://roidnet.com/links/app-privacy.html?utm_source=$packageSuffix';
   static String get termsOfUseUrl =>
-      'https://roidnet-ai.github.io/roidnet-dashboard/legal/app-terms.html?utm_source=$packageSuffix';
+      'https://roidnet.com/links/app-terms.html?utm_source=$packageSuffix';
   static String get iqraUrl =>
       'https://roidnet.com/links/iqra.html?utm_source=$packageSuffix';
   static String get ourAppsUrl =>
@@ -24,8 +29,8 @@ class AppConfig {
   static const String roidnetUrl = 'https://roidnet.com/';
   static const String supportEmail = 'info@roidnet.com';
   static const String developerName = 'RoidNet';
-  static const String whatsappNumber = '+963933025098';
-  static const String contactPhone = '+963 933 025 098';
+  static const String whatsappNumber = '+905510185488';
+  static const String contactPhone = '+905510185488';
   static String getWhatsappUrl(String languageCode) {
     final isArabic = languageCode == 'ar';
     final appName = isArabic ? appNameAr : appNameEn;

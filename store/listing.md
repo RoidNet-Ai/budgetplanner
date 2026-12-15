@@ -16,9 +16,9 @@ Default language on both stores: English (United States). Arabic is an additiona
 | Full description, ar (limit 4,000) | `fastlane/metadata/android/ar/full_description.txt` | 2861 / 4,000 |
 | Category | Finance |  |
 | Contains ads | yes. Every ad answer on both stores is the ads-on set (see `docs/store/store-forms.md`) |  |
-| In-app purchases | **no**. No billing code in this app. |  |
-| Privacy policy | https://roidnet-ai.github.io/roidnet-dashboard/legal/app-privacy.html |  |
-| Terms of use | https://roidnet-ai.github.io/roidnet-dashboard/legal/app-terms.html |  |
+| In-app purchases | **yes**. RevenueCat (`purchases_flutter`), entitlement `pro`, products `budgetplanner_weekly/monthly/yearly/lifetime`; SDK keys injected at build time, gate fail-closed until configured. |  |
+| Privacy policy | https://roidnet.com/links/app-privacy.html |  |
+| Terms of use | https://roidnet.com/links/app-terms.html |  |
 | Support email | info@roidnet.com |  |
 
 ## App Store
@@ -28,23 +28,23 @@ Default language on both stores: English (United States). Arabic is an additiona
 | Name | `50/30/20 Budget Planner` (23 / 30) | `مخطط الميزانية 50/30/20` (23 / 30) |
 | Subtitle | `50/30/20 budget split` (21 / 30) | `حاجات ورغبات وادخار` (19 / 30) |
 | Keywords | `income,savings,money,monthly,finance,needs,wants,calculator,percentage,paycheck,salary` (86 / 100 bytes) | `دخل,مصروف,مال,نسبة,راتب,حاسبة,تقسيم,شهري` (73 / 100 bytes) |
-| Description | `description.txt` (870 / 4,000) | `description.txt` (826 / 4,000) |
+| Description | `description.txt` (722 / 4,000) | `description.txt` (646 / 4,000) |
 
 | App Store record | Value |
 | --- | --- |
 | Category | Finance |
 | Age rating | 4+ |
-| Privacy policy URL | https://roidnet-ai.github.io/roidnet-dashboard/legal/app-privacy.html |
+| Privacy policy URL | https://roidnet.com/links/app-privacy.html |
 | Support URL | https://roidnet.com/ |
 | Default language | English (United States) |
 
 ## Contact in the listing
 
-- Privacy policy: https://roidnet-ai.github.io/roidnet-dashboard/legal/app-privacy.html (English and Arabic on one page, written for these ten apps).
-- Terms of use: https://roidnet-ai.github.io/roidnet-dashboard/legal/app-terms.html (English and Arabic, same page pair).
+- Privacy policy: https://roidnet.com/links/app-privacy.html .
+- Terms of use: https://roidnet.com/links/app-terms.html .
 - Support email: info@roidnet.com, the address the app itself shows in Settings.
 - Support URL for the App Store record: https://roidnet.com/ (the company site, which carries the contact address).
-- No phone number goes in any listing field. The app shows +963 933 025 098 in Settings; the listing still does not print it, because the stores take a support email and not a number.
+- No phone number goes in any listing field. The app shows +905510185488 in Settings; the listing still does not print it, because the stores take a support email and not a number.
 
 ## Claims in this copy, and where each was checked
 

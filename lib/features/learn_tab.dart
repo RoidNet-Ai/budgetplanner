@@ -1,9 +1,25 @@
+import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/ads/ad_config.dart';
+import '../core/ads/ads_init.dart';
+import '../core/billing.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
+import 'paywall_page.dart';
 
 const lessonCount = 12;
+
+/// Lessons open without Pro or a reward: 35% of the section, capped at 100
+/// (12 lessons -> 4 free). The planner, calculator, bills and debts are
+/// never gated; only the course beyond the free slice is.
+int get freeLessonCount => Billing.freeLessonCount(lessonCount);
+
+bool lessonOpen(Store store, int number) => Billing.lessonOpen(
+  number: number,
+  freeCount: freeLessonCount,
+  rewardedLessons: store.rewardedLessons,
+);
 
 /// The course as a list, and one lesson on its own screen.
 ///
@@ -43,6 +59,14 @@ class _LearnTabState extends State<LearnTab> {
           }),
           style: theme.textTheme.bodySmall,
         ),
+        Text(
+          s.f('lesson_free_line', {
+            'free': digits(s, freeLessonCount),
+            'total': digits(s, lessonCount),
+          }),
+          key: const ValueKey('lesson-free-line'),
+          style: theme.textTheme.bodySmall,
+        ),
         const SizedBox(height: 12),
         for (var i = 1; i <= lessonCount; i++)
           Card(
@@ -52,7 +76,9 @@ class _LearnTabState extends State<LearnTab> {
               title: Text(s.t('l${i}_t')),
               trailing: done.contains('l$i')
                   ? Icon(Icons.check_circle, color: theme.colorScheme.primary)
-                  : const Icon(Icons.chevron_right),
+                  : lessonOpen(widget.store, i)
+                  ? const Icon(Icons.chevron_right)
+                  : const Icon(Icons.lock_outline),
               onTap: () async {
                 await Navigator.of(context).push(
                   MaterialPageRoute(
@@ -112,10 +138,99 @@ class _LessonPageState extends State<LessonPage> {
     );
   }
 
+  Future<void> watchRewarded() async {
+    // No real rewarded unit id is wired yet (see AdConfig): say so and
+    // keep the lesson locked rather than fake a reward or ship test ids.
+    if (!AdConfig.isRewardedConfigured || !AdsInit.adsReady.value) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(s.t('lesson_rewarded_unavailable'))),
+      );
+      return;
+    }
+    RewardedAd.load(
+      adUnitId: AdConfig.rewardedUnitId,
+      request: AdRequest(nonPersonalizedAds: AdConfig.nonPersonalized),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) {
+          ad.fullScreenContentCallback = FullScreenContentCallback(
+            onAdDismissedFullScreenContent: (ad) => ad.dispose(),
+            onAdFailedToShowFullScreenContent: (ad, error) => ad.dispose(),
+          );
+          ad.show(
+            onUserEarnedReward: (ad, reward) async {
+              await widget.store.unlockRewardedLesson('l${widget.number}');
+              if (mounted) setState(() {});
+            },
+          );
+        },
+        onAdFailedToLoad: (error) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(s.t('lesson_rewarded_unavailable'))),
+            );
+          }
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final i = widget.number;
+    // Gate every entry point, including a restored or directly pushed
+    // route: a locked lesson shows the lock, never its content.
+    if (!lessonOpen(widget.store, i)) {
+      return Scaffold(
+        appBar: AppBar(title: Text('${s.t('lesson')} ${digits(s, i)}')),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.lock_outline, size: 48),
+                const SizedBox(height: 16),
+                Text(
+                  s.t('lesson_locked'),
+                  key: const ValueKey('lesson-locked'),
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                Text(s.t('lesson_locked_body')),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const ValueKey('lesson-rewarded'),
+                    onPressed: watchRewarded,
+                    icon: const Icon(Icons.ondemand_video_outlined),
+                    label: Text(s.t('lesson_rewarded')),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    key: const ValueKey('lesson-open-pro'),
+                    onPressed: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              PaywallPage(store: widget.store, s: s),
+                        ),
+                      );
+                      if (mounted) setState(() {});
+                    },
+                    child: Text(s.t('lesson_open_pro')),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text('${s.t('lesson')} ${digits(s, i)}')),
       body: SafeArea(

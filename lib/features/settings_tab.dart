@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/billing.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 
 import '../core/widgets/roidnet_settings_section.dart';
+import 'paywall_page.dart';
 
 class SettingsTab extends StatelessWidget {
   const SettingsTab({
@@ -37,6 +39,22 @@ class SettingsTab extends StatelessWidget {
                 },
               ),
           ],
+        ),
+        const Divider(height: 32),
+        ValueListenableBuilder<bool>(
+          valueListenable: Billing.isPro,
+          builder: (context, pro, _) => ListTile(
+            key: const ValueKey('settings-pro'),
+            leading: const Icon(Icons.workspace_premium_outlined),
+            title: Text(s.t('pro_open')),
+            subtitle: pro ? Text(s.t('pro_active')) : null,
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => PaywallPage(store: store, s: s),
+              ),
+            ),
+          ),
         ),
         const Divider(height: 32),
         Text(s.t('disclaimer')),

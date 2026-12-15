@@ -70,6 +70,15 @@ android {
 
     buildTypes {
         release {
+            // R8 full mode + resource shrinking (RoidNet standard). Keep
+            // rules live in proguard-rules.pro; a release build that only
+            // compiles is not proof, the release emulator lane launches it.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
             // Release key comes from CI secrets only; falls back to debug signing for test builds.
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")

@@ -12,11 +12,21 @@ String _normalize(String text) {
     if (c == '\u066B' || c == '\u060C') return '.';
     return c;
   }).join();
-  return mapped.replaceAll('\u066C', '').replaceAll(',', '.');
+  return mapped.replaceAll('\u066C', '');
 }
 
 int parseMoney(String text) {
-  final s = _normalize(text.trim());
+  var s = _normalize(text.trim());
+  // Thousands grouping as the app itself writes it (1,500.00) must parse
+  // back: edit dialogs pre-fill the grouped figure, and refusing it made
+  // every amount of 1,000 or more uneditable in English. A comma followed
+  // by exactly three digits in a grouped pattern is grouping; a comma with
+  // one or two digits after it stays a decimal comma (1234,56).
+  if (RegExp(r'^\d{1,3}(,\d{3})+(\.\d{1,2})?$').hasMatch(s)) {
+    s = s.replaceAll(',', '');
+  } else {
+    s = s.replaceAll(',', '.');
+  }
   if (!RegExp(r'^\d{1,7}(\.\d{1,2})?$').hasMatch(s)) {
     throw ArgumentError('Two decimals');
   }
@@ -27,7 +37,7 @@ int parseMoney(String text) {
 
 /// Percent as hundredths of a percent: 12.5 -> 1250. Range 0 to 100.
 int parsePercent(String text) {
-  final s = _normalize(text.trim());
+  final s = _normalize(text.trim()).replaceAll(',', '.');
   if (!RegExp(r'^\d{1,3}(\.\d{1,2})?$').hasMatch(s)) {
     throw ArgumentError('Two decimals');
   }
@@ -41,8 +51,13 @@ int parsePercent(String text) {
   return n;
 }
 
-String money(int cents) =>
-    '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
+String money(int cents) {
+  // Sign handled separately: -50 hundredths is -0.50, and truncating
+  // division alone would print it as a positive 0.50.
+  final sign = cents < 0 ? '-' : '';
+  final abs = cents < 0 ? -cents : cents;
+  return '$sign${abs ~/ 100}.${(abs % 100).toString().padLeft(2, '0')}';
+}
 
 int _share(int incomeCents, int pct100) =>
     (incomeCents * pct100 + 5000) ~/ 10000;

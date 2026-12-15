@@ -1,0 +1,83 @@
+name: Send release APK to Telegram
+
+# Builds the signed release APK in CI and sends it to Muhammad's Telegram
+# group for his test. Manual dispatch only; nothing here uploads to a
+# store or sends anything for review.
+
+on:
+  workflow_dispatch:
+    inputs:
+      caption:
+        description: 'Caption sent with the APK (version and what changed)'
+        required: true
+        default: 'budgetplanner 1.0.0+2 — للفحص'
+
+concurrency:
+  group: send-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get
+      - name: Materialise the release keystore
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEYSTORE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEYSTORE_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$KEYSTORE" ] || missing="$missing KEYSTORE_BASE64"
+          [ -n "$STORE_PASSWORD" ] || missing="$missing KEYSTORE_STORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing KEYSTORE_KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || missing="$missing KEYSTORE_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Release signing needs these secrets:$missing"
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+          {
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"
+          } > android/key.properties
+      - name: Build signed release APK
+        run: flutter build apk --release
+      - name: Prove the APK is not debug-signed
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          test -f "$apk" || { echo "::error::no apk at $apk"; exit 1; }
+          ls -la "$apk"
+          keytool -printcert -jarfile "$apk" > "$RUNNER_TEMP/cert.txt" || true
+          if grep -qi "Android Debug" "$RUNNER_TEMP/cert.txt"; then
+            echo "::error::APK is debug-signed. Refusing to send it."
+            exit 1
+          fi
+          echo "release-signed APK ready"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Send APK to Telegram
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          TELEGRAM_SESSION: ${{ secrets.TELEGRAM_SESSION }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CAPTION: ${{ github.event.inputs.caption }}
+        run: |
+          pip install --quiet telethon
+          python .github/scripts/send_to_telegram.py "build/app/outputs/flutter-apk/app-release.apk" "$CAPTION"

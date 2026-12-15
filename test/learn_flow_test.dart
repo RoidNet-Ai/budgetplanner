@@ -68,6 +68,8 @@ void main() {
     await store.setDone({
       for (var i = 1; i < lessonCount; i++) 'l$i',
     });
+    // The last lesson is beyond the free slice; a rewarded unlock opens it.
+    await store.unlockRewardedLesson('l$lessonCount');
     await tester.scrollUntilVisible(
       find.byKey(ValueKey('lesson-$lessonCount')),
       300,
