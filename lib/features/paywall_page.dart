@@ -237,12 +237,6 @@ class _PaywallPageState extends State<PaywallPage> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              AppConfig.contactPhone,
-              textDirection: TextDirection.ltr,
-              style: theme.textTheme.bodyMedium,
-            ),
           ],
         ),
       ),
