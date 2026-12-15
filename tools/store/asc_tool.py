@@ -152,28 +152,26 @@ def describe(aid):
             "GET", f"/v2/inAppPurchases/{i['id']}"
             "/inAppPurchaseLocalizations")
         st, sched = http(
-            "GET", f"/v2/inAppPurchases/{i['id']}/iapPriceSchedule"
-            "?include=manualPrices")
+            "GET", f"/v2/inAppPurchases/{i['id']}/iapPriceSchedule")
         usa = None
         rows = 0
-        for inc in sched.get("included", []):
-            if inc["type"] != "inAppPurchasePrices":
-                continue
-            rows += 1
-            rel = inc.get("relationships", {})
-            pp_id = (rel.get("inAppPurchasePricePoint", {})
-                     .get("data") or {}).get("id")
-            if pp_id:
-                st2, pp = http(
-                    "GET", f"/v1/inAppPurchasePricePoints/{pp_id}"
-                    "?include=territory")
-                terr = None
-                for x in pp.get("included", []):
-                    if x["type"] == "territories":
-                        terr = x["id"]
+        if sched.get("data"):
+            sid = sched["data"]["id"]
+            st, manual = http(
+                "GET",
+                f"/v1/inAppPurchasePriceSchedules/{sid}/manualPrices"
+                "?include=inAppPurchasePricePoint,territory&limit=200")
+            inc = {x["id"]: x for x in manual.get("included", [])}
+            for mp in manual.get("data", []):
+                rows += 1
+                rel = mp.get("relationships", {})
+                pp = inc.get((rel.get("inAppPurchasePricePoint", {})
+                              .get("data") or {}).get("id"), {})
+                terr = (pp.get("attributes", {}).get("territory")
+                        or (rel.get("territory", {}).get("data") or {})
+                        .get("id") or territory_of(pp))
                 if terr == "USA":
-                    usa = (pp.get("data", {}).get("attributes", {})
-                           .get("customerPrice"))
+                    usa = pp.get("attributes", {}).get("customerPrice")
         print("VERIFY_IAP", a.get("productId"), a.get("state"),
               a.get("inAppPurchaseType"), "USA", usa,
               "manual_price_rows", rows,
