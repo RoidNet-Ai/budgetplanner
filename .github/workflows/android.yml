@@ -8,11 +8,12 @@ on:
     inputs:
       lane:
         description: Which lane is running this build (keeps two pushers from cancelling each other)
-      locale:
-        description: 'Capture locale: en or ar (the store set is captured in the listing language)'
-        default: 'en'
         required: false
         default: default
+      locale:
+        description: 'Capture locale: en or ar (the store set is captured in the listing language)'
+        required: false
+        default: 'en'
 
 # One run at a time: a second push waits instead of stacking builds. Two agents
 # push to this repo with the same GitHub token, so github.actor is the same for
