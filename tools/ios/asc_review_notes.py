@@ -39,7 +39,7 @@ def notes_text():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--mode', choices=['read', 'apply'], default='read')
-    ap.add_argument('--version', default='1.0')
+    ap.add_argument('--version', default='1.0.3')
     args = ap.parse_args()
 
     _, body = call('GET', '/v1/apps/%s/appStoreVersions' % APP_ID,
