@@ -193,6 +193,7 @@ jobs:
             # the frame and say what it showed instead of failing the lane on it.
             python3 tool/screenshot_guard.py build/emulator-shots/01_home.png build/emulator-shots/02_after_swipe.png --min-diff 0.02 || echo "the swipe changed almost nothing: the home card does not scroll" 
             rm -f build/emulator-shots/candidate.png
+            bash tool/emulator_shots.sh || echo "the labelled walk stopped early; the frames it reached are kept"
             adb shell dumpsys window | grep -m1 mCurrentFocus || true
       - uses: actions/upload-artifact@v4
         if: always()
