@@ -13,6 +13,12 @@ Written 14 Dec 2026. This is the answer sheet for Play Console and App Store Con
 - Terms of use URL: https://roidnet.com/links/app-terms.html
 - Both are the RoidNet policy pages, English and Arabic on one page, written for these ten apps. These are the standard RoidNet policy pages linked from the app, paywall and listings.
 
+## Store fields applied via API (2026-12-15 redesign)
+
+- Apple: Finance primary, Education secondary; copyright `2026 RoidNet`; release type MANUAL; promotional text 167/170 chars (en-US + ar-SA); name/subtitle/keywords/description with labelled Terms of Use (EULA) + Privacy footer; privacy/support/marketing URLs standard RoidNet links.
+- Play: contact email info@roidnet.com, phone +905510185488, website https://roidnet.com/, default language en-US; listings committed with changesNotSentForReview=true.
+- App Privacy (Apple) and Data Safety (Play) have no public API to fill or verify; ready-to-copy answers are in the Data safety / App Privacy section below.
+
 ## Ads and purchases
 
 - Contains ads: **yes**. The app id and banner unit are in `lib/core/ads/ad_config.dart`, and the SDK starts on launch behind Google's UMP consent form.
