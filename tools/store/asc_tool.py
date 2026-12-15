@@ -28,8 +28,8 @@ SUBS = {
 IAPS = {
     "budgetplanner_lifetime": ("49.99", "Pro Lifetime", "برو مدى الحياة"),
 }
-BENEFIT = {"en-US": "All 12 budgeting lessons open, every ad removed.",
-           "ar-SA": "دروس الميزانية الاثنا عشر كلها مفتوحة، مع إزالة كل الإعلانات."}
+BENEFIT = {"en-US": "All 12 lessons open, every ad removed.",
+           "ar-SA": "كل الدروس مفتوحة وبلا إعلانات."}
 GROUP_NAME = "Pro"
 REVIEW_NOTE = (
     "Unlocks the same Pro entitlement as the other budgetplanner "
@@ -197,6 +197,41 @@ def price_point(path, usd):
     return None
 
 
+def territories():
+    st, data = http("GET", "/v1/territories?limit=200")
+    return [x["id"] for x in data.get("data", [])]
+
+
+def ensure_availability(kind, pid, rid):
+    """Subscriptions/IAPs price nothing until availability is set for
+    the territory: USA price POSTs 409 UNSUPPORTED_TERRITORY without it."""
+    if kind == "sub":
+        get_path = f"/v1/subscriptions/{rid}/subscriptionAvailability"
+        post_path = "/v1/subscriptionAvailabilities"
+        rel_key, rel_type = "subscription", "subscriptions"
+        type_name = "subscriptionAvailabilities"
+    else:
+        get_path = f"/v2/inAppPurchases/{rid}/inAppPurchaseAvailability"
+        post_path = "/v1/inAppPurchaseAvailabilities"
+        rel_key, rel_type = "inAppPurchase", "inAppPurchases"
+        type_name = "inAppPurchaseAvailabilities"
+    st, data = http("GET", get_path)
+    if st < 400 and data.get("data"):
+        print("AVAILABILITY_EXISTS", pid)
+        return
+    terr = territories()
+    st, data = http("POST", post_path, {"data": {
+        "type": type_name,
+        "attributes": {"availableInNewTerritories": True},
+        "relationships": {
+            rel_key: {"data": {"type": rel_type, "id": rid}},
+            "availableTerritories": {"data": [
+                {"type": "territories", "id": x} for x in terr]},
+        }}})
+    print("AVAILABILITY_CREATE", pid, len(terr), st,
+          json.dumps(data)[:300] if st >= 400 else "ok")
+
+
 def products():
     aid = app_id()
     st, groups = http("GET", f"/v1/apps/{aid}/subscriptionGroups")
@@ -279,6 +314,7 @@ def products():
                                            "id": sid}}}}})
                 print("SUB_LOC", pid, locale, st,
                       json.dumps(data)[:200] if st >= 400 else "ok")
+        ensure_availability("sub", pid, sid)
         # Prices: set USA + equalizations only when no USA price exists.
         st, prices = http(
             "GET", f"/v1/subscriptions/{sid}/prices"
@@ -314,7 +350,15 @@ def products():
         print("SUB_EQUALIZATIONS", pid, st, len(eq))
         failed = 0
         for e in eq:
-            terr = e["relationships"]["territory"]["data"]["id"]
+            terr = ((e.get("relationships", {}).get("territory", {})
+                     .get("data") or {}).get("id"))
+            if not terr:
+                # Equalization rows carry the territory in attributes
+                # on some API versions; skip rows we cannot place.
+                terr = e.get("attributes", {}).get("territory")
+            if not terr:
+                failed += 1
+                continue
             st2, d2 = http("POST", "/v1/subscriptionPrices", {"data": {
                 "type": "subscriptionPrices",
                 "attributes": {"startDate": None,
@@ -378,6 +422,7 @@ def products():
                                            "id": iid}}}}})
                 print("IAP_LOC", pid, locale, st,
                       json.dumps(data)[:200] if st >= 400 else "ok")
+        ensure_availability("iap", pid, iid)
         st, sched = http(
             "GET", f"/v2/inAppPurchases/{iid}/iapPriceSchedule")
         if st < 400 and sched.get("data"):
