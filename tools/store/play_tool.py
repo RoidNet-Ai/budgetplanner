@@ -228,14 +228,14 @@ def products():
                     "PATCH",
                     f"{BASE}/applications/{PKG}/subscriptions/{pid}"
                     "?updateMask=listings,basePlans"
-                    "&regionsVersion.version=2025/03", body)
+                    "&regionsVersion.version=2026/01", body)
                 print("SUB_PATCH", pid, st,
                       json.dumps(data)[:300] if st >= 400 else usd)
             else:
                 st, data = http(
                     "POST",
                     f"{BASE}/applications/{PKG}/subscriptions"
-                    f"?productId={pid}&regionsVersion.version=2025/03",
+                    f"?productId={pid}&regionsVersion.version=2026/01",
                     body)
                 print("SUB_CREATE", pid, st,
                       json.dumps(data)[:300] if st >= 400 else usd)
@@ -273,7 +273,7 @@ def products():
                 {"requests": [{
                     "oneTimeProduct": body,
                     "updateMask": "listings,purchaseOptions",
-                    "regionsVersion": {"version": "2025/03"},
+                    "regionsVersion": {"version": "2026/01"},
                     "allowMissing": True,
                     "latencyTolerance":
                         "PRODUCT_UPDATE_LATENCY_TOLERANCE_LATENCY_TOLERANT",
