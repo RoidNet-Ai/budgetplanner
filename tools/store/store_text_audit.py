@@ -244,6 +244,15 @@ def apple_apply():
         acall("PATCH", f"/v1/appStoreVersions/{ver['id']}",
               {"data": {"type": "appStoreVersions", "id": ver["id"], "attributes": attrs}})
     for info in agetall(f"/v1/apps/{app['id']}/appInfos", limit=10, include='primaryCategory,secondaryCategory'):
+        rel = info.get("relationships") or {}
+        prim = (rel.get("primaryCategory", {}).get("data") or {}).get("id")
+        sec = (rel.get("secondaryCategory", {}).get("data") or {}).get("id")
+        want_sec = "REFERENCE" if PKG.endswith("securityplusprep") else "EDUCATION"
+        if not sec:
+            body = {"data": {"type": "appInfos", "id": info["id"], "relationships": {
+                "secondaryCategory": {"data": {"type": "appCategories", "id": want_sec}}}}}
+            st, _ = acall("PATCH", f"/v1/appInfos/{info['id']}", body)
+            print("APPLE_SECONDARY_CATEGORY_PATCH", prim, "->", want_sec, st)
         for loc in agetall(f"/v1/appInfos/{info['id']}/appInfoLocalizations", limit=50):
             la = loc["attributes"]; folder = IOS.get(la.get("locale"))
             if not folder: continue
@@ -277,6 +286,8 @@ def apple_apply():
         attrs = {k: cur.get(k) for k in ("contactFirstName", "contactLastName",
                  "contactEmail", "contactPhone", "demoAccountRequired") if cur.get(k) is not None}
         attrs["notes"] = rd(NOTES_FILE)
+        attrs["contactPhone"] = "+905510185488"
+        attrs["contactEmail"] = "info@roidnet.com"
         st, _ = acall("PATCH", f"/v1/appStoreReviewDetails/{rid}",
                       {"data": {"type": "appStoreReviewDetails", "id": rid, "attributes": attrs}})
         print("APPLE_REVIEW_NOTES_PATCH", st)
