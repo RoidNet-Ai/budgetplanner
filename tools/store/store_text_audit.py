@@ -176,7 +176,7 @@ def apple_state():
     return app, ver
 def apple_inspect(tag):
     app, ver = apple_state()
-    for info in agetall(f"/v1/apps/{app['id']}/appInfos", limit=10):
+    for info in agetall(f"/v1/apps/{app['id']}/appInfos", limit=10, include='primaryCategory,secondaryCategory'):
         rel = info.get("relationships") or {}
         print(tag, "APPLE_APPINFO", info["attributes"].get("state"),
               "primaryCat=", (rel.get("primaryCategory", {}).get("data") or {}).get("id"),
@@ -207,7 +207,7 @@ def apple_inspect(tag):
             diff(f"apple {la['locale']} description", la.get("description"), rd(f"{M}/description.txt"))
             diff(f"apple {la['locale']} keywords", la.get("keywords"), rd(f"{M}/keywords.txt"))
             diff(f"apple {la['locale']} promo", la.get("promotionalText"), rd(f"{M}/promotional_text.txt"))
-            diff(f"apple {la['locale']} whatsNew", la.get("whatsNew"), rd(f"{M}/{WHATS}"))
+            wn=la.get("whatsNew"); print(tag,"APPLE_WHATSNEW",la.get("locale"),"live_len=",len(wn or ""),"repo_len=",len(rd(f"{M}/{WHATS}") or ""),"(first version: not editable, 409)")
         desc = la.get("description") or ""
         if "Terms of Use (EULA): https://roidnet.com/links/app-terms.html" not in desc and \
            "app-terms.html" not in desc: issue(f"apple {la['locale']} desc missing Terms link")
@@ -243,7 +243,7 @@ def apple_apply():
     if attrs:
         acall("PATCH", f"/v1/appStoreVersions/{ver['id']}",
               {"data": {"type": "appStoreVersions", "id": ver["id"], "attributes": attrs}})
-    for info in agetall(f"/v1/apps/{app['id']}/appInfos", limit=10):
+    for info in agetall(f"/v1/apps/{app['id']}/appInfos", limit=10, include='primaryCategory,secondaryCategory'):
         for loc in agetall(f"/v1/appInfos/{info['id']}/appInfoLocalizations", limit=50):
             la = loc["attributes"]; folder = IOS.get(la.get("locale"))
             if not folder: continue
