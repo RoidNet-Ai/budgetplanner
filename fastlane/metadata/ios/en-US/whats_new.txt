@@ -1,1 +1,7 @@
-New: 12 full lessons in simple words, step by step. Edit, delete, search and sort your expenses. Clear a period or all data with a backup first.
+What's New in Version 1.0.3
+
+- 12 full money lessons in simple words, step by step
+- Edit, delete, search and sort your expenses
+- Clear a period or all data, with a backup first
+- Small fixes and performance improvements
+- If you enjoy the app, a rating on the App Store helps us keep improving.

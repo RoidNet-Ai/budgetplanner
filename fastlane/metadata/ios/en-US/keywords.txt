@@ -1,1 +1,1 @@
-income,salary,payday,bills,savings,goals,expenses,money,finance,forecast,debt,monthly,wallet,period
+income,salary,payday,bills,savings,goals,expenses,money,finance,forecast,debt,monthly,wallet,periods
