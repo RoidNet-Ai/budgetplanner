@@ -224,7 +224,7 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \ \ \ \
+            -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
             archive
 
       - name: Export IPA
@@ -233,7 +233,7 @@ jobs:
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
             -exportPath build/ios/ipa \
-            -exportOptionsPlist ExportOptions.plist \ \ \ \
+            -exportOptionsPlist ExportOptions.plist
           ls -la build/ios/ipa
 
       - name: Verify IPA identity, version and RevenueCat key
