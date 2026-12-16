@@ -1,7 +1,9 @@
-🚀 What's New
+🎉 Our First Release
 
-✅ 12 full money lessons in simple words, step by step
-⚡ Edit, delete, search and sort your expenses
-✨ Clear a period or all data, with a backup first
-🛠️ Performance improvements and bug fixes
+✅ Budget planner that shows what is safe to spend today
+✅ Plan bills and payday in one clear monthly budget
+⚡ Add, edit, delete, search and sort your expenses easily
+✨ Savings goals, a debt list and a simple 50/30/20 calculator
+📚 12 money lessons in simple words, step by step
+🛠️ Works offline in English and Arabic, your data stays on your phone
 ⭐ Enjoying the app? Your rating helps us grow!

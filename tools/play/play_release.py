@@ -10,7 +10,8 @@ Modes (explicit, never chained implicitly):
                 with changesNotSentForReview=true. A draft is NOT sent for
                 review and NOT released. Read-back prints the track state.
   send-review   Explicitly send the queued production draft for review:
-                re-assert the production track exactly as read, commit with
+                re-assert the production track as read (release notes refreshed
+                from the repo changelogs), commit with
                 changesNotSentForReview=false, read back. Refuses when there
                 is no production release to send.
 
@@ -214,6 +215,13 @@ def send_review(s, status):
             rel["status"] = status
         print("STATUS set to", status, "for",
               [r.get("versionCodes") for r in releases], flush=True)
+    # Refresh release notes from the repo changelogs so a notes-only fix
+    # reaches Play; status, name and versionCodes stay exactly as read.
+    for rel in releases:
+        codes = rel.get("versionCodes") or []
+        if codes:
+            rel["releaseNotes"] = release_notes(
+                str(max(int(c) for c in codes)))
     r = s.put(f"{BASE}/edits/{eid}/tracks/production",
               json={"track": "production", "releases": releases})
     show("TRACK production re-assert PUT", r)
