@@ -2,13 +2,21 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// The name under the icon is one name, in every language the app ships.
+/// The name under the icon is one name, in every language the app ships, and
+/// both store names carry it.
 ///
-/// Four places carry it and nothing made them agree: the Android label, the
-/// iOS display name, the Arabic override on each, and the store title. They
-/// disagreed three ways in these two apps, which is how an Arabic phone came
-/// to show an English name under the icon. So this reads the files the
-/// builders read, not a constant, and fails on any disagreement.
+/// The icon name is a product name and has to agree everywhere it is drawn: the
+/// Android label, the iOS display name, and the per-language override on each.
+/// The store names are not held to that exact string, because a listing adds a
+/// descriptor for search and a launcher label cannot carry one. What they are
+/// held to is that they contain the icon name, so a listing can say
+/// "Budget Planner: Bills & Goals" but not a different product.
+///
+/// That split is deliberate. Pinning a store title into this file as a constant
+/// would make the test stop watching the thing it exists for: it found three
+/// different names in four places on 2026-12-17 (icon "Budget Planner", Play
+/// "Budget Planner: Bills & Goals", Apple "50/30/20 Budget Planner: Bills"),
+/// and only the icon name is asserted here as one name.
 ///
 /// It also checks the iOS wiring: a localisation file that is not in the Xcode
 /// project never reaches the bundle, so a correct-looking ar.lproj that no
@@ -61,33 +69,55 @@ void main() {
     ).allMatches(block!.group(1)!).map((m) => m.group(1)!.trim()).toSet();
   }
 
-  /// The store title for [locale]. The directory may be the bare language or a
-  /// region-tagged form (ar or ar-SA), so match on the language prefix: the
-  /// store has its own code for it and this test must not decide that question.
-  String storeTitle(String locale) {
-    final dirs = Directory('fastlane/metadata/android')
+  /// The metadata directory for [locale] under [store]. The directory may be
+  /// the bare language or a region-tagged form (ar or ar-SA), so match on the
+  /// language prefix: each store has its own code for it and this test must not
+  /// decide that question.
+  String storeDir(String store, String locale) {
+    final dirs = Directory('fastlane/metadata/$store')
         .listSync()
         .whereType<Directory>()
         .map((d) => d.path.split('/').last)
         .where((d) => d == locale || d.startsWith('$locale-'))
         .toList();
-    expect(dirs, isNotEmpty, reason: 'no store metadata directory for $locale');
-    return read('fastlane/metadata/android/${dirs.first}/title.txt').trim();
+    expect(
+      dirs,
+      isNotEmpty,
+      reason: 'no $store metadata directory for $locale',
+    );
+    return dirs.first;
   }
 
-  test('the default name is one name across Android, iOS and the store', () {
-    final android = androidName(
-      'android/app/src/main/res/values/strings.xml',
-    );
+  /// The Play listing title for [locale].
+  String playTitle(String locale) {
+    final dir = storeDir('android', locale);
+    return read('fastlane/metadata/android/$dir/title.txt').trim();
+  }
+
+  /// The App Store name for [locale], which nothing else in the repo read.
+  String appleName(String locale) {
+    final dir = storeDir('ios', locale);
+    return read('fastlane/metadata/ios/$dir/name.txt').trim();
+  }
+
+  test('the icon name is one name, and both store names carry it', () {
+    final android = androidName('android/app/src/main/res/values/strings.xml');
     final ios = plistDisplayName('ios/Runner/Info.plist');
     expect(ios, android, reason: 'iOS and Android show different names');
-    expect(storeTitle('en'), android, reason: 'the store title disagrees');
-  });
+    expect(
+      playTitle('en'),
+      contains(android),
+      reason: 'the Play title does not carry the icon name',
+    );
+    expect(
+      appleName('en'),
+      contains(android),
+      reason: 'the App Store name does not carry the icon name',
+    );
 
-  test('every locale the app ships overrides the name on both platforms', () {
-    final locales = plistLocalizations('ios/Runner/Info.plist')
-        .where((l) => l != 'en')
-        .toList();
+    final locales = plistLocalizations(
+      'ios/Runner/Info.plist',
+    ).where((l) => l != 'en').toList();
     expect(locales, isNotEmpty, reason: 'the app ships no second language');
     for (final locale in locales) {
       final androidPath =
@@ -103,13 +133,22 @@ void main() {
         isTrue,
         reason: 'no iOS override for $locale, so it shows the English name',
       );
-      final android = androidName(androidPath);
-      final ios = iosName(iosPath);
-      expect(ios, android, reason: '$locale says different words per platform');
+      final androidLocale = androidName(androidPath);
+      final iosLocale = iosName(iosPath);
       expect(
-        storeTitle(locale),
-        android,
-        reason: 'the $locale store title disagrees with the icon name',
+        iosLocale,
+        androidLocale,
+        reason: '$locale says different words per platform',
+      );
+      expect(
+        playTitle(locale),
+        contains(androidLocale),
+        reason: 'the $locale Play title does not carry the icon name',
+      );
+      expect(
+        appleName(locale),
+        contains(androidLocale),
+        reason: 'the $locale App Store name does not carry the icon name',
       );
     }
   });
