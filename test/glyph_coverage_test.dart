@@ -133,4 +133,26 @@ void main() {
     expect(faces['Almarai']!.contains(0x2013), isTrue,
         reason: 'the en dash the period range now uses');
   });
+
+  test('the tables were read: counts, so a read that found nothing cannot pass', () {
+    // Every other test here asserts that a list of misses is empty, and a table
+    // read that returned nothing satisfies that trivially. The counts are
+    // asserted as floors: 834 table strings and 42,650 characters measured at
+    // this head in run 50027313273 on 2026-12-17, floored well under those so
+    // ordinary copy edits do not trip it and an empty read does not pass it.
+    var keys = 0;
+    var characters = 0;
+    for (final lang in kLocales) {
+      final s = S(lang);
+      for (final key in S.debugKeys(lang)) {
+        keys++;
+        characters += s.t(key).length;
+      }
+    }
+    expect(keys, greaterThan(700),
+        reason: 'only $keys table strings were read, which is too few to be the '
+            'shipped copy, so a pass here would mean nothing');
+    expect(characters, greaterThan(35000),
+        reason: 'only $characters characters were read');
+  });
 }
