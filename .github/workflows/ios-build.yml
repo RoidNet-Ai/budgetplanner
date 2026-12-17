@@ -22,7 +22,7 @@ on:
       build_number:
         description: 'CFBundleVersion (build number)'
         required: false
-        default: '7'
+        default: '8'
 
 permissions:
   contents: read
