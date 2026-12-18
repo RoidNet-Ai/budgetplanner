@@ -101,9 +101,10 @@ void main() {
         cents: 4500,
         dayOfMonth: now.add(const Duration(days: 11)).day,
       ),
-      // A third bill so the page reads as a real month rather than a two-row
-      // test: the tablet frame shows the whole screen, and two rows left the
-      // lower half of it empty.
+      // Four bills so the page reads as a real month and the list runs to the
+      // bottom of the screen: the tablet frame shows the whole screen, and a
+      // shorter list left a white band under the add button. A fifth bill
+      // pushed the button past the bottom edge instead.
       Bill(
         id: 'internet',
         nameEn: 'Internet',
@@ -111,6 +112,14 @@ void main() {
         categoryId: 'home',
         cents: 3800,
         dayOfMonth: now.add(const Duration(days: 16)).day,
+      ),
+      Bill(
+        id: 'power',
+        nameEn: 'Electricity',
+        nameAr: 'الكهرباء',
+        categoryId: 'home',
+        cents: 9600,
+        dayOfMonth: now.add(const Duration(days: 9)).day,
       ),
     ]);
     final start = store.frame.startOf(now);
