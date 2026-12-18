@@ -11,10 +11,10 @@ own aspect: nothing is stretched and nothing is cropped. The app has no
 separate tablet layout, so a frame shows the phone layout as it really is
 rather than a made-up tablet screen.
 
-Two frames of the phone set are left out: the report capture ends with the
-export button sliced through its label, and a tablet frame shows the whole
-screen, so that slice would sit in the middle of the picture. The lesson list
-takes its place. Play takes eight screenshots per device type.
+The frames follow the phone set's order and use its first eight screens: today,
+budget, goals, report, bills, calculator, paydays, debts. Play takes eight
+screenshots per device type, so the lesson list and the settings screen, which
+come last, are not in this set.
 
     python3 store/make_tablet_images.py
 """
@@ -34,21 +34,11 @@ PLAY_LOCALE = {"en": "en-US", "ar": "ar"}
 SEVEN = (1080, 1920)
 TEN = (1440, 2560)
 
-# today, budget, goals, calculator, paydays, debts, lessons, settings.
-# The bills capture renders the bill names one letter per line, and the report
-# capture ends with the export button sliced through its label; neither can go
-# in a frame that shows the whole screen.
-PICKS = [0, 1, 2, 5, 6, 7, 8, 9]
-
-# The settings frame carries its own copy: the phone set's line there mixes
-# Arabic into the English frame ("EN + عربي") and English into the Arabic one,
-# and the heading has to be what the screen shows.
-OVERRIDE = {
-    "10-settings": {
-        "en": ("Set it up\nyour way", "Language, currency and backup"),
-        "ar": ("اضبطه\nعلى طريقتك", "اللغة والعملة والنسخ الاحتياطي"),
-    },
-}
+# today, budget, goals, report, bills, calculator, paydays, debts: the phone
+# set's order, first eight. The bills and report captures are back in the set
+# now that the bills page lays its row out with room for the name and the
+# report pins its export button above the bottom edge.
+PICKS = [0, 1, 2, 3, 4, 5, 6, 7]
 
 
 def _arabic(line):
@@ -139,7 +129,7 @@ def main():
         shots = []
         for i in PICKS:
             name = M.NAMES[i]
-            hl, sub = OVERRIDE.get(name, {}).get(lang, copy[i][:2])
+            hl, sub = copy[i][:2]
             shots.append((hl, sub, M.frame(lang, name)))
         for size, folder in ((SEVEN, "sevenInchScreenshots"),
                              (TEN, "tenInchScreenshots")):

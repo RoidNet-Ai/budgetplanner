@@ -179,46 +179,83 @@ class _BillsPageState extends State<BillsPage> {
             else ...[
               for (final d in dueBills)
                 Card(
-                  child: ListTile(
+                  // The row is laid out by hand rather than by ListTile: a
+                  // ListTile hands its trailing widget the whole tile width,
+                  // and an amount plus two icon buttons took nearly all of it,
+                  // squeezing the bill name to one character per line. Here the
+                  // name keeps the width that is left, and the amount sits over
+                  // the two buttons instead of beside them.
+                  child: InkWell(
                     key: ValueKey('bill-${d.bill.id}'),
-                    leading: Checkbox(
-                      value: isPaid(d.bill),
-                      onChanged: (_) => togglePaid(d.bill),
-                    ),
-                    title: Text(
-                      d.bill.name(s.code),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    subtitle: Text(
-                      s.f('bill_due_on', {'date': dateLabel(s, d.due)}),
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Directionality(
-                          textDirection: TextDirection.ltr,
-                          child: Text(
-                            s.money(d.bill.cents),
-                            style: theme.textTheme.titleLarge,
-                          ),
-                        ),
-                        IconButton(
-                          key: ValueKey('bill-edit-${d.bill.id}'),
-                          tooltip: s.t('edit'),
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () => editBill(d.bill),
-                        ),
-                        IconButton(
-                          key: ValueKey('bill-delete-${d.bill.id}'),
-                          tooltip: s.t('delete'),
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => deleteBill(d.bill),
-                        ),
-                      ],
-                    ),
+                    borderRadius: BorderRadius.circular(12),
                     onTap: () => editBill(d.bill),
                     onLongPress: () => deleteBill(d.bill),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 10, 8, 10),
+                      child: Row(
+                        children: [
+                          Checkbox(
+                            value: isPaid(d.bill),
+                            onChanged: (_) => togglePaid(d.bill),
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  d.bill.name(s.code),
+                                  style: theme.textTheme.titleMedium,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  s.f('bill_due_on', {
+                                    'date': dateLabel(s, d.due),
+                                  }),
+                                  style: theme.textTheme.bodyMedium,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Text(
+                                  s.money(d.bill.cents),
+                                  style: theme.textTheme.titleLarge,
+                                ),
+                              ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    key: ValueKey('bill-edit-${d.bill.id}'),
+                                    tooltip: s.t('edit'),
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(Icons.edit_outlined),
+                                    onPressed: () => editBill(d.bill),
+                                  ),
+                                  IconButton(
+                                    key: ValueKey('bill-delete-${d.bill.id}'),
+                                    tooltip: s.t('delete'),
+                                    visualDensity: VisualDensity.compact,
+                                    icon: const Icon(Icons.delete_outline),
+                                    onPressed: () => deleteBill(d.bill),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               const SizedBox(height: 8),

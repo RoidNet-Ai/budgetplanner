@@ -59,6 +59,7 @@ class ReportsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(s.t('reports_title'))),
       body: SafeArea(
+        bottom: false,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
@@ -168,23 +169,50 @@ class ReportsPage extends StatelessWidget {
                       ),
                     ),
                   ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                key: const ValueKey('report-export-csv'),
-                onPressed: () => _export(context),
-                icon: const Icon(Icons.download_outlined),
-                label: Text(s.t('report_export_csv')),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+      // Export sits outside the scroll, above the bottom edge: a report with a
+      // few categories is taller than the screen, so as the last child of the
+      // list the button was cut by the viewport edge until the page was
+      // scrolled. Padding the list cannot move an element that is below the
+      // fold, so the button is pinned instead and the categories scroll under
+      // it. Same action, same key.
+      bottomNavigationBar: Material(
+        color: theme.colorScheme.surface,
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(
+              top: BorderSide(color: theme.colorScheme.outlineVariant),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      key: const ValueKey('report-export-csv'),
+                      onPressed: () => _export(context),
+                      icon: const Icon(Icons.download_outlined),
+                      label: Text(s.t('report_export_csv')),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    s.t('report_csv_note'),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              s.t('report_csv_note'),
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium,
-            ),
-          ],
+          ),
         ),
       ),
     );
