@@ -4,6 +4,7 @@ import '../core/billing.dart';
 import '../core/budget_math.dart';
 import '../core/insights.dart';
 import '../core/debt.dart';
+import '../core/layout.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 import 'paywall_page.dart';
@@ -174,7 +175,10 @@ class _DebtsPageState extends State<DebtsPage> {
       ),
     );
     if (yes != true) return;
-    await save([for (final d in debts) if (d.id != debt.id) d]);
+    await save([
+      for (final d in debts)
+        if (d.id != debt.id) d,
+    ]);
   }
 
   @override
@@ -196,53 +200,85 @@ class _DebtsPageState extends State<DebtsPage> {
                 ),
               )
             else
-              for (final debt in debts)
-                Card(
-                  key: ValueKey('debt-${debt.id}'),
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+              CardGrid(
+                minItemWidth: 380,
+                children: [
+                  for (final debt in debts)
+                    Card(
+                      key: ValueKey('debt-${debt.id}'),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Text(
-                                debt.name,
-                                style: theme.textTheme.titleMedium,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    debt.name,
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                ),
+                                // A tablet has room for the words, and a word
+                                // beside the icon needs its own line: squeezed
+                                // into this row it took the width the debt
+                                // name needs.
+                                if (!isTabletWidth(context)) ...[
+                                  RowAction(
+                                    icon: Icons.edit_outlined,
+                                    label: s.t('edit_debt'),
+                                    onPressed: () => edit(debt),
+                                  ),
+                                  RowAction(
+                                    icon: Icons.delete_outline,
+                                    label: s.t('delete_debt'),
+                                    onPressed: () => delete(debt),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            Text(
+                              s.f('debt_owed', {
+                                'amount': fmt(debt.principalCents),
+                              }),
+                            ),
+                            Text(
+                              s.f('debt_rate_line', {
+                                // money() takes hundredths, and basis points are
+                                // hundredths of a percent: 1200 reads 12.00 with
+                                // the separator this locale writes.
+                                'rate': s.money(debt.annualBps),
+                                'payment': fmt(debt.paymentCents),
+                              }),
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                            const SizedBox(height: 6),
+                            ..._verdict(theme, debt),
+                            if (isTabletWidth(context))
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    RowAction(
+                                      icon: Icons.edit_outlined,
+                                      label: s.t('edit_debt'),
+                                      onPressed: () => edit(debt),
+                                    ),
+                                    RowAction(
+                                      icon: Icons.delete_outline,
+                                      label: s.t('delete_debt'),
+                                      onPressed: () => delete(debt),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                            IconButton(
-                              tooltip: s.t('edit_debt'),
-                              icon: const Icon(Icons.edit_outlined, size: 20),
-                              onPressed: () => edit(debt),
-                            ),
-                            IconButton(
-                              tooltip: s.t('delete_debt'),
-                              icon: const Icon(Icons.delete_outline, size: 20),
-                              onPressed: () => delete(debt),
-                            ),
                           ],
                         ),
-                        Text(s.f('debt_owed', {
-                          'amount': fmt(debt.principalCents),
-                        })),
-                        Text(
-                          s.f('debt_rate_line', {
-                            // money() takes hundredths, and basis points are
-                            // hundredths of a percent: 1200 reads 12.00 with
-                            // the separator this locale writes.
-                            'rate': s.money(debt.annualBps),
-                            'payment': fmt(debt.paymentCents),
-                          }),
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 6),
-                        ..._verdict(theme, debt),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
+                ],
+              ),
             const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: () => edit(null),
@@ -345,7 +381,9 @@ class _DebtsPageState extends State<DebtsPage> {
       return [
         Text(
           s.f('debt_never_clears', {
-            'interest': fmt(monthlyInterest(debt.principalCents, debt.annualBps)),
+            'interest': fmt(
+              monthlyInterest(debt.principalCents, debt.annualBps),
+            ),
           }),
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.error,
@@ -364,4 +402,3 @@ class _DebtsPageState extends State<DebtsPage> {
     ];
   }
 }
-

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/budget_math.dart';
 import '../core/paydays.dart';
 import '../core/period.dart';
+import '../core/layout.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 import 'add_expense.dart';
@@ -91,9 +92,8 @@ class _PeriodTabState extends State<PeriodTab> {
       cents = value.trim().isEmpty ? 0 : parseMoney(value);
     } on ArgumentError {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(s.t('two_decimals'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.t('two_decimals'))));
       return;
     }
     // Written against the period on screen, not against the category.
@@ -228,208 +228,215 @@ class _PeriodTabState extends State<PeriodTab> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final p = view;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      children: [
-        Row(
-          children: [
-            IconButton(
-              onPressed: () =>
-                  setState(() => cursor = frame.previous(view.start)),
-              icon: Icon(s.rtl ? Icons.chevron_right : Icons.chevron_left),
-              tooltip: s.t('previous_period'),
-            ),
-            Expanded(
-              child: Column(
-                children: [
-                  Text(
-                    '${dateLabel(s, p.start)} \u2013 ${dateLabel(s, addDays(p.end, -1))}',
-                    style: theme.textTheme.titleLarge,
-                    textAlign: TextAlign.center,
-                  ),
-                  TextButton(
-                    onPressed: setPayday,
-                    child: Text(
-                      widget.store.paySchedule.cycle == PayCycle.fourWeekly &&
-                              widget.store.paySchedule.anchor != null
-                          ? s.f('payday_cycle_28', {
-                              'date': dateLabel(
-                                s,
-                                widget.store.paySchedule.anchor!,
-                              ),
-                            })
-                          : s.f('payday_on', {'day': s.digits(payday)}),
-                    ),
-                  ),
-                  InkWell(
-                    onTap: openPaydays,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      child: Text(
-                        paydayLine(),
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            IconButton(
-              onPressed: () => setState(() => cursor = frame.next(view.start)),
-              icon: Icon(s.rtl ? Icons.chevron_left : Icons.chevron_right),
-              tooltip: s.t('next_period'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
+    final history = historyCard(theme);
+    final leftPane = <Widget>[
+      Row(
+        children: [
+          IconButton(
+            onPressed: () =>
+                setState(() => cursor = frame.previous(view.start)),
+            icon: Icon(s.rtl ? Icons.chevron_right : Icons.chevron_left),
+            tooltip: s.t('previous_period'),
+          ),
+          Expanded(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(s.t('left_this_period'), style: theme.textTheme.titleMedium),
-                const SizedBox(height: 6),
-                Directionality(
-                  textDirection: TextDirection.ltr,
-                  child: Text(
-                    fmt(p.availableCents),
-                    style: theme.textTheme.displaySmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                LinearProgressIndicator(
-                  value: p.usedPercent / 100,
-                  minHeight: 12,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                const SizedBox(height: 10),
                 Text(
-                  s.f('planned_spent', {
-                    'spent': fmt(p.spentCents),
-                    'total': fmt(p.plannedCents),
-                  }),
-                  style: theme.textTheme.bodyLarge,
+                  '${dateLabel(s, p.start)} \u2013 ${dateLabel(s, addDays(p.end, -1))}',
+                  style: theme.textTheme.titleLarge,
+                  textAlign: TextAlign.center,
                 ),
-                if (p.overspentCount > 0) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    _overspentLine(s, p.overspentCount),
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: theme.colorScheme.error,
+                TextButton(
+                  onPressed: setPayday,
+                  child: Text(
+                    widget.store.paySchedule.cycle == PayCycle.fourWeekly &&
+                            widget.store.paySchedule.anchor != null
+                        ? s.f('payday_cycle_28', {
+                            'date': dateLabel(
+                              s,
+                              widget.store.paySchedule.anchor!,
+                            ),
+                          })
+                        : s.f('payday_on', {'day': s.digits(payday)}),
+                  ),
+                ),
+                InkWell(
+                  onTap: openPaydays,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: Text(
+                      paydayLine(),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.primary,
+                      ),
                     ),
                   ),
-                ],
+                ),
               ],
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-        for (final line in p.lines)
-          Card(
-            child: ListTile(
-              onTap: () => editPlan(line),
-              title: Text(
-                line.category.name(s.code),
-                style: theme.textTheme.titleMedium,
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    s.f('line_plan', {'planned': fmt(line.plannedCents)}),
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  Text(
-                    s.f('line_spent', {'spent': fmt(line.spentCents)}),
-                    style: theme.textTheme.bodyMedium,
-                  ),
-                  if (line.carriedCents != 0)
-                    Text(
-                      s.f('line_carried', {
-                        'carried': fmt(line.carriedCents),
-                      }),
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                ],
-              ),
-              trailing: Directionality(
+          IconButton(
+            onPressed: () => setState(() => cursor = frame.next(view.start)),
+            icon: Icon(s.rtl ? Icons.chevron_left : Icons.chevron_right),
+            tooltip: s.t('next_period'),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(s.t('left_this_period'), style: theme.textTheme.titleMedium),
+              const SizedBox(height: 6),
+              Directionality(
                 textDirection: TextDirection.ltr,
                 child: Text(
-                  fmt(line.availableCents),
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: line.overspent ? theme.colorScheme.error : null,
+                  fmt(p.availableCents),
+                  style: theme.textTheme.displaySmall?.copyWith(
+                    fontWeight: FontWeight.w800,
                   ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              LinearProgressIndicator(
+                value: p.usedPercent / 100,
+                minHeight: 12,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                s.f('planned_spent', {
+                  'spent': fmt(p.spentCents),
+                  'total': fmt(p.plannedCents),
+                }),
+                style: theme.textTheme.bodyLarge,
+              ),
+              if (p.overspentCount > 0) ...[
+                const SizedBox(height: 4),
+                Text(
+                  _overspentLine(s, p.overspentCount),
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    ];
+    final rightPane = <Widget>[
+      const SizedBox(height: 16),
+      for (final line in p.lines)
+        Card(
+          child: ListTile(
+            onTap: () => editPlan(line),
+            title: Text(
+              line.category.name(s.code),
+              style: theme.textTheme.titleMedium,
+            ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.f('line_plan', {'planned': fmt(line.plannedCents)}),
+                  style: theme.textTheme.bodyMedium,
+                ),
+                Text(
+                  s.f('line_spent', {'spent': fmt(line.spentCents)}),
+                  style: theme.textTheme.bodyMedium,
+                ),
+                if (line.carriedCents != 0)
+                  Text(
+                    s.f('line_carried', {'carried': fmt(line.carriedCents)}),
+                    style: theme.textTheme.bodyMedium,
+                  ),
+              ],
+            ),
+            trailing: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                fmt(line.availableCents),
+                style: theme.textTheme.titleLarge?.copyWith(
+                  color: line.overspent ? theme.colorScheme.error : null,
                 ),
               ),
             ),
           ),
-        const SizedBox(height: 16),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            key: const ValueKey('budget-add-expense'),
-            onPressed: addEntry,
-            icon: const Icon(Icons.add, size: 28),
-            label: Text(s.t('add_spending')),
-          ),
         ),
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            key: const ValueKey('budget-expenses-open'),
-            onPressed: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) =>
-                      ExpensesPage(store: widget.store, s: s),
-                ),
-              );
-              if (mounted) {
-                setState(() {
-                  entries = widget.store.entries;
-                  categories = widget.store.categories;
-                });
-              }
-            },
-            icon: const Icon(Icons.list_alt_outlined),
-            label: Text(s.t('expenses_open')),
-          ),
+      const SizedBox(height: 16),
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          key: const ValueKey('budget-add-expense'),
+          onPressed: addEntry,
+          icon: const Icon(Icons.add, size: 28),
+          label: Text(s.t('add_spending')),
         ),
-        const SizedBox(height: 8),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            key: const ValueKey('budget-categories-open'),
-            onPressed: () async {
-              await Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) =>
-                      CategoriesPage(store: widget.store, s: s),
-                ),
-              );
-              if (mounted) {
-                setState(() {
-                  entries = widget.store.entries;
-                  categories = widget.store.categories;
-                });
-              }
-            },
-            icon: const Icon(Icons.category_outlined),
-            label: Text(s.t('categories_open')),
-          ),
+      ),
+      const SizedBox(height: 12),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          key: const ValueKey('budget-expenses-open'),
+          onPressed: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => ExpensesPage(store: widget.store, s: s),
+              ),
+            );
+            if (mounted) {
+              setState(() {
+                entries = widget.store.entries;
+                categories = widget.store.categories;
+              });
+            }
+          },
+          icon: const Icon(Icons.list_alt_outlined),
+          label: Text(s.t('expenses_open')),
         ),
+      ),
+      const SizedBox(height: 8),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          key: const ValueKey('budget-categories-open'),
+          onPressed: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => CategoriesPage(store: widget.store, s: s),
+              ),
+            );
+            if (mounted) {
+              setState(() {
+                entries = widget.store.entries;
+                categories = widget.store.categories;
+              });
+            }
+          },
+          icon: const Icon(Icons.category_outlined),
+          label: Text(s.t('categories_open')),
+        ),
+      ),
+    ];
+    return TwoPane(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      // On a tablet the history belongs beside the summary it belongs to,
+      // instead of hanging off the bottom of the categories column.
+      left: [...leftPane, const SizedBox(height: 20), history],
+      right: rightPane,
+      phoneChildren: [
+        ...leftPane,
+        ...rightPane,
         const SizedBox(height: 20),
-        historyCard(theme),
+        history,
       ],
     );
   }
@@ -456,26 +463,40 @@ class _PeriodTabState extends State<PeriodTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              dateLabel(s, row.start),
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                fontWeight: row.start == view.start
-                                    ? FontWeight.w700
-                                    : null,
-                              ),
+                      // A tablet's left pane is narrower than a phone page, and
+                      // a date beside two figures broke a word across two lines
+                      // there. When the row cannot hold both, the figures take
+                      // their own line.
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final date = Text(
+                            dateLabel(s, row.start),
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontWeight: row.start == view.start
+                                  ? FontWeight.w700
+                                  : null,
                             ),
-                          ),
-                          Directionality(
+                          );
+                          final figures = Directionality(
                             textDirection: TextDirection.ltr,
                             child: Text(
                               '${fmt(row.spentCents)} / ${fmt(row.plannedCents)}',
                               style: theme.textTheme.bodyLarge,
                             ),
-                          ),
-                        ],
+                          );
+                          if (constraints.maxWidth < 300) {
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [date, figures],
+                            );
+                          }
+                          return Row(
+                            children: [
+                              Expanded(child: date),
+                              figures,
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: 6),
                       LinearProgressIndicator(

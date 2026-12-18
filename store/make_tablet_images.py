@@ -46,13 +46,17 @@ def _arabic(line):
 
 
 def device(canvas, screen, cx, top, width):
-    """Paste a capture, whole, into a phone bezel of its own aspect."""
+    """Paste a capture, whole, into a bezel of its own aspect.
+
+    A tablet has thinner bezels and squarer corners than a phone, and the
+    capture says which it is: 10:16 for a tablet, 1:2 for a phone."""
     W, H = canvas.size
-    bez = max(8, int(width * 0.016))
+    tablet = screen.width / screen.height > 0.55
+    bez = max(8, int(width * (0.010 if tablet else 0.016)))
     inner_w = width - 2 * bez
     inner_h = int(inner_w * screen.height / screen.width)
     outer_h = inner_h + 2 * bez
-    rad = int(width * 0.105)
+    rad = int(width * (0.042 if tablet else 0.105))
 
     shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     sd = ImageDraw.Draw(shadow)
@@ -112,13 +116,21 @@ def shot(W, H, headline, sub, screen, lang, idx):
               rtl=rtl, labels=M.LABELS[lang], fs=int(36 * s))
 
     # The device takes the height the copy leaves, and the whole of it fits.
-    top = int(sy + 205 * s)
-    avail = H - top - int(46 * s)
-    dev_w = int(min(W * 0.62, avail * 0.5))
-    dev_h = int(dev_w * screen.height / screen.width
-                + 2 * max(8, int(dev_w * 0.016)))
+    # Its width follows the capture's own aspect, so a tablet capture is drawn
+    # as a tablet instead of a phone shape holding a wide screen.
+    top = int(sy + 150 * s)
+    avail = H - top - int(40 * s)
+    aspect = screen.width / screen.height
+    dev_w = int(min(W * 0.90, avail * aspect))
+    bez = max(8, int(dev_w * (0.010 if aspect > 0.55 else 0.016)))
+    dev_h = int(dev_w * screen.height / screen.width + 2 * bez)
     device(im, screen, cx, top + max(0, (avail - dev_h) // 2), dev_w)
     return im.convert("RGB")
+
+
+def tablet_frame(lang, name, inch):
+    """The capture rendered at that tablet's own logical size."""
+    return M.load(f"store/frames/tablet/{inch}/{lang}/bp-{name}.png")
 
 
 def main():
@@ -126,13 +138,13 @@ def main():
         copy = M.EN_COPY if lang == "en" else M.AR_COPY
         # The full capture, not the phone set's 94% crop: a tablet frame shows
         # the whole screen, so the bottom bar keeps its labels.
-        shots = []
-        for i in PICKS:
-            name = M.NAMES[i]
-            hl, sub = copy[i][:2]
-            shots.append((hl, sub, M.frame(lang, name)))
-        for size, folder in ((SEVEN, "sevenInchScreenshots"),
-                             (TEN, "tenInchScreenshots")):
+        for inch, size, folder in ((7, SEVEN, "sevenInchScreenshots"),
+                                   (10, TEN, "tenInchScreenshots")):
+            shots = []
+            for i in PICKS:
+                name = M.NAMES[i]
+                hl, sub = copy[i][:2]
+                shots.append((hl, sub, tablet_frame(lang, name, inch)))
             dst = f"{ROOT}/fastlane/metadata/android/{locale}/images/{folder}"
             os.makedirs(dst, exist_ok=True)
             for old in glob.glob(os.path.join(dst, "*.png")):

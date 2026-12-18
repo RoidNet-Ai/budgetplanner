@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/billing.dart';
 import '../core/budget_math.dart';
 import '../core/daily_budget.dart';
+import '../core/layout.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 import 'paywall_page.dart';
@@ -30,11 +31,12 @@ class _GoalsPageState extends State<GoalsPage> {
 
   Future<void> _addGoal() async {
     if (!canAddGoal(isPro: Billing.isPro.value, existingCount: goals.length)) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(s.t('goal_pro_locked'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.t('goal_pro_locked'))));
       await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => PaywallPage(store: widget.store, s: s)),
+        MaterialPageRoute(
+          builder: (_) => PaywallPage(store: widget.store, s: s),
+        ),
       );
       if (mounted) setState(() {});
       return;
@@ -102,9 +104,8 @@ class _GoalsPageState extends State<GoalsPage> {
       targetCents = parseMoney(target.text);
       savedCents = saved.text.trim().isEmpty ? 0 : parseMoney(saved.text);
     } on ArgumentError {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(s.t('two_decimals'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.t('two_decimals'))));
       return;
     }
     final label = name.text.trim();
@@ -119,7 +120,6 @@ class _GoalsPageState extends State<GoalsPage> {
       ),
     ]);
   }
-
 
   Future<void> _editGoal(SavingsGoal goal) async {
     final name = TextEditingController(text: goal.name);
@@ -180,9 +180,8 @@ class _GoalsPageState extends State<GoalsPage> {
       targetCents = parseMoney(target.text);
       savedCents = saved.text.trim().isEmpty ? 0 : parseMoney(saved.text);
     } on ArgumentError {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(s.t('two_decimals'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.t('two_decimals'))));
       return;
     }
     final label = name.text.trim();
@@ -233,9 +232,8 @@ class _GoalsPageState extends State<GoalsPage> {
     try {
       cents = parseMoney(amount.text);
     } on ArgumentError {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(s.t('two_decimals'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.t('two_decimals'))));
       return;
     }
     if (cents <= 0) return;
@@ -263,7 +261,10 @@ class _GoalsPageState extends State<GoalsPage> {
       ),
     );
     if (yes != true) return;
-    await _save([for (final g in goals) if (g.id != goal.id) g]);
+    await _save([
+      for (final g in goals)
+        if (g.id != goal.id) g,
+    ]);
   }
 
   @override
@@ -288,73 +289,79 @@ class _GoalsPageState extends State<GoalsPage> {
                 ),
               )
             else
-              for (final goal in goals)
-                Card(
-                  key: ValueKey('goal-${goal.id}'),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+              CardGrid(
+                minItemWidth: 380,
+                children: [
+                  for (final goal in goals)
+                    Card(
+                      key: ValueKey('goal-${goal.id}'),
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Text(
-                                goal.name,
-                                style: theme.textTheme.titleLarge,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    goal.name,
+                                    style: theme.textTheme.titleLarge,
+                                  ),
+                                ),
+                                RowAction(
+                                  key: ValueKey('goal-edit-${goal.id}'),
+                                  icon: Icons.edit_outlined,
+                                  label: s.t('edit'),
+                                  onPressed: () => _editGoal(goal),
+                                ),
+                                RowAction(
+                                  key: ValueKey('goal-delete-${goal.id}'),
+                                  icon: Icons.delete_outline,
+                                  label: s.t('delete'),
+                                  onPressed: () => _delete(goal),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            LinearProgressIndicator(
+                              value: goal.progress,
+                              minHeight: 14,
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              s.f('goal_progress', {
+                                'saved': s.money(goal.savedCents),
+                                'target': s.money(goal.targetCents),
+                                'percent': s.digits(goal.percent),
+                              }),
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              goal.reached
+                                  ? s.t('goal_reached')
+                                  : s.f('goal_left', {
+                                      'amount': s.money(goal.remainingCents),
+                                    }),
+                              style: theme.textTheme.bodyLarge,
+                            ),
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                key: ValueKey('goal-add-${goal.id}'),
+                                onPressed: () => _addMoney(goal),
+                                icon: const Icon(Icons.add),
+                                label: Text(s.t('goal_add_money')),
                               ),
-                            ),
-                            IconButton(
-                              key: ValueKey('goal-edit-${goal.id}'),
-                              tooltip: s.t('edit'),
-                              icon: const Icon(Icons.edit_outlined),
-                              onPressed: () => _editGoal(goal),
-                            ),
-                            IconButton(
-                              tooltip: s.t('delete'),
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () => _delete(goal),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        LinearProgressIndicator(
-                          value: goal.progress,
-                          minHeight: 14,
-                          borderRadius: BorderRadius.circular(7),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          s.f('goal_progress', {
-                            'saved': s.money(goal.savedCents),
-                            'target': s.money(goal.targetCents),
-                            'percent': s.digits(goal.percent),
-                          }),
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          goal.reached
-                              ? s.t('goal_reached')
-                              : s.f('goal_left', {
-                                  'amount': s.money(goal.remainingCents),
-                                }),
-                          style: theme.textTheme.bodyLarge,
-                        ),
-                        const SizedBox(height: 14),
-                        SizedBox(
-                          width: double.infinity,
-                          child: FilledButton.icon(
-                            key: ValueKey('goal-add-${goal.id}'),
-                            onPressed: () => _addMoney(goal),
-                            icon: const Icon(Icons.add),
-                            label: Text(s.t('goal_add_money')),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
+                ],
+              ),
             const SizedBox(height: 16),
             ValueListenableBuilder<bool>(
               valueListenable: Billing.isPro,

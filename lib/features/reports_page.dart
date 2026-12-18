@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../core/insights.dart';
 import '../core/period.dart';
+import '../core/layout.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 
@@ -60,9 +61,9 @@ class ReportsPage extends StatelessWidget {
       appBar: AppBar(title: Text(s.t('reports_title'))),
       body: SafeArea(
         bottom: false,
-        child: ListView(
+        child: TwoPane(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
+          left: [
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(20),
@@ -108,6 +109,8 @@ class ReportsPage extends StatelessWidget {
                 ),
               ),
             ),
+          ],
+          right: [
             const SizedBox(height: 16),
             if (report.spentCents <= 0)
               Card(
@@ -147,10 +150,20 @@ class ReportsPage extends StatelessWidget {
                             ],
                           ),
                           const SizedBox(height: 8),
+                          // The track is the plan, so a full bar means the
+                          // plan is used up and the empty part is what is
+                          // left. Scaled to the biggest spend instead, a
+                          // category at 41 percent of its plan drew a full
+                          // bar next to a card that said "under plan".
                           LinearProgressIndicator(
-                            value: report.maxSpentCents <= 0
-                                ? 0
-                                : line.spentCents / report.maxSpentCents,
+                            value: line.plannedCents > 0
+                                ? (line.spentCents / line.plannedCents).clamp(
+                                    0.0,
+                                    1.0,
+                                  )
+                                : (report.maxSpentCents <= 0
+                                      ? 0
+                                      : line.spentCents / report.maxSpentCents),
                             minHeight: 14,
                             borderRadius: BorderRadius.circular(7),
                             color: line.overCents > 0
