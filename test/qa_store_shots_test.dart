@@ -101,6 +101,17 @@ void main() {
         cents: 4500,
         dayOfMonth: now.add(const Duration(days: 11)).day,
       ),
+      // A third bill so the page reads as a real month rather than a two-row
+      // test: the tablet frame shows the whole screen, and two rows left the
+      // lower half of it empty.
+      Bill(
+        id: 'internet',
+        nameEn: 'Internet',
+        nameAr: 'الإنترنت',
+        categoryId: 'home',
+        cents: 3800,
+        dayOfMonth: now.add(const Duration(days: 16)).day,
+      ),
     ]);
     final start = store.frame.startOf(now);
     await store.setEntries([
