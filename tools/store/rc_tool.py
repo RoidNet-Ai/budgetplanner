@@ -34,8 +34,13 @@ PKG_KEYS = {"budgetplanner_weekly": "$rc_weekly",
             "budgetplanner_monthly": "$rc_monthly",
             "budgetplanner_yearly": "$rc_annual",
             "budgetplanner_lifetime": "$rc_lifetime",
-            "budgetplanner_yearly_discount": "yearly_discount",
-            "budgetplanner_lifetime_discount": "lifetime_discount"}
+            # Discount products reuse the standard package keys inside the
+            # welcome offering ($rc_annual/$rc_lifetime there sell the
+            # discount products, never the regular ones). Custom keys left
+            # the standard packages empty after the regular products were
+            # detached from welcome (audit 2026-12-18).
+            "budgetplanner_yearly_discount": "$rc_annual",
+            "budgetplanner_lifetime_discount": "$rc_lifetime"}
 # Offering -> products it may sell, in paywall order. Welcome never
 # carries the regular yearly/lifetime: the discount must be real.
 OFFERINGS = {
@@ -145,7 +150,8 @@ def state():
                 "/products?limit=100")
             print("PACKAGE", o.get("lookup_key"), pk.get("lookup_key"),
                   pk["id"], "products",
-                  [json.dumps(p)[:160]
+                  [((p.get("product") or {}).get("app_id"),
+                    (p.get("product") or {}).get("store_identifier"))
                    for p in attached.get("items", [])])
     public_keys(ANDROID_APP)
     public_keys(IOS_APP)
@@ -211,10 +217,12 @@ def align():
                     for pk in pkgs.get("items", [])}
         wanted = OFFERINGS[lookup]
         wanted_keys = {PKG_KEYS[sid] for sid in wanted}
-        # Detach anything this offering may not sell (the regular
-        # yearly/lifetime in welcome, from before the discount existed).
-        # The empty package left behind sells nothing, and the app also
-        # filters packages by product id.
+        # Remove anything this offering may not sell (the regular
+        # yearly/lifetime in welcome, from before the discount existed,
+        # and the old custom yearly_discount/lifetime_discount packages).
+        # Detach its products, then delete the package itself: leaving an
+        # empty package behind is the defect the 2026-12-18 audit found.
+        # Products are never deleted here.
         for pk in pkgs.get("items", []):
             if pk.get("lookup_key") in wanted_keys:
                 continue
@@ -232,6 +240,10 @@ def align():
                     {"product_ids": ids})
                 print("PACKAGE_DETACH", lookup, pk.get("lookup_key"), st,
                       json.dumps(data)[:300] if st >= 400 else "ok")
+            st, data = http(
+                "DELETE", f"/projects/{PROJECT}/packages/{pk['id']}")
+            print("PACKAGE_DELETE", lookup, pk.get("lookup_key"), st,
+                  json.dumps(data)[:300] if st >= 400 else "ok")
         for position, sid in enumerate(wanted):
             key = PKG_KEYS[sid]
             pk = have_pkg.get(key)
