@@ -19,11 +19,17 @@ void main() {
     expect(Billing.freeLessonCount(0), 0);
   });
 
-  test('gate is fail-closed without RevenueCat, free stays open', () async {
+  // The public SDK keys are built into IAPConfig, so a plain start() is
+  // configured even in tests; RevenueCat then cannot initialise (no store
+  // platform behind flutter test) and that failure must not open the gate.
+  // Asserting configured==false here was the stale assumption that broke
+  // CI when the keys were built in; the contract is the gate, not the key.
+  test('gate is fail-closed when RevenueCat cannot start, free stays open',
+      () async {
     SharedPreferences.setMockInitialValues({});
     final store = await Store.open();
     await Billing.start(store);
-    expect(Billing.configured, isFalse);
+    expect(Billing.isPro.value, isFalse);
     expect(Billing.gating, isTrue);
     expect(lessonOpen(store, 1), isTrue);
     expect(lessonOpen(store, 4), isTrue);
@@ -34,12 +40,27 @@ void main() {
     expect(lessonOpen(store, 6), isFalse);
   });
 
+  test('gate is fail-closed with no RevenueCat key at all', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = await Store.open();
+    await Billing.start(store, keyOverride: '');
+    expect(Billing.configured, isFalse);
+    expect(Billing.isPro.value, isFalse);
+    expect(Billing.gating, isTrue);
+    expect(lessonOpen(store, 1), isTrue);
+    expect(lessonOpen(store, 4), isTrue);
+    expect(lessonOpen(store, 5), isFalse);
+    expect(lessonOpen(store, 12), isFalse);
+  });
+
   test('cached entitlement unlocks even when billing cannot start',
       () async {
     SharedPreferences.setMockInitialValues({'is_premium': true});
     final store = await Store.open();
-    await Billing.start(store);
+    await Billing.start(store, keyOverride: '');
+    expect(Billing.configured, isFalse);
     expect(Billing.isPro.value, isTrue);
+    expect(Billing.gating, isFalse);
     expect(lessonOpen(store, 12), isTrue);
   });
 

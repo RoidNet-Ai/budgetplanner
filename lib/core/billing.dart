@@ -42,11 +42,18 @@ class Billing {
   }
 
   /// Start billing beside the first frame. Never throws.
-  static Future<void> start(Store store) async {
+  ///
+  /// [keyOverride] exists for tests: an empty override simulates a build
+  /// with no RevenueCat key at all, so the missing-key path stays covered
+  /// now that the public SDK keys are built into [IAPConfig] and a plain
+  /// [start] is always configured. Production callers never pass it.
+  static Future<void> start(Store store, {String? keyOverride}) async {
     isPro.value = store.cachedPro;
-    final key = defaultTargetPlatform == TargetPlatform.iOS
-        ? IAPConfig.revenueCatApiKeyIos
-        : IAPConfig.revenueCatApiKeyAndroid;
+    final key =
+        keyOverride ??
+        (defaultTargetPlatform == TargetPlatform.iOS
+            ? IAPConfig.revenueCatApiKeyIos
+            : IAPConfig.revenueCatApiKeyAndroid);
     configured = key.isNotEmpty && !kIsWeb;
     if (!configured) {
       debugPrint('Billing: unconfigured (no SDK key), gate stays closed');
