@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/ads/banner_ad_bar.dart';
+import '../core/layout.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 import 'learn_tab.dart';
@@ -34,36 +35,56 @@ class _HomePageState extends State<HomePage> {
       LearnTab(s: s, store: st),
       SettingsTab(store: st, s: s, onChanged: refresh),
     ];
+    final destinations = [
+      (Icons.today_outlined, s.t('tab_today')),
+      (Icons.calendar_month_outlined, s.t('tab_budget')),
+      (Icons.menu_book, s.t('tab_course')),
+      (Icons.settings, s.t('tab_settings')),
+    ];
+    final body = Column(
+      children: [
+        Expanded(child: pages[tab]),
+        const BannerAdBar(),
+      ],
+    );
+    // A tablet has the width for a rail down the side, and the rail leaves the
+    // whole height of the screen to the page instead of taking a strip off the
+    // bottom of it.
+    if (isTabletWidth(context)) {
+      return Scaffold(
+        appBar: AppBar(title: Text(s.t('app_name'))),
+        body: SafeArea(
+          child: Row(
+            children: [
+              NavigationRail(
+                selectedIndex: tab,
+                onDestinationSelected: (v) => setState(() => tab = v),
+                labelType: NavigationRailLabelType.all,
+                minWidth: 96,
+                destinations: [
+                  for (final d in destinations)
+                    NavigationRailDestination(
+                      icon: Icon(d.$1),
+                      label: Text(d.$2),
+                    ),
+                ],
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(child: body),
+            ],
+          ),
+        ),
+      );
+    }
     return Scaffold(
       appBar: AppBar(title: Text(s.t('app_name'))),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(child: pages[tab]),
-            const BannerAdBar(),
-          ],
-        ),
-      ),
+      body: SafeArea(child: body),
       bottomNavigationBar: NavigationBar(
         selectedIndex: tab,
         onDestinationSelected: (v) => setState(() => tab = v),
         destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.today_outlined),
-            label: s.t('tab_today'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.calendar_month_outlined),
-            label: s.t('tab_budget'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.menu_book),
-            label: s.t('tab_course'),
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.settings),
-            label: s.t('tab_settings'),
-          ),
+          for (final d in destinations)
+            NavigationDestination(icon: Icon(d.$1), label: d.$2),
         ],
       ),
     );

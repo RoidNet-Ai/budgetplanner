@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/budget_math.dart';
+import '../core/layout.dart';
 import '../core/period.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
@@ -161,9 +162,9 @@ class _BillsPageState extends State<BillsPage> {
     return Scaffold(
       appBar: AppBar(title: Text(s.t('bills_title'))),
       body: SafeArea(
-        child: ListView(
+        child: TwoPane(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
+          left: [
             Text(s.t('bills_intro'), style: theme.textTheme.bodyLarge),
             const SizedBox(height: 16),
             if (dueBills.isEmpty)
@@ -179,67 +180,144 @@ class _BillsPageState extends State<BillsPage> {
             else ...[
               for (final d in dueBills)
                 Card(
-                  child: ListTile(
+                  // The row is laid out by hand rather than by ListTile: a
+                  // ListTile hands its trailing widget the whole tile width,
+                  // and an amount plus two icon buttons took nearly all of it,
+                  // squeezing the bill name to one character per line. Here the
+                  // name keeps the width that is left, and the amount sits over
+                  // the two buttons instead of beside them.
+                  child: InkWell(
                     key: ValueKey('bill-${d.bill.id}'),
-                    leading: Checkbox(
-                      value: isPaid(d.bill),
-                      onChanged: (_) => togglePaid(d.bill),
-                    ),
-                    title: Text(
-                      d.bill.name(s.code),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    subtitle: Text(
-                      s.f('bill_due_on', {'date': dateLabel(s, d.due)}),
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Directionality(
-                          textDirection: TextDirection.ltr,
-                          child: Text(
-                            s.money(d.bill.cents),
-                            style: theme.textTheme.titleLarge,
-                          ),
-                        ),
-                        IconButton(
-                          key: ValueKey('bill-edit-${d.bill.id}'),
-                          tooltip: s.t('edit'),
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () => editBill(d.bill),
-                        ),
-                        IconButton(
-                          key: ValueKey('bill-delete-${d.bill.id}'),
-                          tooltip: s.t('delete'),
-                          icon: const Icon(Icons.delete_outline),
-                          onPressed: () => deleteBill(d.bill),
-                        ),
-                      ],
-                    ),
+                    borderRadius: BorderRadius.circular(12),
                     onTap: () => editBill(d.bill),
                     onLongPress: () => deleteBill(d.bill),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 10, 8, 10),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              Checkbox(
+                                value: isPaid(d.bill),
+                                onChanged: (_) => togglePaid(d.bill),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      d.bill.name(s.code),
+                                      style: theme.textTheme.titleMedium,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      s.f('bill_due_on', {
+                                        'date': dateLabel(s, d.due),
+                                      }),
+                                      style: theme.textTheme.bodyMedium,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: Text(
+                                      s.money(d.bill.cents),
+                                      style: theme.textTheme.titleLarge,
+                                    ),
+                                  ),
+                                  // On a phone the two actions stay under the
+                                  // amount, as they always were. A tablet has room
+                                  // for their words, and a word beside the icon
+                                  // needs a line of its own: squeezed into this
+                                  // column it took the width the bill name needs.
+                                  if (!isTabletWidth(context))
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        RowAction(
+                                          key: ValueKey(
+                                            'bill-edit-${d.bill.id}',
+                                          ),
+                                          icon: Icons.edit_outlined,
+                                          label: s.t('edit'),
+                                          onPressed: () => editBill(d.bill),
+                                        ),
+                                        RowAction(
+                                          key: ValueKey(
+                                            'bill-delete-${d.bill.id}',
+                                          ),
+                                          icon: Icons.delete_outline,
+                                          label: s.t('delete'),
+                                          onPressed: () => deleteBill(d.bill),
+                                        ),
+                                      ],
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          if (isTabletWidth(context))
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                start: 48,
+                                end: 4,
+                                top: 4,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  RowAction(
+                                    key: ValueKey('bill-edit-${d.bill.id}'),
+                                    icon: Icons.edit_outlined,
+                                    label: s.t('edit'),
+                                    onPressed: () => editBill(d.bill),
+                                  ),
+                                  RowAction(
+                                    key: ValueKey('bill-delete-${d.bill.id}'),
+                                    icon: Icons.delete_outline,
+                                    label: s.t('delete'),
+                                    onPressed: () => deleteBill(d.bill),
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      s.t('bills_left'),
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(
-                      s.money(left),
-                      style: theme.textTheme.headlineSmall,
-                    ),
-                  ),
-                ],
-              ),
             ],
+          ],
+          right: [
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    s.t('bills_left'),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    s.money(left),
+                    style: theme.textTheme.headlineSmall,
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 20),
             SizedBox(
               width: double.infinity,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/budget_math.dart';
 import '../core/paydays.dart';
 import '../core/period.dart';
+import '../core/layout.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 
@@ -159,20 +160,38 @@ class _PaydaysPageState extends State<PaydaysPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final days = paydays;
+    // A 7-inch tablet in portrait is 600 to 719 dp wide and 960 tall: the page
+    // only just overflows there, and a person on that device sees every line
+    // that runs past the bottom. The schedule card drops its explanatory
+    // paragraph and each payday card drops its repeated total, which leaves
+    // the page fitting with room to spare instead of by a few pixels.
+    final compact = isTabletWidth(context) && !isTwoPaneWidth(context);
     return Scaffold(
       appBar: AppBar(title: Text(s.t('paydays_view_title'))),
       body: SafeArea(
-        child: ListView(
+        child: TwoPane(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          children: [
-            Text(s.t('paydays_view_intro'), style: theme.textTheme.bodyMedium),
-            const SizedBox(height: 12),
-            scheduleCard(theme),
+          left: [
+            if (!compact) ...[
+              Text(
+                s.t('paydays_view_intro'),
+                style: theme.textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+            ],
+            scheduleCard(theme, compact: compact),
+          ],
+          right: [
             const SizedBox(height: 12),
             for (var i = 0; i < days.length; i++)
               Card(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    compact ? 8 : 12,
+                    8,
+                    compact ? 8 : 12,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -182,8 +201,27 @@ class _PaydaysPageState extends State<PaydaysPage> {
                             child: Text(
                               dateLabel(days[i]),
                               style: theme.textTheme.titleMedium,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                          // On the short screen the total sits on the date row
+                          // instead of on a line of its own: the number the
+                          // page promises, at no cost in height. If the row
+                          // runs out of room the date gives way, not the total.
+                          if (compact)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                start: 8,
+                              ),
+                              child: Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Text(
+                                  s.money(_dueTotal(days, i)),
+                                  style: theme.textTheme.titleSmall,
+                                ),
+                              ),
+                            ),
                           PopupMenuButton<String>(
                             key: ValueKey('bonus-${Store.bonusKey(days[i])}'),
                             tooltip: s.t('payday_mark_bonus'),
@@ -250,7 +288,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
                           ),
                         ),
                       const SizedBox(height: 4),
-                      ..._gap(theme, days, i),
+                      ..._gap(theme, days, i, compact: compact),
                     ],
                   ),
                 ),
@@ -272,7 +310,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
   /// How the person is paid. The schedule is stored with the rest of their
   /// plan, so it survives a restart, and a change of cycle keeps the schedule
   /// it replaced so the periods already lived through keep their dates.
-  Widget scheduleCard(ThemeData theme) {
+  Widget scheduleCard(ThemeData theme, {bool compact = false}) {
     final schedule = widget.store.paySchedule;
     final fourWeekly = schedule.cycle == PayCycle.fourWeekly;
     final anchor = schedule.anchor;
@@ -283,8 +321,13 @@ class _PaydaysPageState extends State<PaydaysPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(s.t('pay_schedule_title'), style: theme.textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(s.t('pay_schedule_intro'), style: theme.textTheme.bodyMedium),
+            if (!compact) ...[
+              const SizedBox(height: 4),
+              Text(
+                s.t('pay_schedule_intro'),
+                style: theme.textTheme.bodyMedium,
+              ),
+            ],
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -307,9 +350,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
             Text(
               fourWeekly && anchor != null
                   ? s.f('payday_cycle_28', {'date': dateLabel(anchor)})
-                  : s.f('payday_on', {
-                      'day': s.digits(schedule.dayOfMonth),
-                    }),
+                  : s.f('payday_on', {'day': s.digits(schedule.dayOfMonth)}),
               style: theme.textTheme.bodyMedium,
             ),
           ],
@@ -375,13 +416,39 @@ class _PaydaysPageState extends State<PaydaysPage> {
     setState(() {});
   }
 
-  List<Widget> _gap(ThemeData theme, List<DateTime> days, int i) {
+  /// What is due between this payday and the next one: the number the page's
+  /// headline promises, and the one the person came for.
+  int _dueTotal(List<DateTime> days, int i) {
     final next = i + 1 < days.length
         ? days[i + 1]
         : widget.store.paySchedule.nextOnOrAfter(
             days[i].add(const Duration(days: 1)),
           );
-    final due = billsBetween(days[i], next, bills);
+    return billsBetween(
+      days[i],
+      next,
+      bills,
+    ).fold<int>(0, (sum, d) => sum + d.bill.cents);
+  }
+
+  List<Widget> _gap(
+    ThemeData theme,
+    List<DateTime> days,
+    int i, {
+    bool compact = false,
+  }) {
+    final next = i + 1 < days.length
+        ? days[i + 1]
+        : widget.store.paySchedule.nextOnOrAfter(
+            days[i].add(const Duration(days: 1)),
+          );
+    final due = billsBetween(days[i], next, bills)
+      ..sort((a, b) {
+        final byDate = a.due.compareTo(b.due);
+        return byDate != 0
+            ? byDate
+            : a.bill.name(s.code).compareTo(b.bill.name(s.code));
+      });
     if (due.isEmpty) {
       return [Text(s.t('gap_bills_none'), style: theme.textTheme.bodyMedium)];
     }
@@ -405,18 +472,22 @@ class _PaydaysPageState extends State<PaydaysPage> {
             ),
           ],
         ),
-      const SizedBox(height: 4),
-      Row(
-        children: [
-          Expanded(
-            child: Text(s.t('gap_total'), style: theme.textTheme.bodyMedium),
-          ),
-          Directionality(
-            textDirection: TextDirection.ltr,
-            child: Text(s.money(total), style: theme.textTheme.titleSmall),
-          ),
-        ],
-      ),
+      // The same total appears under every payday, and on the short screen it
+      // is the line that pushes the page past the bottom.
+      if (!compact) ...[
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            Expanded(
+              child: Text(s.t('gap_total'), style: theme.textTheme.bodyMedium),
+            ),
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(s.money(total), style: theme.textTheme.titleSmall),
+            ),
+          ],
+        ),
+      ],
     ];
   }
 }

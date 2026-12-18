@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/layout.dart';
 import '../core/strings.dart';
 import '../core/budget_math.dart';
 
@@ -24,13 +25,10 @@ class _PlannerTabState extends State<PlannerTab> {
     // over an Arabic-Indic sample still gets a result.
     if (widget.s.rtl) {
       for (final c in fields) {
-        c.text = c.text
-            .split('')
-            .map((ch) {
-              final d = int.tryParse(ch);
-              return d == null ? ch : '0123456789'[d];
-            })
-            .join();
+        c.text = c.text.split('').map((ch) {
+          final d = int.tryParse(ch);
+          return d == null ? ch : '0123456789'[d];
+        }).join();
       }
     }
     compute();
@@ -92,9 +90,9 @@ class _PlannerTabState extends State<PlannerTab> {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme;
-    return ListView(
+    return TwoPane(
       padding: const EdgeInsets.all(20),
-      children: [
+      left: [
         Text(
           t('Monthly income split', 'تقسيم الدخل الشهري'),
           style: style.headlineSmall,
@@ -123,6 +121,8 @@ class _PlannerTabState extends State<PlannerTab> {
             ),
           ),
         ),
+      ],
+      right: [
         if (p == null)
           Text(
             badSum
@@ -145,9 +145,21 @@ class _PlannerTabState extends State<PlannerTab> {
                 children: [
                   Text(t('Your split', 'تقسيمك'), style: style.titleLarge),
                   const SizedBox(height: 12),
-                  row(t('Needs', 'الحاجات'), widget.s.money(p!.needsCents), style),
-                  row(t('Wants', 'الرغبات'), widget.s.money(p!.wantsCents), style),
-                  row(t('Savings', 'الادخار'), widget.s.money(p!.savingsCents), style),
+                  row(
+                    t('Needs', 'الحاجات'),
+                    widget.s.money(p!.needsCents),
+                    style,
+                  ),
+                  row(
+                    t('Wants', 'الرغبات'),
+                    widget.s.money(p!.wantsCents),
+                    style,
+                  ),
+                  row(
+                    t('Savings', 'الادخار'),
+                    widget.s.money(p!.savingsCents),
+                    style,
+                  ),
                   row(
                     t('Sum of the three', 'مجموع الثلاثة'),
                     widget.s.money(p!.sumCents),

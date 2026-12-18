@@ -27,6 +27,7 @@ import 'package:budgetplanner/features/paydays_page.dart';
 import 'package:budgetplanner/features/planner_tab.dart';
 import 'package:budgetplanner/main.dart';
 
+import 'frame_edges.dart';
 
 Future<void> _font(String family, List<String> paths) async {
   final loader = FontLoader(family);
@@ -82,6 +83,18 @@ void main() {
         nameAr: 'المواصلات',
         plannedCents: 30000,
       ),
+      const Category(
+        id: 'health',
+        nameEn: 'Health',
+        nameAr: 'الصحة',
+        plannedCents: 15000,
+      ),
+      const Category(
+        id: 'school',
+        nameEn: 'School',
+        nameAr: 'المدرسة',
+        plannedCents: 30000,
+      ),
     ]);
     final now = DateTime.now();
     await store.setBills([
@@ -101,6 +114,26 @@ void main() {
         cents: 4500,
         dayOfMonth: now.add(const Duration(days: 11)).day,
       ),
+      // Four bills so the page reads as a real month and the list runs to the
+      // bottom of the screen: the tablet frame shows the whole screen, and a
+      // shorter list left a white band under the add button. A fifth bill
+      // pushed the button past the bottom edge instead.
+      Bill(
+        id: 'internet',
+        nameEn: 'Internet',
+        nameAr: 'الإنترنت',
+        categoryId: 'home',
+        cents: 3800,
+        dayOfMonth: now.add(const Duration(days: 16)).day,
+      ),
+      Bill(
+        id: 'power',
+        nameEn: 'Electricity',
+        nameAr: 'الكهرباء',
+        categoryId: 'home',
+        cents: 9600,
+        dayOfMonth: now.add(const Duration(days: 9)).day,
+      ),
     ]);
     final start = store.frame.startOf(now);
     await store.setEntries([
@@ -117,6 +150,50 @@ void main() {
         date: start.add(const Duration(days: 3)),
       ),
       Entry(id: 'e3', categoryId: 'food', cents: 4200, date: now),
+      Entry(
+        id: 'e4',
+        categoryId: 'health',
+        cents: 2400,
+        date: start.add(const Duration(days: 1)),
+      ),
+      Entry(
+        id: 'e5',
+        categoryId: 'school',
+        cents: 9600,
+        date: start.add(const Duration(days: 4)),
+      ),
+      Entry(
+        id: 'e6',
+        categoryId: 'school',
+        cents: 6450,
+        date: start.add(const Duration(days: 6)),
+      ),
+      // Two earlier periods, so the history card has real periods to list:
+      // it draws nothing until spending exists behind it.
+      Entry(
+        id: 'e7',
+        categoryId: 'food',
+        cents: 51200,
+        date: start.subtract(const Duration(days: 24)),
+      ),
+      Entry(
+        id: 'e8',
+        categoryId: 'transport',
+        cents: 18800,
+        date: start.subtract(const Duration(days: 30)),
+      ),
+      Entry(
+        id: 'e9',
+        categoryId: 'home',
+        cents: 145000,
+        date: start.subtract(const Duration(days: 54)),
+      ),
+      Entry(
+        id: 'e10',
+        categoryId: 'food',
+        cents: 60300,
+        date: start.subtract(const Duration(days: 60)),
+      ),
     ]);
     await store.setDebts([
       Debt(
@@ -141,7 +218,19 @@ void main() {
         paymentCents: 20000,
       ),
     ]);
-    await store.setDone({'l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9', 'l10', 'l11'});
+    await store.setDone({
+      'l1',
+      'l2',
+      'l3',
+      'l4',
+      'l5',
+      'l6',
+      'l7',
+      'l8',
+      'l9',
+      'l10',
+      'l11',
+    });
     await store.setGoals([
       SavingsGoal(
         id: 'trip',
@@ -149,11 +238,30 @@ void main() {
         targetCents: 300000,
         savedCents: 185000,
       ),
+      SavingsGoal(
+        id: 'fund',
+        name: locale == 'ar' ? 'صندوق الطوارئ' : 'Emergency fund',
+        targetCents: 600000,
+        savedCents: 240000,
+      ),
+      SavingsGoal(
+        id: 'laptop',
+        name: locale == 'ar' ? 'حاسوب جديد' : 'New laptop',
+        targetCents: 450000,
+        savedCents: 90000,
+      ),
     ]);
     await store.setCurrency(locale == 'ar' ? 'SAR' : 'USD');
 
-    tester.view.physicalSize = const Size(1080, 2160);
-    tester.view.devicePixelRatio = 3;
+    // A phone frame by default; QA_W/QA_H/QA_DPR capture a tablet instead, at
+    // the logical size the tablet reports so the layout is the real one.
+    final shotWidth =
+        double.tryParse(Platform.environment['QA_W'] ?? '') ?? 1080;
+    final shotHeight =
+        double.tryParse(Platform.environment['QA_H'] ?? '') ?? 2160;
+    final dpr = double.tryParse(Platform.environment['QA_DPR'] ?? '') ?? 3;
+    tester.view.physicalSize = Size(shotWidth, shotHeight);
+    tester.view.devicePixelRatio = dpr;
     addTearDown(tester.view.reset);
 
     final theme = ThemeData(
@@ -165,16 +273,23 @@ void main() {
     final key = GlobalKey();
     final s = S(locale);
 
+    final alignEdges = Platform.environment['QA_ALIGN'] == '1';
+
     Future<void> shot(String name) async {
+      // A tablet frame shows the whole screen, so an edge that cuts a line or
+      // a card reads as a broken screen. The phone frames are composed from a
+      // crop and keep their own offsets, so this runs only when asked.
+      if (alignEdges) {
+        await alignFrameEdges(tester, label: name);
+      }
       await tester.runAsync(() async {
         final image =
             await (key.currentContext!.findRenderObject()!
                     as RenderRepaintBoundary)
-                .toImage(pixelRatio: 3);
+                .toImage(pixelRatio: dpr);
         final data = (await image.toByteData(format: ui.ImageByteFormat.png))!;
-        File('$outDir/bp-$name.png').writeAsBytesSync(
-          data.buffer.asUint8List(),
-        );
+        File('$outDir/bp-$name.png')
+            .writeAsBytesSync(data.buffer.asUint8List());
         image.dispose();
       });
     }
@@ -193,6 +308,29 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // A phone page is one list; a tablet page is two panes that scroll on their
+    // own, so the section tile may be in either of them and may not be built
+    // yet. Walk every vertical list down until the tile exists, then bring it
+    // into view.
+    Future<void> reveal(Finder f) async {
+      for (var step = 0; step < 10 && f.evaluate().isEmpty; step++) {
+        for (final e in find.byType(Scrollable).evaluate().toList()) {
+          final state = (e as StatefulElement).state as ScrollableState;
+          if (state.position.axis != Axis.vertical) continue;
+          final target = (state.position.pixels + 240).clamp(
+            0.0,
+            state.position.maxScrollExtent,
+          );
+          state.position.jumpTo(target);
+        }
+        await tester.pumpAndSettle();
+      }
+      if (f.evaluate().isNotEmpty) {
+        await tester.ensureVisible(f);
+        await tester.pumpAndSettle();
+      }
+    }
+
     final navigator = tester.state<NavigatorState>(find.byType(Navigator));
     Future<void> push(Widget page, String name) async {
       navigator.push(MaterialPageRoute(builder: (_) => page));
@@ -205,13 +343,13 @@ void main() {
     await tab(s.t('tab_budget'));
     await shot('02-budget');
     await tab(s.t('tab_today'));
-    await tester.scrollUntilVisible(find.text(s.t('section_goals')), 300);
+    await reveal(find.text(s.t('section_goals')));
     await tester.tap(find.text(s.t('section_goals')));
     await tester.pumpAndSettle();
     await shot('03-goals');
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text(s.t('section_reports')), 300);
+    await reveal(find.text(s.t('section_reports')));
     await tester.tap(find.text(s.t('section_reports')));
     await tester.pumpAndSettle();
     await shot('04-reports');

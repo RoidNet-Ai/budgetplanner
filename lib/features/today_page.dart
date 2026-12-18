@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/billing.dart';
 import '../core/daily_budget.dart';
 import '../core/period.dart';
+import '../core/layout.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 import 'add_expense.dart';
@@ -81,9 +82,8 @@ class _TodayPageState extends State<TodayPage> {
     ]);
     if (!mounted) return;
     setState(() {});
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(s.t('expense_saved'))));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(s.t('expense_saved'))));
   }
 
   Future<void> _open(Widget page) async {
@@ -105,9 +105,9 @@ class _TodayPageState extends State<TodayPage> {
     final d = daily;
     final currency = store.currency;
     final locked = _nextLockedLesson;
-    return ListView(
+    return TwoPane(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      children: [
+      left: [
         Card(
           color: theme.colorScheme.primaryContainer,
           child: Padding(
@@ -210,6 +210,8 @@ class _TodayPageState extends State<TodayPage> {
             ),
           ),
         ],
+      ],
+      right: [
         const SizedBox(height: 20),
         _section(
           theme,
@@ -252,9 +254,7 @@ class _TodayPageState extends State<TodayPage> {
           theme,
           Icons.calendar_month_outlined,
           s.t('section_paydays'),
-          () => _open(
-            PaydaysPage(store: store, s: s, today: DateTime.now()),
-          ),
+          () => _open(PaydaysPage(store: store, s: s, today: DateTime.now())),
         ),
         _section(
           theme,
