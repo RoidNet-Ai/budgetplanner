@@ -79,6 +79,34 @@ jobs:
             echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"
           } > android/key.properties
           keytool -list -keystore "$RUNNER_TEMP/upload-keystore.jks" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null
+      - name: RevenueCat key check
+        id: rc
+        env:
+          RC_ANDROID_KEY: ${{ secrets.RC_ANDROID_KEY }}
+        run: |
+          set -eu
+          KEY_FILE=""
+          for f in lib/core/config/iap_config.dart lib/core/billing/billing.dart lib/upgrade/pro_store.dart lib/core/money.dart lib/core/purchases/purchase_service.dart; do
+            if [ -f "$f" ] && grep -q "RC_ANDROID_KEY\|REVENUECAT_ANDROID_KEY" "$f"; then KEY_FILE="$f"; break; fi
+          done
+          if [ -z "$KEY_FILE" ]; then
+            echo "No in-app purchases in this app; nothing to check."
+            exit 0
+          fi
+          if [ -n "${RC_ANDROID_KEY:-}" ]; then
+            case "$RC_ANDROID_KEY" in
+              goog_*) ;;
+              *) echo "::error title=Wrong RevenueCat key::RC_ANDROID_KEY is set but is not a Play public key (expected goog_...)."; exit 1 ;;
+            esac
+            echo "RevenueCat key: from the repo secret ($KEY_FILE reads it from the build)."
+            exit 0
+          fi
+          if grep -qE "_(android|)BuiltIn[[:space:]]*=[[:space:]]*'goog_" "$KEY_FILE"; then
+            echo "RevenueCat key: built into $KEY_FILE; this build carries it."
+            exit 0
+          fi
+          echo "::error title=No RevenueCat key::This app reads a RevenueCat key, RC_ANDROID_KEY is empty and no key is built into $KEY_FILE. A release built now would ship a paywall that cannot price anything. Put the app's public key in that file as a built-in constant, or set the secret."
+          exit 1
       - name: Fetch RevenueCat public SDK key (masked, never printed)
         env:
           REVENUECAT_DEV_KEY: ${{ secrets.REVENUECAT_DEV_KEY }}

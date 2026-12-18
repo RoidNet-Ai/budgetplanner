@@ -9,12 +9,22 @@
 class IAPConfig {
   IAPConfig._();
 
-  static const String revenueCatApiKeyAndroid = String.fromEnvironment(
-    'REVENUECAT_ANDROID_KEY',
-  );
-  static const String revenueCatApiKeyIos = String.fromEnvironment(
-    'REVENUECAT_IOS_KEY',
-  );
+  // This app's own RevenueCat public keys are built in (project
+  // projabd73575, read 2026-12-18). A public key is meant to ship inside the
+  // app; it can only read this project's offerings, never the account. A
+  // build can still override them with --dart-define, and an empty define
+  // falls back here instead of blanking the key.
+  static const String _androidDefine =
+      String.fromEnvironment('REVENUECAT_ANDROID_KEY');
+  static const String _iosDefine =
+      String.fromEnvironment('REVENUECAT_IOS_KEY');
+  static const String _androidBuiltIn = 'goog_QudYPnWSwooXYnnsYtJHHVDkoNX';
+  static const String _iosBuiltIn = 'appl_EoNsWJDtKvaYSKVeTFkRBzLvvcY';
+
+  static const String revenueCatApiKeyAndroid =
+      _androidDefine == '' ? _androidBuiltIn : _androidDefine;
+  static const String revenueCatApiKeyIos =
+      _iosDefine == '' ? _iosBuiltIn : _iosDefine;
   static const String entitlementId = 'pro';
 
   static const String weeklyId = 'budgetplanner_weekly';
