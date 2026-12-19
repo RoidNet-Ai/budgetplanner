@@ -130,9 +130,13 @@ jobs:
 
 
   emulator:
-    # Every push and dispatch boots a device, launches the app and keeps a frame.
-    # Gated behind a flag this job reported green while nothing ran, which is the
-    # defect it exists to catch.
+    # Manual only. This job boots a device, launches the app and keeps a frame, and
+    # it used to do that on every push: 6 of this repo's 8.6-minute median push.
+    # The release proof that matters is release_emulator.yml, which runs the shipped
+    # artefact on a device and stays dispatch-only; this one is the capture lane,
+    # and a capture is asked for, not pushed. Gated behind a flag this job reported
+    # green while nothing ran, which is the defect it exists to catch.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
