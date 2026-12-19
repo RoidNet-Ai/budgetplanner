@@ -25,7 +25,8 @@ class AdConfig {
   /// placements are wired; Pro removes every one of them.
   static const String androidBannerUnitId =
       'ca-app-pub-1953373847953177/5675269865';
-  static const String iosBannerUnitId = 'ca-app-pub-1953373847953177/8907937863';
+  static const String iosBannerUnitId =
+      'ca-app-pub-1953373847953177/8907937863';
   static const String androidInterstitialUnitId =
       'ca-app-pub-1953373847953177/6550861120';
   static const String iosInterstitialUnitId =
@@ -36,7 +37,8 @@ class AdConfig {
       'ca-app-pub-1953373847953177/9811449285';
   static const String androidNativeUnitId =
       'ca-app-pub-1953373847953177/5237779458';
-  static const String iosNativeUnitId = 'ca-app-pub-1953373847953177/7969939913';
+  static const String iosNativeUnitId =
+      'ca-app-pub-1953373847953177/7969939913';
   static const String androidAppOpenUnitId =
       'ca-app-pub-1953373847953177/3847182875';
   static const String iosAppOpenUnitId =
@@ -50,7 +52,6 @@ class AdConfig {
   static bool get isIos => defaultTargetPlatform == TargetPlatform.iOS;
 
   static String get appId => isIos ? iosAppId : androidAppId;
-
 
   /// Proof builds (ADMOB_PROOF=true) serve Google's public test units so the
   /// Ads serve check can prove the ad path end to end: SDK ready, request made,
@@ -86,22 +87,23 @@ class AdConfig {
   /// Every unit on both platforms is a real one. The wiring test asserts
   /// this so a placement can never silently fall back to empty/test ids.
   static bool get allUnitsReal => [
-        androidBannerUnitId,
-        iosBannerUnitId,
-        androidInterstitialUnitId,
-        iosInterstitialUnitId,
-        androidRewardedUnitId,
-        iosRewardedUnitId,
-        androidNativeUnitId,
-        iosNativeUnitId,
-        androidAppOpenUnitId,
-        iosAppOpenUnitId,
-      ].every(isReal);
+    androidBannerUnitId,
+    iosBannerUnitId,
+    androidInterstitialUnitId,
+    iosInterstitialUnitId,
+    androidRewardedUnitId,
+    iosRewardedUnitId,
+    androidNativeUnitId,
+    iosNativeUnitId,
+    androidAppOpenUnitId,
+    iosAppOpenUnitId,
+  ].every(isReal);
 
   /// True only when every identifier this app uses is a real one.
   /// Capture builds run with ads off: a store screenshot may not carry an ad.
   /// Defaults to false, so only the screenshot job turns it on.
-  static const bool captureMode = bool.fromEnvironment('CAPTURE_MODE');
+  static const bool captureMode =
+      bool.fromEnvironment('CAPTURE_MODE') && !kReleaseMode;
 
   static bool get isConfigured =>
       !captureMode &&
