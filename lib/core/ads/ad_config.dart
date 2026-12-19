@@ -45,7 +45,7 @@ class AdConfig {
   /// Ads are non-personalised on iOS, always: no tracking permission is asked
   /// for and no advertising identifier is used, so the app needs no prompt and
   /// no tracking declaration.
-  static bool nonPersonalized = false;
+  static bool nonPersonalized = true;
 
   static bool get isIos => defaultTargetPlatform == TargetPlatform.iOS;
 

@@ -48,7 +48,7 @@ class FullScreenAds with WidgetsBindingObserver {
       !Billing.isPro.value;
 
   AdRequest get _request =>
-      AdRequest(nonPersonalizedAds: AdConfig.nonPersonalized);
+      AdRequest(nonPersonalizedAds: true);
 
   /// Start observing lifecycle and preload both placements once the ads
   /// SDK is ready. Safe to call once from main; never throws.

@@ -310,7 +310,7 @@ class _LessonPageState extends State<LessonPage> {
     }
     RewardedAd.load(
       adUnitId: AdConfig.rewardedUnitId,
-      request: AdRequest(nonPersonalizedAds: AdConfig.nonPersonalized),
+      request: AdRequest(nonPersonalizedAds: true),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
         onAdLoaded: (ad) {
           debugPrint('${AdsInit.logTag}: rewarded loaded');
