@@ -136,22 +136,33 @@ adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
 
+# A tap that misses leaves the walk on the wrong screen and the frame that ships
+# is of the wrong screen. The Arabic pass lost paydays and debts this way after
+# the bills list: the page behind it was not the Today the label lives on. One
+# relaunch and a second try, and the failure is reported rather than captured.
+tap_retry() {
+  tap "$1" && return 0
+  echo "MISS $1; relaunching and trying once more"
+  launch
+  tap "$1"
+}
+
 walk() { # locale size_name
   local loc="$1" size="$2"
   launch
   shot "${size}_${loc}_01_today"
   # A tab is not a pushed page: BACK on a tab leaves the app, which is what
   # made every tile below miss on the first run. Return to Today by tapping it.
-  tap "$T_BUDGET" && shot "${size}_${loc}_02_budget"
-  tap "$T_TODAY" || echo "MISS back to today"
-  tap "$T_EXPENSES" && scroll_end && shot "${size}_${loc}_05_invoices" && back
-  tap "$T_GOALS" && scroll_end && shot "${size}_${loc}_03_goals" && back
-  tap "$T_REPORTS" && shot "${size}_${loc}_04_report" && back
+  tap_retry "$T_BUDGET" && shot "${size}_${loc}_02_budget"
+  tap_retry "$T_TODAY" || echo "MISS back to today"
+  tap_retry "$T_EXPENSES" && scroll_end && shot "${size}_${loc}_05_invoices" && back
+  tap_retry "$T_GOALS" && scroll_end && shot "${size}_${loc}_03_goals" && back
+  tap_retry "$T_REPORTS" && shot "${size}_${loc}_04_report" && back
   # The 50/30/20 calculator is a learning tool with empty space under its
   # inputs at any width; the bills list is the app in use and fills the screen.
-  tap "$T_BILLS" && scroll_end && shot "${size}_${loc}_06_bills" && back
-  tap "$T_PAYDAYS" && shot "${size}_${loc}_07_paydays" && back
-  tap "$T_DEBTS" && scroll_end && shot "${size}_${loc}_08_debts" && back
+  tap_retry "$T_BILLS" && scroll_end && shot "${size}_${loc}_06_bills" && back
+  tap_retry "$T_PAYDAYS" && shot "${size}_${loc}_07_paydays" && back
+  tap_retry "$T_DEBTS" && scroll_end && shot "${size}_${loc}_08_debts" && back
 }
 
 for loc in ${LOCALE:-en ar}; do
