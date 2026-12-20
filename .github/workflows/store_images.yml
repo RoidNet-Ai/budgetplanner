@@ -105,11 +105,15 @@ jobs:
 
       - name: Chunk produced its screens
         run: |
-          want=${{ matrix.chunk == 'a' && 4 || 4 }}
+          want=4
           got=$(ls build/tablet-shots/*.png 2>/dev/null | wc -l)
-          echo "chunk ${{ matrix.chunk }} (${{ matrix.locale }}, ${{ matrix.size }}): $got of $want screens"
+          empty=$(find build/tablet-shots -name '*.png' -size 0 | wc -l)
+          echo "chunk ${{ matrix.chunk }} (${{ matrix.locale }}, ${{ matrix.size }}): $got files, $empty empty"
           ls build/tablet-shots/ 2>/dev/null | sed 's/^/  landed /'
+          # A count alone passes seven empty files, which is how a green job
+          # uploaded a set with a hole in it. Both conditions are the check.
           test "$got" -ge "$want"
+          test "$empty" -eq 0
 
       - uses: actions/upload-artifact@v4
         if: always()
