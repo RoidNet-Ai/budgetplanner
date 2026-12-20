@@ -95,9 +95,11 @@ void main() {
       // Distinct third state: moving 5 points to savings changes the amounts.
       await tester.drag(find.byType(ListView).first, const Offset(0, 2400));
       await settle();
-      // The amount inputs live on the calculator tab, and the app opens on the
-      // period tab: without this tap the finders below match nothing and the run
-      // dies with "Bad state: No element".
+      // The calculator is a section on the Today page now, below the fold, not
+      // a tab of its own. The icon only exists once the list has been scrolled
+      // to it, so scroll first or this tap finds nothing.
+      await tester.drag(find.byType(ListView).first, const Offset(0, -1200));
+      await settle();
       await tester.tap(find.byIcon(Icons.calculate_outlined));
       await settle();
       await tester.enterText(find.byKey(const ValueKey('input2')), '35');
@@ -108,6 +110,10 @@ void main() {
       await tester.drag(find.byType(ListView).first, const Offset(0, -1200));
       await settle();
       await shoot();
+      // The calculator opens as a pushed page with no bottom navigation, so go
+      // back to the Today page before tapping a destination.
+      await tester.pageBack();
+      await settle();
       await tester.tap(find.byIcon(Icons.menu_book));
       await settle();
       await shoot();
@@ -117,6 +123,11 @@ void main() {
       await settle();
       lang = 'ar';
       n = 0;
+      // Back to the Today page before reaching for the calculator section again.
+      await tester.tap(find.byIcon(Icons.today_outlined));
+      await settle();
+      await tester.drag(find.byType(ListView).first, const Offset(0, -1200));
+      await settle();
       await tester.tap(find.byIcon(Icons.calculate_outlined));
       await settle();
       await shoot();
