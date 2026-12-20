@@ -33,6 +33,7 @@ class TwoPane extends StatelessWidget {
     this.leftFlex = 5,
     this.rightFlex = 6,
     this.phoneChildren,
+    this.stretch = true,
   });
 
   final EdgeInsetsGeometry padding;
@@ -46,6 +47,16 @@ class TwoPane extends StatelessWidget {
   final int leftFlex;
   final int rightFlex;
 
+  /// Whether a pane spreads its children over the height it is given.
+  ///
+  /// A tablet pane is a tall column: with the content pinned to the top, a
+  /// screen holding two cards leaves the lower half of a 10-inch display dead,
+  /// which reads as a broken layout on the device and not only in the store
+  /// art. With this on, the free space goes between the children instead of
+  /// under them, and the pane still scrolls when the content is taller than the
+  /// screen. A page whose stretched form looks worse can turn it off.
+  final bool stretch;
+
   @override
   Widget build(BuildContext context) {
     if (!isTwoPaneWidth(context)) {
@@ -57,16 +68,32 @@ class TwoPane extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          flex: leftFlex,
-          child: ListView(padding: padding, children: left),
-        ),
+        Expanded(flex: leftFlex, child: _pane(left)),
         SizedBox(width: gap),
-        Expanded(
-          flex: rightFlex,
-          child: ListView(padding: padding, children: right),
-        ),
+        Expanded(flex: rightFlex, child: _pane(right)),
       ],
+    );
+  }
+
+  /// One tablet pane. [stretch] spreads the children over the pane's height;
+  /// without it the pane is the list view it always was.
+  Widget _pane(List<Widget> children) {
+    if (!stretch) return ListView(padding: padding, children: children);
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: padding,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight:
+                math.max(0, constraints.maxHeight - padding.vertical),
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        ),
+      ),
     );
   }
 }
