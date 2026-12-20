@@ -39,7 +39,7 @@ jobs:
         run: |
           set -e
           for loc in en ar; do
-            flutter build apk --debug \
+            flutter build apk --debug --target-platform android-x64 \
               --dart-define=CAPTURE_MODE=true \
               --dart-define=CAPTURE_LOCALE="$loc"
             cp build/app/outputs/flutter-apk/app-debug.apk "build/app/outputs/flutter-apk/app-$loc.apk"

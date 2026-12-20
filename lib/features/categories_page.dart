@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/period.dart';
 import '../core/store.dart';
+import '../core/layout.dart';
 import '../core/strings.dart';
 
 /// Groups (categories): add, rename, delete. Deleting a group moves its
@@ -159,16 +160,16 @@ class _CategoriesPageState extends State<CategoriesPage> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(
+                      RowAction(
                         key: ValueKey('category-rename-${c.id}'),
-                        tooltip: s.t('edit'),
-                        icon: const Icon(Icons.edit_outlined),
+                        icon: Icons.edit_outlined,
+                        label: s.t('edit'),
                         onPressed: () => _rename(c),
                       ),
-                      IconButton(
+                      RowAction(
                         key: ValueKey('category-delete-${c.id}'),
-                        tooltip: s.t('delete'),
-                        icon: const Icon(Icons.delete_outline),
+                        icon: Icons.delete_outline,
+                        label: s.t('delete'),
                         onPressed: () => _delete(c),
                       ),
                     ],

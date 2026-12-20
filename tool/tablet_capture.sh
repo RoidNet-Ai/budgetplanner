@@ -151,13 +151,20 @@ for loc in en ar; do
   fi
   # Each language is its own build (the locale is a dart-define), so the data
   # has to be wiped between them or the first language keeps the seed.
+  adb wait-for-device >/dev/null 2>&1 || true
+  if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
+    echo "emulator is gone before the $loc pass"; exit 1
+  fi
   adb shell pm clear "$PKG" >/dev/null 2>&1 || true
   adb uninstall "$PKG" >/dev/null 2>&1 || true
   if ! adb install -r -t "build/app/outputs/flutter-apk/app-$loc.apk"; then
     echo "install failed for $loc"; exit 1
   fi
   hide_system_bars
-  set_size 1080 1920 288 || exit 1
+  # 600dp is exactly the app's tablet breakpoint and the emulator reports it a
+  # hair under, so the 7-inch slot is shot at 720dp: still a tablet width, and
+  # not one that can round its way back to the phone layout.
+  set_size 1080 1920 240 || exit 1
   walk "$loc" seven
   set_size 1440 2560 288 || exit 1
   walk "$loc" ten
