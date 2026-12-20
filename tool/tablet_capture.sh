@@ -154,6 +154,17 @@ launch() {
   sleep 3
 }
 
+# A function that an edit removed is not caught by bash -n and only shows up when
+# a chunk refuses its first screen, which is how all sixteen jobs produced
+# nothing. Check the ones the walk depends on before spending a boot.
+for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end launch \
+          set_size hide_system_bars wait_for_app; do
+  if ! declare -F "$fn" >/dev/null; then
+    echo "missing function: $fn"
+    exit 1
+  fi
+done
+
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || true
 adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
