@@ -193,6 +193,15 @@ tap_retry() {
 # rail destination - and that is the next thing to do to this lane, not the next
 # marker to add.
 
+# Is a string on screen right now? The dump is the only honest way to answer:
+# a tap that reported success does not mean the page changed.
+ui_has() {
+  local needle="$1" xml=/tmp/ui_has.xml
+  adb shell uiautomator dump /sdcard/ui_has.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui_has.xml "$xml" >/dev/null 2>&1 || true
+  grep -q "$needle" "$xml"
+}
+
 # A tap that lands on the right label can still leave the wrong screen: on the
 # Arabic 10-inch run the bills tile was tapped and the frame that came back was
 # the Today page, captioned as bills. A screen is only captured if a line that
