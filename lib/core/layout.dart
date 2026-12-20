@@ -79,13 +79,35 @@ class TwoPane extends StatelessWidget {
   /// without it the pane is the list view it always was.
   Widget _pane(List<Widget> children) {
     if (!stretch) return ListView(padding: padding, children: children);
+    return FillColumn(padding: padding, children: children);
+  }
+}
+
+/// A scrolling column that uses the whole height it is given.
+///
+/// On a phone and on a short pane this is the list view the page always had.
+/// On a tablet the free space goes between the children rather than under
+/// them, because a screen whose content stops halfway down a 10-inch display
+/// reads as broken on the device itself, not only in the store art. Content
+/// taller than the screen scrolls exactly as before.
+class FillColumn extends StatelessWidget {
+  const FillColumn({
+    super.key,
+    required this.padding,
+    required this.children,
+  });
+
+  final EdgeInsetsGeometry padding;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) => SingleChildScrollView(
         padding: padding,
         child: ConstrainedBox(
           constraints: BoxConstraints(
-            minHeight:
-                math.max(0, constraints.maxHeight - padding.vertical),
+            minHeight: math.max(0, constraints.maxHeight - padding.vertical),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,

@@ -273,9 +273,20 @@ class _GoalsPageState extends State<GoalsPage> {
     return Scaffold(
       appBar: AppBar(title: Text(s.t('goals_title'))),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
+        child: isTabletWidth(context)
+            ? FillColumn(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                children: _body(theme),
+              )
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                children: _body(theme),
+              ),
+      ),
+    );
+  }
+
+  List<Widget> _body(ThemeData theme) => [
             Text(s.t('goals_intro'), style: theme.textTheme.bodyLarge),
             const SizedBox(height: 16),
             if (goals.isEmpty)
@@ -379,9 +390,5 @@ class _GoalsPageState extends State<GoalsPage> {
                 ),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
+          ];
 }
