@@ -164,28 +164,44 @@ tap_retry() {
   tap "$1"
 }
 
-walk() { # locale size_name
-  local loc="$1" size="$2"
-  # Every screen is launched from the seed, not from the screen before it. A
-  # walk built on a chain of taps is a set that changes when the screens are
-  # reordered, and the Arabic pass lost paydays and debts to exactly that: the
-  # bills list had been scrolled to its end, so the page behind it was not the
-  # Today the next label lives on.
-  launch; shot "${size}_${loc}_01_today"
-  # The debts screen goes early. On five runs the emulator died somewhere in the
-  # English 10-inch walk and always before this frame, which was last; the frame
-  # order in the file names does not depend on the capture order.
-  launch; tap_retry "$T_DEBTS" && scroll_end && shot "${size}_${loc}_08_debts"
-  launch; tap_retry "$T_BUDGET" && shot "${size}_${loc}_02_budget"
-  launch; tap_retry "$T_EXPENSES" && scroll_end && shot "${size}_${loc}_05_invoices"
-  launch; tap_retry "$T_GOALS" && scroll_end && shot "${size}_${loc}_03_goals"
-  launch; tap_retry "$T_REPORTS" && shot "${size}_${loc}_04_report"
-  # The 50/30/20 calculator is a learning tool with empty space under its
-  # inputs at any width; the bills list is the app in use and fills the screen.
-  launch; tap_retry "$T_BILLS" && scroll_end && shot "${size}_${loc}_06_bills"
-  launch; tap_retry "$T_PAYDAYS" && shot "${size}_${loc}_07_paydays"
+# One screen, by name. Each is launched from the seed, never from the screen
+# before it: a walk built on a chain of taps changes when the screens are
+# reordered, and the Arabic pass lost paydays and debts to exactly that.
+screen() { # name locale size
+  local name="$1" loc="$2" size="$3"
+  case "$name" in
+    today)    launch; shot "${size}_${loc}_01_today" ;;
+    budget)   launch; tap_retry "$T_BUDGET" && shot "${size}_${loc}_02_budget" ;;
+    goals)    launch; tap_retry "$T_GOALS" && scroll_end && shot "${size}_${loc}_03_goals" ;;
+    report)   launch; tap_retry "$T_REPORTS" && shot "${size}_${loc}_04_report" ;;
+    invoices) launch; tap_retry "$T_EXPENSES" && scroll_end && shot "${size}_${loc}_05_invoices" ;;
+    # The 50/30/20 calculator is a learning tool with empty space under its
+    # inputs at any width; the bills list is the app in use and fills the screen.
+    bills)    launch; tap_retry "$T_BILLS" && scroll_end && shot "${size}_${loc}_06_bills" ;;
+    paydays)  launch; tap_retry "$T_PAYDAYS" && shot "${size}_${loc}_07_paydays" ;;
+    debts)    launch; tap_retry "$T_DEBTS" && scroll_end && shot "${size}_${loc}_08_debts" ;;
+    *) echo "unknown screen: $name"; return 1 ;;
+  esac
 }
 
+# A chunk is a few screens that finish inside five minutes. The emulator dies at
+# around six minutes on this runner, so a chunk that fits under five can be
+# retried whole instead of leaving a set with a hole in it.
+walk() { # locale size_name
+  local loc="$1" size="$2" name
+  local screens="${SCREENS:-today,debts,budget,invoices,goals,report,bills,paydays}"
+  local failed=0
+  for name in ${screens//,/ }; do
+    if ! screen "$name" "$loc" "$size"; then
+      echo "CHUNK FAILED at $name"
+      failed=1
+    fi
+    echo "chunk screen done: $name"
+  done
+  return $failed
+}
+
+rc=0
 for loc in ${LOCALE:-en ar}; do
   if [ "$loc" = "ar" ]; then
     T_TODAY='اليوم'; T_BUDGET='الميزانية'; T_EXPENSES='مصاريفك'; T_GOALS='أهداف الادخار'
@@ -218,15 +234,16 @@ for loc in ${LOCALE:-en ar}; do
   # screencap about six minutes into the second pass. SIZE=seven or SIZE=ten
   # runs one width; without it, both, for a local run.
   case "${SIZE:-both}" in
-    seven) set_size 1080 1920 240 || exit 1; walk "$loc" seven ;;
-    ten)   set_size 1440 2560 288 || exit 1; walk "$loc" ten ;;
-    *)     set_size 1080 1920 240 || exit 1; walk "$loc" seven
-           set_size 1440 2560 288 || exit 1; walk "$loc" ten ;;
+    seven) set_size 1080 1920 240 || exit 1; walk "$loc" seven || rc=1 ;;
+    ten)   set_size 1440 2560 288 || exit 1; walk "$loc" ten || rc=1 ;;
+    *)     set_size 1080 1920 240 || exit 1; walk "$loc" seven || rc=1
+           set_size 1440 2560 288 || exit 1; walk "$loc" ten || rc=1 ;;
   esac
 done
 
 adb shell wm size reset >/dev/null 2>&1 || true
 adb shell wm density reset >/dev/null 2>&1 || true
+exit $rc
 
 echo "--- tablet screens ---"
 ls -l "$OUT"
