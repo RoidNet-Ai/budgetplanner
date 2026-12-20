@@ -598,7 +598,7 @@ const seedCategories = <Category>[
   Category(
     id: 'food',
     nameEn: 'Food and groceries',
-    nameAr: 'الطعام والتسوق',
+    nameAr: 'الطعام والبقالة',
     plannedCents: 0,
   ),
   Category(

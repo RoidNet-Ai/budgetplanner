@@ -74,7 +74,7 @@ void main() {
       const Category(
         id: 'food',
         nameEn: 'Food and shopping',
-        nameAr: 'الطعام والتسوق',
+        nameAr: 'الطعام والبقالة',
         plannedCents: 90000,
       ),
       const Category(
