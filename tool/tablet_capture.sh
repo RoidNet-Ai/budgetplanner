@@ -173,7 +173,7 @@ tap_retry() {
 #
 #   screen    marker                        kind       breaks if
 #   today     "Safe to spend"               identity   the card is renamed
-#   budget    "Planned"                     identity   the plan section is renamed
+#   budget    "Budget"                      identity   the page is renamed
 #   goals     "Savings goals"               identity   the page is renamed
 #   report    "Month report"                identity   the page is renamed
 #   invoices  "Your expenses"               identity   the page is renamed
@@ -286,7 +286,7 @@ for loc in ${LOCALE:-en ar}; do
     T_REPORTS='تقرير الشهر'; T_BILLS='الفواتير'; T_PAYDAYS='الرواتب القادمة'
     T_DEBTS='الديون'; T_BILLS_MARK='الفواتير الشهرية'
     T_LESSONS='دروس'; T_LESSONS_MARK='دروس المال'
-    M_TODAY='الآمن للإنفاق'; M_BUDGET='المخطط'; M_GOALS='أهداف الادخار'
+    M_TODAY='الآمن للإنفاق'; M_BUDGET='الميزانية'; M_GOALS='أهداف الادخار'
     M_REPORT='تقرير الشهر'; M_EXPENSES='مصاريفك'; M_PAYDAYS='الرواتب القادمة'
     M_DEBTS='ديون بفوائد'
   else
@@ -294,7 +294,7 @@ for loc in ${LOCALE:-en ar}; do
     T_REPORTS='Month report'; T_BILLS='Bills'; T_PAYDAYS='Next paydays'
     T_DEBTS='Debts'; T_BILLS_MARK='Monthly bills'
     T_LESSONS='Lessons'; T_LESSONS_MARK='Money lessons'
-    M_TODAY='Safe to spend'; M_BUDGET='Planned'; M_GOALS='Savings goals'
+    M_TODAY='Safe to spend'; M_BUDGET='Budget'; M_GOALS='Savings goals'
     M_REPORT='Month report'; M_EXPENSES='Your expenses'; M_PAYDAYS='Next paydays'
     M_DEBTS='Debts with interest'
   fi
