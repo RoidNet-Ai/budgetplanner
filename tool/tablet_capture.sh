@@ -169,6 +169,30 @@ tap_retry() {
   tap "$1"
 }
 
+# What each screen check asserts on, and how safe that assertion is.
+#
+#   screen    marker                        kind       breaks if
+#   today     "Safe to spend"               identity   the card is renamed
+#   budget    "Planned"                     identity   the plan section is renamed
+#   goals     "Savings goals"               identity   the page is renamed
+#   report    "Month report"                identity   the page is renamed
+#   invoices  "Your expenses"               identity   the page is renamed
+#   bills     "Monthly bills"               identity   the page is renamed
+#   paydays   "Next paydays"                identity   the page is renamed
+#   debts     "Debts with interest"         identity   the page is renamed
+#   lessons   "Money lessons"               identity   the course is renamed
+#
+# Every marker is the page's own title. None is data: the first version of the
+# bills check was "Total paid", which only appears once a bill has been marked
+# paid, so on a seed with nothing paid it refused every bills frame and the chunk
+# produced no files at all - a check that fails by refusing to work.
+#
+# A title is still a rename away from breaking, and it breaks the same way: by
+# producing nothing rather than by producing something wrong. The stronger check
+# would be structural - the list container, the empty-state widget, the selected
+# rail destination - and that is the next thing to do to this lane, not the next
+# marker to add.
+
 # A tap that lands on the right label can still leave the wrong screen: on the
 # Arabic 10-inch run the bills tile was tapped and the frame that came back was
 # the Today page, captioned as bills. A screen is only captured if a line that
