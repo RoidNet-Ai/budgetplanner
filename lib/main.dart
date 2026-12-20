@@ -109,8 +109,12 @@ class _BudgetPlannerState extends State<BudgetPlanner> {
               useMaterial3: true,
               colorScheme: ColorScheme.fromSeed(seedColor: AppConfig.seed),
               textTheme: _textTheme,
-              filledButtonTheme: _filledButtons,
-              outlinedButtonTheme: _outlinedButtons,
+              filledButtonTheme: FilledButtonThemeData(
+                style: _buttonStyle(s.rtl ? 'Almarai' : 'Noto Sans'),
+              ),
+              outlinedButtonTheme: OutlinedButtonThemeData(
+                style: _buttonStyle(s.rtl ? 'Almarai' : 'Noto Sans'),
+              ),
               // The app draws with a face it carries, not with whatever the
               // device falls back to: a system face that lacks a glyph the app's
               // own copy emits shows the reader a box. Arabic in the Arabic
@@ -126,8 +130,12 @@ class _BudgetPlannerState extends State<BudgetPlanner> {
             brightness: Brightness.dark,
           ),
           textTheme: _textTheme,
-          filledButtonTheme: _filledButtons,
-          outlinedButtonTheme: _outlinedButtons,
+          filledButtonTheme: FilledButtonThemeData(
+                style: _buttonStyle(s.rtl ? 'Almarai' : 'Noto Sans'),
+              ),
+          outlinedButtonTheme: OutlinedButtonThemeData(
+                style: _buttonStyle(s.rtl ? 'Almarai' : 'Noto Sans'),
+              ),
           fontFamily: s.rtl ? 'Almarai' : 'Noto Sans',
           fontFamilyFallback: const ['Almarai', 'Noto Sans'],
         ),
@@ -171,15 +179,23 @@ const _textTheme = TextTheme(
   labelLarge: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
 );
 
-const _buttonStyle = ButtonStyle(
-  minimumSize: WidgetStatePropertyAll(Size(0, 58)),
-  textStyle: WidgetStatePropertyAll(
-    TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-  ),
-  padding: WidgetStatePropertyAll(
-    EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-  ),
-);
-
-const _filledButtons = FilledButtonThemeData(style: _buttonStyle);
-const _outlinedButtons = OutlinedButtonThemeData(style: _buttonStyle);
+/// A button's label is the app's text, so it carries the app's face.
+///
+/// ButtonStyle.textStyle replaces the theme's label style instead of merging
+/// into it, and a TextStyle with no family leaves the label in the engine
+/// default: boxes in a capture, and the system face on a device. The theme's
+/// own fontFamily never reached these buttons.
+ButtonStyle _buttonStyle(String family) => ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(0, 58)),
+      textStyle: WidgetStatePropertyAll(
+        TextStyle(
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+          fontFamily: family,
+          fontFamilyFallback: const ['Almarai', 'Noto Sans'],
+        ),
+      ),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+      ),
+    );
