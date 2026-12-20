@@ -1,13 +1,22 @@
-name: Tablet captures (real tablet width, both languages)
+name: Tablet captures (real tablet width, one language per job)
 
-# Shoots the eight store screens from the running app at 600dp and 800dp wide,
-# in English and Arabic, on one emulator boot.
+# Shoots the eight store screens from the running app at 720dp and 800dp wide.
 #
 # Why this lane exists: the Play tablet sets were being composed from phone
 # captures, so they showed a phone layout inside a tablet frame. The app's own
 # tablet layout starts at 600dp (lib/core/layout.dart), so the only honest way
-# to show it is to run the app on a device that reports that width. Nothing
-# here uploads to a store; the artifact is the capture set.
+# to show it is to run the app on a device that reports that width.
+#
+# One language per job, on purpose. The locale is a compile-time define in this
+# app, and installing a second 180MB APK over the first killed the emulator
+# twice at the exact moment the Arabic pass started. Two jobs boot in parallel
+# and each installs once.
+#
+# The 7-inch slot is shot at 720dp, not 600dp: 600dp is exactly the app's
+# breakpoint and the emulator reports the width a hair under it, which put the
+# phone layout back in the frame on the run before this one.
+#
+# Nothing here uploads to a store; the artifact is the capture set.
 
 on:
   workflow_dispatch:
@@ -17,9 +26,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  tablet-captures:
+  capture:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        locale: [en, ar]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -33,17 +46,13 @@ jobs:
           cache: true
       - run: flutter pub get
 
-      # One build per language: the locale is a compile-time define, so a
-      # single APK cannot carry both.
-      - name: Build capture APKs (en, ar)
+      - name: Build capture APK (${{ matrix.locale }})
         run: |
-          set -e
-          for loc in en ar; do
-            flutter build apk --debug --target-platform android-x64 \
-              --dart-define=CAPTURE_MODE=true \
-              --dart-define=CAPTURE_LOCALE="$loc"
-            cp build/app/outputs/flutter-apk/app-debug.apk "build/app/outputs/flutter-apk/app-$loc.apk"
-          done
+          flutter build apk --debug --target-platform android-x64 \
+            --dart-define=CAPTURE_MODE=true \
+            --dart-define=CAPTURE_LOCALE=${{ matrix.locale }}
+          cp build/app/outputs/flutter-apk/app-debug.apk \
+             "build/app/outputs/flutter-apk/app-${{ matrix.locale }}.apk"
           ls -l build/app/outputs/flutter-apk/
 
       - name: Enable KVM
@@ -53,8 +62,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Boot once, capture both languages and both tablet widths
+      - name: Boot once, capture both tablet widths
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          LOCALE: ${{ matrix.locale }}
         with:
           api-level: 34
           target: default
@@ -68,6 +79,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: budgetplanner-tablet-captures
+          name: tablet-captures-${{ matrix.locale }}
           path: build/tablet-shots/
           if-no-files-found: error

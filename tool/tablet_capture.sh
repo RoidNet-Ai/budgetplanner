@@ -139,7 +139,7 @@ walk() { # locale size_name
   tap "$T_DEBTS" && shot "${size}_${loc}_08_debts" && back
 }
 
-for loc in en ar; do
+for loc in ${LOCALE:-en ar}; do
   if [ "$loc" = "ar" ]; then
     T_TODAY='اليوم'; T_BUDGET='الميزانية'; T_EXPENSES='مصاريفك'; T_GOALS='أهداف الادخار'
     T_REPORTS='تقرير الشهر'; T_CALC='حاسبة 50/30/20'; T_PAYDAYS='الرواتب القادمة'
@@ -155,8 +155,10 @@ for loc in en ar; do
   if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
     echo "emulator is gone before the $loc pass"; exit 1
   fi
+  # One language per job: the second install is what killed the emulator on the
+  # two previous runs, so a job installs its own language once and shoots both
+  # widths from it.
   adb shell pm clear "$PKG" >/dev/null 2>&1 || true
-  adb uninstall "$PKG" >/dev/null 2>&1 || true
   if ! adb install -r -t "build/app/outputs/flutter-apk/app-$loc.apk"; then
     echo "install failed for $loc"; exit 1
   fi
