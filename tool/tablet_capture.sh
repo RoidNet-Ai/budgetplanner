@@ -172,6 +172,10 @@ walk() { # locale size_name
   # bills list had been scrolled to its end, so the page behind it was not the
   # Today the next label lives on.
   launch; shot "${size}_${loc}_01_today"
+  # The debts screen goes early. On five runs the emulator died somewhere in the
+  # English 10-inch walk and always before this frame, which was last; the frame
+  # order in the file names does not depend on the capture order.
+  launch; tap_retry "$T_DEBTS" && scroll_end && shot "${size}_${loc}_08_debts"
   launch; tap_retry "$T_BUDGET" && shot "${size}_${loc}_02_budget"
   launch; tap_retry "$T_EXPENSES" && scroll_end && shot "${size}_${loc}_05_invoices"
   launch; tap_retry "$T_GOALS" && scroll_end && shot "${size}_${loc}_03_goals"
@@ -180,7 +184,6 @@ walk() { # locale size_name
   # inputs at any width; the bills list is the app in use and fills the screen.
   launch; tap_retry "$T_BILLS" && scroll_end && shot "${size}_${loc}_06_bills"
   launch; tap_retry "$T_PAYDAYS" && shot "${size}_${loc}_07_paydays"
-  launch; tap_retry "$T_DEBTS" && scroll_end && shot "${size}_${loc}_08_debts"
 }
 
 for loc in ${LOCALE:-en ar}; do
