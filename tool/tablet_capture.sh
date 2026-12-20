@@ -169,6 +169,19 @@ tap_retry() {
   tap "$1"
 }
 
+# A tap that lands on the right label can still leave the wrong screen: on the
+# Arabic 10-inch run the bills tile was tapped and the frame that came back was
+# the Today page, captioned as bills. A screen is only captured if a line that
+# belongs to it is on screen.
+expect_screen() {
+  local marker="$1" name="$2"
+  if ui_has "$marker"; then
+    return 0
+  fi
+  echo "WRONG SCREEN for $name (no '$marker'); frame skipped"
+  return 1
+}
+
 # One screen, by name. Each is launched from the seed, never from the screen
 # before it: a walk built on a chain of taps changes when the screens are
 # reordered, and the Arabic pass lost paydays and debts to exactly that.
@@ -182,7 +195,9 @@ screen() { # name locale size
     invoices) launch; tap_retry "$T_EXPENSES" && scroll_end && shot "${size}_${loc}_05_invoices" ;;
     # The 50/30/20 calculator is a learning tool with empty space under its
     # inputs at any width; the bills list is the app in use and fills the screen.
-    bills)    launch; tap_retry "$T_BILLS" && scroll_end && shot "${size}_${loc}_06_bills" ;;
+    bills)    launch; tap_retry "$T_BILLS" && scroll_end &&
+              expect_screen "$T_BILLS_MARK" 06_bills &&
+              shot "${size}_${loc}_06_bills" ;;
     paydays)  launch; tap_retry "$T_PAYDAYS" && shot "${size}_${loc}_07_paydays" ;;
     debts)    launch; tap_retry "$T_DEBTS" && scroll_end && shot "${size}_${loc}_08_debts" ;;
     *) echo "unknown screen: $name"; return 1 ;;
@@ -211,11 +226,11 @@ for loc in ${LOCALE:-en ar}; do
   if [ "$loc" = "ar" ]; then
     T_TODAY='اليوم'; T_BUDGET='الميزانية'; T_EXPENSES='مصاريفك'; T_GOALS='أهداف الادخار'
     T_REPORTS='تقرير الشهر'; T_BILLS='الفواتير'; T_PAYDAYS='الرواتب القادمة'
-    T_DEBTS='الديون'
+    T_DEBTS='الديون'; T_BILLS_MARK='إجمالي المدفوع'
   else
     T_TODAY='Today'; T_BUDGET='Budget'; T_EXPENSES='Your expenses'; T_GOALS='Savings goals'
     T_REPORTS='Month report'; T_BILLS='Bills'; T_PAYDAYS='Next paydays'
-    T_DEBTS='Debts'
+    T_DEBTS='Debts'; T_BILLS_MARK='Total paid'
   fi
   # Each language is its own build (the locale is a dart-define), so the data
   # has to be wiped between them or the first language keeps the seed.

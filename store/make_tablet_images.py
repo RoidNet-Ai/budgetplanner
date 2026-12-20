@@ -155,8 +155,12 @@ def tablet_frame(lang, name, inch):
     width = "seven" if inch == 7 else "ten"
     root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
     path = f"{root}/{width}_{lang}_{idx + 1:02d}_{SLUGS[idx]}.png"
-    if not os.path.exists(path):
-        raise SystemExit(f"missing capture: {path}")
+    if not os.path.exists(path) or os.path.getsize(path) == 0:
+        # A capture the emulator never produced is named and skipped, not
+        # replaced by one from another width or another run: the set ships one
+        # frame short in that folder rather than one frame untrue.
+        print(f"missing capture, frame skipped: {path}")
+        return None
     im = M.load(path)
     bar = SYSTEM_BAR[width]
     if im.height > bar * 4:
@@ -180,7 +184,10 @@ def main():
                 if i == 5:
                     # the bills frame keeps the bill caption the phone set used
                     hl, sub = (M.EN_COPY if lang == "en" else M.AR_COPY)[4][:2]
-                shots.append((hl, sub, tablet_frame(lang, name, inch)))
+                cap = tablet_frame(lang, name, inch)
+                if cap is None:
+                    continue
+                shots.append((hl, sub, cap))
             dst = f"{ROOT}/fastlane/metadata/android/{locale}/images/{folder}"
             os.makedirs(dst, exist_ok=True)
             for old in glob.glob(os.path.join(dst, "*.png")):
