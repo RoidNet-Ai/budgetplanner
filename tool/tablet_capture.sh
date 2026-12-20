@@ -240,7 +240,7 @@ for loc in ${LOCALE:-en ar}; do
   if [ "$loc" = "ar" ]; then
     T_TODAY='اليوم'; T_BUDGET='الميزانية'; T_EXPENSES='مصاريفك'; T_GOALS='أهداف الادخار'
     T_REPORTS='تقرير الشهر'; T_BILLS='الفواتير'; T_PAYDAYS='الرواتب القادمة'
-    T_DEBTS='الديون'; T_BILLS_MARK='إجمالي المدفوع'
+    T_DEBTS='الديون'; T_BILLS_MARK='الفواتير الشهرية'
     T_LESSONS='دروس'; T_LESSONS_MARK='دروس المال'
     M_TODAY='الآمن للإنفاق'; M_BUDGET='المخطط'; M_GOALS='أهداف الادخار'
     M_REPORT='تقرير الشهر'; M_EXPENSES='مصاريفك'; M_PAYDAYS='الرواتب القادمة'
@@ -248,7 +248,7 @@ for loc in ${LOCALE:-en ar}; do
   else
     T_TODAY='Today'; T_BUDGET='Budget'; T_EXPENSES='Your expenses'; T_GOALS='Savings goals'
     T_REPORTS='Month report'; T_BILLS='Bills'; T_PAYDAYS='Next paydays'
-    T_DEBTS='Debts'; T_BILLS_MARK='Total paid'
+    T_DEBTS='Debts'; T_BILLS_MARK='Monthly bills'
     T_LESSONS='Lessons'; T_LESSONS_MARK='Money lessons'
     M_TODAY='Safe to spend'; M_BUDGET='Planned'; M_GOALS='Savings goals'
     M_REPORT='Month report'; M_EXPENSES='Your expenses'; M_PAYDAYS='Next paydays'
