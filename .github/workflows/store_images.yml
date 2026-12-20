@@ -34,7 +34,7 @@ jobs:
       matrix:
         locale: [en, ar]
         size: [seven, ten]
-        chunk: [a, b]
+        chunk: [a, b, c, d]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -64,10 +64,12 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # A chunk is four screens, about two minutes of walking, inside the six
-      # minutes this runner's emulator survives. The first attempt and the retry
-      # are separate boots, and the job stays red unless one of them produced
-      # every screen in the chunk.
+      # A chunk is two screens, about a minute of walking. Four screens was
+      # still dying on the English 10-inch combination after two attempts, so the
+      # chunks got smaller rather than the retries longer: two screens leaves the
+      # walk well inside the six minutes this runner's emulator survives. The
+      # first attempt and the retry are separate boots, and the job stays red
+      # unless one of them produced every screen in the chunk.
       - name: Capture chunk ${{ matrix.chunk }}
         id: chunk
         continue-on-error: true
@@ -75,7 +77,7 @@ jobs:
         env:
           LOCALE: ${{ matrix.locale }}
           SIZE: ${{ matrix.size }}
-          SCREENS: ${{ matrix.chunk == 'a' && 'today,debts,budget,invoices' || 'goals,report,bills,paydays' }}
+          SCREENS: ${{ fromJSON('{"a":"today,debts","b":"budget,invoices","c":"goals,report","d":"bills,paydays"}')[matrix.chunk] }}
         with:
           api-level: 34
           target: default
@@ -92,7 +94,7 @@ jobs:
         env:
           LOCALE: ${{ matrix.locale }}
           SIZE: ${{ matrix.size }}
-          SCREENS: ${{ matrix.chunk == 'a' && 'today,debts,budget,invoices' || 'goals,report,bills,paydays' }}
+          SCREENS: ${{ fromJSON('{"a":"today,debts","b":"budget,invoices","c":"goals,report","d":"bills,paydays"}')[matrix.chunk] }}
         with:
           api-level: 34
           target: default
@@ -105,7 +107,7 @@ jobs:
 
       - name: Chunk produced its screens
         run: |
-          want=4
+          want=2
           got=$(ls build/tablet-shots/*.png 2>/dev/null | wc -l)
           empty=$(find build/tablet-shots -name '*.png' -size 0 | wc -l)
           echo "chunk ${{ matrix.chunk }} (${{ matrix.locale }}, ${{ matrix.size }}): $got files, $empty empty"
