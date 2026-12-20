@@ -15,9 +15,11 @@ import 'package:budgetplanner/core/store.dart';
 Future<void> _font(String family, List<String> paths) async {
   final loader = FontLoader(family);
   for (final p in paths) {
-    loader.addFont(
-      Future.value(ByteData.sublistView(File(p).readAsBytesSync())),
-    );
+    final file = File(p);
+    if (!file.existsSync()) {
+      throw StateError('$family font not found at $p');
+    }
+    loader.addFont(Future.value(ByteData.sublistView(file.readAsBytesSync())));
   }
   await loader.load();
 }
@@ -28,15 +30,25 @@ void main() {
     skip: Platform.environment['STORE_SHOTS'] == null,
     (tester) async {
       SharedPreferences.setMockInitialValues({});
-      final sdk =
-          Platform.environment['FLUTTER_ROOT'] ??
-          '${Platform.environment['HOME']}/flutter';
+      // Every face comes from the SDK that is running the test or from this
+      // repo's own assets. The Latin faces used to be read out of
+      // /home/sandbox/fonts, which exists on one machine: anywhere else the
+      // capture died on a FileSystemException before the first frame.
+      final sdk = Platform.environment['FLUTTER_ROOT'];
+      if (sdk == null || sdk.isEmpty) {
+        throw StateError('FLUTTER_ROOT is not set: the capture needs the SDK fonts');
+      }
       await _font('MaterialIcons', [
         '$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
       ]);
-      await _font('Roboto', [
-        '/home/sandbox/fonts/NotoSansMerged-Regular.ttf',
-        '/home/sandbox/fonts/NotoSansMerged-Bold.ttf',
+      // The theme names only Almarai (RTL) and Noto Sans (LTR). Roboto is
+      // registered against the app's own Noto so text drawn outside the theme
+      // still has real glyphs rather than the test engine's boxes.
+      await _font('Roboto', ['assets/fonts/NotoSans-Regular.ttf']);
+      await _font('Noto Sans', ['assets/fonts/NotoSans-Regular.ttf']);
+      await _font('Almarai', [
+        'assets/fonts/Almarai-Regular.ttf',
+        'assets/fonts/Almarai-Bold.ttf',
       ]);
 
       tester.view.physicalSize = const Size(1290, 2796);
