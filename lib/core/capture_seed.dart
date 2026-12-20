@@ -32,10 +32,9 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
   await prefs.setBool('onboardingSeen', true);
   await prefs.setBool('paywallShown', true);
   await prefs.setBool('welcomePaywallShown', true);
-  // A person who has been using this app for a while and pays for it: that is
-  // the state the goals and forecast screens are worth looking at in. The
-  // entitlement cache is the same flag the app reads before RevenueCat answers.
-  await prefs.setBool('is_premium', true);
+  // The frames show the free experience, so the capture build is a free user:
+  // a frame may not show a tile or a slot the person reading it cannot reach.
+  await prefs.setBool('is_premium', false);
   await prefs.setString('currency', captureLocale == 'ar' ? 'SAR' : 'USD');
 
   const planned = <String, int>{
@@ -138,27 +137,14 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
     ),
   ];
   await prefs.setString('bills', jsonEncode([for (final b in bills) b.toJson()]));
-  // Three goals at different stages, because one goal on a tablet screen is a
-  // card floating in empty space: the review's "half the frame is empty"
-  // complaint was a seed problem, not a layout problem.
+  // Free holds one goal (freeGoalCount in daily_budget.dart), so the capture
+  // keeps one: three would be a state a free user cannot reach.
   final goals = [
     SavingsGoal(
       id: 'trip',
       name: captureLocale == 'ar' ? 'رحلة العائلة' : 'Family trip',
       targetCents: 300000,
       savedCents: 185000,
-    ),
-    SavingsGoal(
-      id: 'laptop',
-      name: captureLocale == 'ar' ? 'حاسوب جديد' : 'New laptop',
-      targetCents: 120000,
-      savedCents: 42000,
-    ),
-    SavingsGoal(
-      id: 'safety',
-      name: captureLocale == 'ar' ? 'مال الأمان' : 'Safety money',
-      targetCents: 500000,
-      savedCents: 265000,
     ),
   ];
   await prefs.setString('goals', jsonEncode([for (final g in goals) g.toJson()]));
