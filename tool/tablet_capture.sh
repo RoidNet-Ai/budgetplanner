@@ -51,8 +51,14 @@ PY
 
 tap() {
   local pat="$1" tries=0 coords=""
-  while [ "$tries" -lt 3 ] && [ -z "$coords" ]; do
+  while [ "$tries" -lt 4 ] && [ -z "$coords" ]; do
     coords=$(find_node "$pat")
+    if [ -z "$coords" ] && [ "$tries" -ge 1 ]; then
+      # A tile can sit below the fold on the shorter of the two tablets.
+      adb shell input swipe 540 1400 540 700 300 >/dev/null 2>&1 || true
+      sleep 2
+      coords=$(find_node "$pat")
+    fi
     [ -n "$coords" ] || sleep 2
     tries=$((tries + 1))
   done
@@ -72,10 +78,37 @@ wait_for_app() {
   echo "focus never reached"
 }
 
+# Reads the override back and refuses to shoot until the app really reports a
+# tablet width. A capture at 411dp looks exactly like a tablet capture until
+# someone opens it, and then the whole set is wrong again.
 set_size() { # width height density
-  adb shell wm size "${1}x${2}" >/dev/null 2>&1 || true
-  adb shell wm density "$3" >/dev/null 2>&1 || true
-  sleep 2
+  local w="$1" h="$2" dpi="$3" got_dpi got_w dp i=0
+  adb shell wm size "${w}x${h}" >/dev/null 2>&1 || true
+  adb shell wm density "$dpi" >/dev/null 2>&1 || true
+  sleep 3
+  while [ "$i" -lt 3 ]; do
+    got_dpi=$(adb shell wm density | sed -n 's/.*Override density: *\([0-9]*\).*/\1/p' | head -1)
+    [ -n "$got_dpi" ] || got_dpi=$(adb shell wm density | sed -n 's/.*Physical density: *\([0-9]*\).*/\1/p' | head -1)
+    got_w=$(adb shell wm size | sed -n 's/.*Override size: *\([0-9]*\)x.*/\1/p' | head -1)
+    [ -n "$got_w" ] || got_w=$(adb shell wm size | sed -n 's/.*Physical size: *\([0-9]*\)x.*/\1/p' | head -1)
+    dp=$(( got_w * 160 / got_dpi ))
+    echo "size ${got_w}px at ${got_dpi}dpi = ${dp}dp"
+    if [ "$dp" -ge 600 ]; then return 0; fi
+    echo "not a tablet width yet; retrying"
+    adb shell wm density "$dpi" >/dev/null 2>&1 || true
+    sleep 3
+    i=$((i + 1))
+  done
+  echo "REFUSING to capture: ${dp}dp is a phone width"
+  return 1
+}
+
+# The system bars are not part of the app, and a store frame that carries the
+# emulator's own navigation buttons is not a screenshot of this app.
+hide_system_bars() {
+  adb shell settings put global policy_control immersive.full=* >/dev/null 2>&1 || true
+  adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
+  sleep 1
 }
 
 launch() {
@@ -94,7 +127,10 @@ walk() { # locale size_name
   local loc="$1" size="$2"
   launch
   shot "${size}_${loc}_01_today"
-  tap "$T_BUDGET" && shot "${size}_${loc}_02_budget" && back
+  # A tab is not a pushed page: BACK on a tab leaves the app, which is what
+  # made every tile below miss on the first run. Return to Today by tapping it.
+  tap "$T_BUDGET" && shot "${size}_${loc}_02_budget"
+  tap "$T_TODAY" || echo "MISS back to today"
   tap "$T_EXPENSES" && shot "${size}_${loc}_05_invoices" && back
   tap "$T_GOALS" && shot "${size}_${loc}_03_goals" && back
   tap "$T_REPORTS" && shot "${size}_${loc}_04_report" && back
@@ -105,22 +141,25 @@ walk() { # locale size_name
 
 for loc in en ar; do
   if [ "$loc" = "ar" ]; then
-    T_BUDGET='الميزانية'; T_EXPENSES='مصاريفك'; T_GOALS='أهداف الادخار'
+    T_TODAY='اليوم'; T_BUDGET='الميزانية'; T_EXPENSES='مصاريفك'; T_GOALS='أهداف الادخار'
     T_REPORTS='تقرير الشهر'; T_CALC='حاسبة 50/30/20'; T_PAYDAYS='الرواتب القادمة'
     T_DEBTS='الديون'
   else
-    T_BUDGET='Budget'; T_EXPENSES='Your expenses'; T_GOALS='Savings goals'
+    T_TODAY='Today'; T_BUDGET='Budget'; T_EXPENSES='Your expenses'; T_GOALS='Savings goals'
     T_REPORTS='Month report'; T_CALC='50/30/20 calculator'; T_PAYDAYS='Next paydays'
     T_DEBTS='Debts'
   fi
   # Each language is its own build (the locale is a dart-define), so the data
   # has to be wiped between them or the first language keeps the seed.
   adb shell pm clear "$PKG" >/dev/null 2>&1 || true
-  adb install -r "build/app/outputs/flutter-apk/app-$loc.apk" >/dev/null 2>&1 || {
-    echo "install failed for $loc"; exit 1; }
-  set_size 1080 1920 288
+  adb uninstall "$PKG" >/dev/null 2>&1 || true
+  if ! adb install -r -t "build/app/outputs/flutter-apk/app-$loc.apk"; then
+    echo "install failed for $loc"; exit 1
+  fi
+  hide_system_bars
+  set_size 1080 1920 288 || exit 1
   walk "$loc" seven
-  set_size 1440 2560 288
+  set_size 1440 2560 288 || exit 1
   walk "$loc" ten
 done
 
