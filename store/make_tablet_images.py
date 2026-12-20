@@ -137,6 +137,16 @@ SYSTEM_BAR = {"seven": 72, "ten": 86}
 SLUGS = ["today", "budget", "goals", "report", "invoices", "bills",
          "paydays", "debts"]
 
+# A slot whose own screen never came back takes a different real screen from the
+# same app, captioned for what it is. Eight real screens beats seven and a note.
+FALLBACK = {
+    7: {
+        "capture": "09_lessons",
+        "en": ("Lessons in plain words", "Short steps, real examples"),
+        "ar": ("دروس بكلمات بسيطة", "خطوات قصيرة وأمثلة واقعية"),
+    },
+}
+
 # Two captions differ from the phone set because two frames differ from it: the
 # expense list carries the expense caption (it was wearing the bill caption,
 # which was not true of the crop), and the bills list takes the bill caption
@@ -175,6 +185,8 @@ def main():
         # the whole screen, so the bottom bar keeps its labels.
         for inch, size, folder in ((7, SEVEN, "sevenInchScreenshots"),
                                    (10, TEN, "tenInchScreenshots")):
+            width = "seven" if inch == 7 else "ten"
+            root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
             shots = []
             for i in PICKS:
                 name = M.NAMES[i]
@@ -185,6 +197,16 @@ def main():
                     # the bills frame keeps the bill caption the phone set used
                     hl, sub = (M.EN_COPY if lang == "en" else M.AR_COPY)[4][:2]
                 cap = tablet_frame(lang, name, inch)
+                if cap is None and i in FALLBACK:
+                    fb = FALLBACK[i]
+                    alt = f"{root}/{width}_{lang}_{fb['capture']}.png"
+                    if os.path.exists(alt) and os.path.getsize(alt) > 0:
+                        print(f"slot {i + 1:02d} takes {fb['capture']}")
+                        cap = M.load(alt)
+                        bar = SYSTEM_BAR[width]
+                        if cap.height > bar * 4:
+                            cap = cap.crop((0, 0, cap.width, cap.height - bar))
+                        hl, sub = fb[lang]
                 if cap is None:
                     continue
                 shots.append((hl, sub, cap))
