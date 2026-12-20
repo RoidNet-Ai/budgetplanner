@@ -33,6 +33,7 @@ jobs:
       fail-fast: false
       matrix:
         locale: [en, ar]
+        size: [seven, ten]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -62,10 +63,11 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Boot once, capture both tablet widths
+      - name: Boot once, capture one tablet width
         uses: reactivecircus/android-emulator-runner@v2
         env:
           LOCALE: ${{ matrix.locale }}
+          SIZE: ${{ matrix.size }}
         with:
           api-level: 34
           target: default
@@ -79,6 +81,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tablet-captures-${{ matrix.locale }}
+          name: tablet-captures-${{ matrix.locale }}-${{ matrix.size }}
           path: build/tablet-shots/
           if-no-files-found: error

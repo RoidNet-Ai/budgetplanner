@@ -210,10 +210,16 @@ for loc in ${LOCALE:-en ar}; do
   # 600dp is exactly the app's tablet breakpoint and the emulator reports it a
   # hair under, so the 7-inch slot is shot at 720dp: still a tablet width, and
   # not one that can round its way back to the phone layout.
-  set_size 1080 1920 240 || exit 1
-  walk "$loc" seven
-  set_size 1440 2560 288 || exit 1
-  walk "$loc" ten
+  # One width per job too. Shooting both widths from one boot is what killed the
+  # last frame of the second width on four runs: the emulator stopped answering
+  # screencap about six minutes into the second pass. SIZE=seven or SIZE=ten
+  # runs one width; without it, both, for a local run.
+  case "${SIZE:-both}" in
+    seven) set_size 1080 1920 240 || exit 1; walk "$loc" seven ;;
+    ten)   set_size 1440 2560 288 || exit 1; walk "$loc" ten ;;
+    *)     set_size 1080 1920 240 || exit 1; walk "$loc" seven
+           set_size 1440 2560 288 || exit 1; walk "$loc" ten ;;
+  esac
 done
 
 adb shell wm size reset >/dev/null 2>&1 || true
