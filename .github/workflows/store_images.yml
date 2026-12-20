@@ -31,6 +31,11 @@ jobs:
     timeout-minutes: 40
     strategy:
       fail-fast: false
+      # Sixteen emulators at once starved the runners: the sixteen-job run lost
+      # two chunks, each in a different language and width, while the four-job
+      # run before it lost one frame. Four at a time keeps every boot on a
+      # machine that can actually finish the walk.
+      max-parallel: 4
       matrix:
         locale: [en, ar]
         size: [seven, ten]
