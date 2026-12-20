@@ -97,40 +97,50 @@ def shot(W, H, headline, sub, screen, lang, idx):
     im = M.bg(W, H, seed=idx)
     d = ImageDraw.Draw(im, "RGBA")
 
-    kick = "BUDGET PLANNER" if lang == "en" else "مخطط الميزانية"
-    kf = M.font(M.FB, int(40 * s))
-    tw = d.textlength(kick, font=kf)
+    # No kicker pill and no 50/30/20 bar on this set: both belong to the phone
+    # frames, and the bar sat on top of the device here. What is left is the
+    # copy band and the screen, so the device gets the height and reads at the
+    # width a tablet actually has.
     cx = W // 2
-    d.rounded_rectangle([cx - tw / 2 - 34 * s, 64 * s, cx + tw / 2 + 34 * s,
-                         140 * s], radius=38 * s, fill=(0, 0, 0, 80),
-                        outline=(255, 255, 255, 110), width=max(2, int(2 * s)))
-    M.text(d, (cx, 103 * s), kick, kf, M.WHITE, rtl=rtl)
-
-    size = int(118 * s)
-    block = headline_block(d, cx, 215 * s, headline.split("\n"), size, lang,
+    size = int(112 * s)
+    block = headline_block(d, cx, 96 * s, headline.split("\n"), size, lang,
                            M.WHITE)
-    sy = 215 * s + block + 26 * s
-    M.text(d, (cx, sy), sub, M.font(M.FR, int(50 * s)), M.SOFT, anchor="ma",
+    sy = 96 * s + block + 24 * s
+    M.text(d, (cx, sy), sub, M.font(M.FR, int(46 * s)), M.SOFT, anchor="ma",
            rtl=rtl)
-    M.seg_bar(d, int(W * 0.14), int(sy + 92 * s), int(W * 0.72), int(64 * s),
-              rtl=rtl, labels=M.LABELS[lang], fs=int(36 * s))
 
     # The device takes the height the copy leaves, and the whole of it fits.
     # Its width follows the capture's own aspect, so a tablet capture is drawn
     # as a tablet instead of a phone shape holding a wide screen.
-    top = int(sy + 150 * s)
-    avail = H - top - int(40 * s)
+    top = int(sy + 120 * s)
+    avail = H - top - int(26 * s)
     aspect = screen.width / screen.height
-    dev_w = int(min(W * 0.90, avail * aspect))
+    dev_w = int(min(W * 0.92, avail * aspect))
     bez = max(8, int(dev_w * (0.010 if aspect > 0.55 else 0.016)))
     dev_h = int(dev_w * screen.height / screen.width + 2 * bez)
     device(im, screen, cx, top + max(0, (avail - dev_h) // 2), dev_w)
     return im.convert("RGB")
 
 
+# The capture set, one folder per run: eight screens per language per width,
+# shot on an emulator that reports the tablet width the frame claims
+# (tool/tablet_capture.sh). This is the whole point of the set: the old frames
+# were composed from phone captures and showed a phone layout inside a tablet
+# frame, which is exactly what the review refused.
+CAPTURES = os.environ.get("TABLET_CAPTURES", "build/tablet-shots")
+SLUGS = ["today", "budget", "goals", "report", "invoices", "calculator",
+         "paydays", "debts"]
+
+
 def tablet_frame(lang, name, inch):
-    """The capture rendered at that tablet's own logical size."""
-    return M.load(f"store/frames/tablet/{inch}/{lang}/bp-{name}.png")
+    """The capture, shot at that tablet's own width."""
+    idx = M.NAMES.index(name)
+    width = "seven" if inch == 7 else "ten"
+    root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
+    path = f"{root}/{width}_{lang}_{idx + 1:02d}_{SLUGS[idx]}.png"
+    if not os.path.exists(path):
+        raise SystemExit(f"missing capture: {path}")
+    return M.load(path)
 
 
 def main():
