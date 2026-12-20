@@ -32,6 +32,10 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
   await prefs.setBool('onboardingSeen', true);
   await prefs.setBool('paywallShown', true);
   await prefs.setBool('welcomePaywallShown', true);
+  // A person who has been using this app for a while and pays for it: that is
+  // the state the goals and forecast screens are worth looking at in. The
+  // entitlement cache is the same flag the app reads before RevenueCat answers.
+  await prefs.setBool('is_premium', true);
   await prefs.setString('currency', captureLocale == 'ar' ? 'SAR' : 'USD');
 
   const planned = <String, int>{
@@ -100,14 +104,61 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
       cents: 21500,
       dayOfMonth: now.add(const Duration(days: 11)).day,
     ),
+    Bill(
+      id: 'electricity',
+      nameEn: 'Electricity',
+      nameAr: 'الكهرباء',
+      categoryId: 'home',
+      cents: 34800,
+      dayOfMonth: now.add(const Duration(days: 3)).day,
+    ),
+    Bill(
+      id: 'internet',
+      nameEn: 'Internet',
+      nameAr: 'الإنترنت',
+      categoryId: 'home',
+      cents: 16000,
+      dayOfMonth: now.add(const Duration(days: 17)).day,
+    ),
+    Bill(
+      id: 'gym',
+      nameEn: 'Gym',
+      nameAr: 'النادي',
+      categoryId: 'health',
+      cents: 9000,
+      dayOfMonth: now.add(const Duration(days: 21)).day,
+    ),
+    Bill(
+      id: 'insurance',
+      nameEn: 'Car insurance',
+      nameAr: 'تأمين السيارة',
+      categoryId: 'transport',
+      cents: 47000,
+      dayOfMonth: now.add(const Duration(days: 26)).day,
+    ),
   ];
   await prefs.setString('bills', jsonEncode([for (final b in bills) b.toJson()]));
+  // Three goals at different stages, because one goal on a tablet screen is a
+  // card floating in empty space: the review's "half the frame is empty"
+  // complaint was a seed problem, not a layout problem.
   final goals = [
     SavingsGoal(
       id: 'trip',
       name: captureLocale == 'ar' ? 'رحلة العائلة' : 'Family trip',
       targetCents: 300000,
       savedCents: 185000,
+    ),
+    SavingsGoal(
+      id: 'laptop',
+      name: captureLocale == 'ar' ? 'حاسوب جديد' : 'New laptop',
+      targetCents: 120000,
+      savedCents: 42000,
+    ),
+    SavingsGoal(
+      id: 'safety',
+      name: captureLocale == 'ar' ? 'مال الأمان' : 'Safety money',
+      targetCents: 500000,
+      savedCents: 265000,
     ),
   ];
   await prefs.setString('goals', jsonEncode([for (final g in goals) g.toJson()]));

@@ -34,10 +34,10 @@ PLAY_LOCALE = {"en": "en-US", "ar": "ar"}
 SEVEN = (1080, 1920)
 TEN = (1440, 2560)
 
-# today, budget, goals, report, bills, calculator, paydays, debts: the phone
-# set's order, first eight. The bills and report captures are back in the set
-# now that the bills page lays its row out with room for the name and the
-# report pins its export button above the bottom edge.
+# today, budget, goals, report, expenses, bills, paydays, debts. The phone
+# set's order with the calculator swapped for the bills list: the calculator is
+# a learning tool that leaves the lower half of a tablet screen empty, which is
+# the defect the review named twice.
 PICKS = [0, 1, 2, 3, 4, 5, 6, 7]
 
 
@@ -134,8 +134,19 @@ CAPTURES = os.environ.get("TABLET_CAPTURES", "build/tablet-shots")
 # 48dp of system bar at each width's density, which is 72 px at 240dpi and
 # 86 px at 288dpi.
 SYSTEM_BAR = {"seven": 72, "ten": 86}
-SLUGS = ["today", "budget", "goals", "report", "invoices", "calculator",
+SLUGS = ["today", "budget", "goals", "report", "invoices", "bills",
          "paydays", "debts"]
+
+# Two captions differ from the phone set because two frames differ from it: the
+# expense list carries the expense caption (it was wearing the bill caption,
+# which was not true of the crop), and the bills list takes the bill caption
+# the phone set used. The phone set is untouched.
+COPY_OVERRIDE = {
+    4: {
+        "en": ("Every expense,\none clear list", "Edit and delete on every row"),
+        "ar": ("كل مصروف\nفي قائمة واحدة", "تعديل وحذف على كل سطر"),
+    },
+}
 
 
 def tablet_frame(lang, name, inch):
@@ -164,6 +175,11 @@ def main():
             for i in PICKS:
                 name = M.NAMES[i]
                 hl, sub = copy[i][:2]
+                if i in COPY_OVERRIDE:
+                    hl, sub = COPY_OVERRIDE[i][lang]
+                if i == 5:
+                    # the bills frame keeps the bill caption the phone set used
+                    hl, sub = (M.EN_COPY if lang == "en" else M.AR_COPY)[4][:2]
                 shots.append((hl, sub, tablet_frame(lang, name, inch)))
             dst = f"{ROOT}/fastlane/metadata/android/{locale}/images/{folder}"
             os.makedirs(dst, exist_ok=True)

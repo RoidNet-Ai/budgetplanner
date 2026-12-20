@@ -111,6 +111,19 @@ hide_system_bars() {
   sleep 1
 }
 
+# A list that the device edge cuts mid-row reads as a broken frame even when the
+# frame is whole: scroll to the end of the list first, so the last row is the
+# last row of the screen.
+scroll_end() {
+  local i=0
+  while [ $i -lt 5 ]; do
+    adb shell input swipe 540 1500 540 700 250 >/dev/null 2>&1 || true
+    sleep 1
+    i=$((i + 1))
+  done
+  sleep 1
+}
+
 launch() {
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb shell am start -S -W -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
@@ -131,22 +144,24 @@ walk() { # locale size_name
   # made every tile below miss on the first run. Return to Today by tapping it.
   tap "$T_BUDGET" && shot "${size}_${loc}_02_budget"
   tap "$T_TODAY" || echo "MISS back to today"
-  tap "$T_EXPENSES" && shot "${size}_${loc}_05_invoices" && back
-  tap "$T_GOALS" && shot "${size}_${loc}_03_goals" && back
+  tap "$T_EXPENSES" && scroll_end && shot "${size}_${loc}_05_invoices" && back
+  tap "$T_GOALS" && scroll_end && shot "${size}_${loc}_03_goals" && back
   tap "$T_REPORTS" && shot "${size}_${loc}_04_report" && back
-  tap "$T_CALC" && shot "${size}_${loc}_06_calculator" && back
+  # The 50/30/20 calculator is a learning tool with empty space under its
+  # inputs at any width; the bills list is the app in use and fills the screen.
+  tap "$T_BILLS" && scroll_end && shot "${size}_${loc}_06_bills" && back
   tap "$T_PAYDAYS" && shot "${size}_${loc}_07_paydays" && back
-  tap "$T_DEBTS" && shot "${size}_${loc}_08_debts" && back
+  tap "$T_DEBTS" && scroll_end && shot "${size}_${loc}_08_debts" && back
 }
 
 for loc in ${LOCALE:-en ar}; do
   if [ "$loc" = "ar" ]; then
     T_TODAY='اليوم'; T_BUDGET='الميزانية'; T_EXPENSES='مصاريفك'; T_GOALS='أهداف الادخار'
-    T_REPORTS='تقرير الشهر'; T_CALC='حاسبة 50/30/20'; T_PAYDAYS='الرواتب القادمة'
+    T_REPORTS='تقرير الشهر'; T_BILLS='الفواتير'; T_PAYDAYS='الرواتب القادمة'
     T_DEBTS='الديون'
   else
     T_TODAY='Today'; T_BUDGET='Budget'; T_EXPENSES='Your expenses'; T_GOALS='Savings goals'
-    T_REPORTS='Month report'; T_CALC='50/30/20 calculator'; T_PAYDAYS='Next paydays'
+    T_REPORTS='Month report'; T_BILLS='Bills'; T_PAYDAYS='Next paydays'
     T_DEBTS='Debts'
   fi
   # Each language is its own build (the locale is a dart-define), so the data
