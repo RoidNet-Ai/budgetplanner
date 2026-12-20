@@ -149,20 +149,21 @@ tap_retry() {
 
 walk() { # locale size_name
   local loc="$1" size="$2"
-  launch
-  shot "${size}_${loc}_01_today"
-  # A tab is not a pushed page: BACK on a tab leaves the app, which is what
-  # made every tile below miss on the first run. Return to Today by tapping it.
-  tap_retry "$T_BUDGET" && shot "${size}_${loc}_02_budget"
-  tap_retry "$T_TODAY" || echo "MISS back to today"
-  tap_retry "$T_EXPENSES" && scroll_end && shot "${size}_${loc}_05_invoices" && back
-  tap_retry "$T_GOALS" && scroll_end && shot "${size}_${loc}_03_goals" && back
-  tap_retry "$T_REPORTS" && shot "${size}_${loc}_04_report" && back
+  # Every screen is launched from the seed, not from the screen before it. A
+  # walk built on a chain of taps is a set that changes when the screens are
+  # reordered, and the Arabic pass lost paydays and debts to exactly that: the
+  # bills list had been scrolled to its end, so the page behind it was not the
+  # Today the next label lives on.
+  launch; shot "${size}_${loc}_01_today"
+  launch; tap_retry "$T_BUDGET" && shot "${size}_${loc}_02_budget"
+  launch; tap_retry "$T_EXPENSES" && scroll_end && shot "${size}_${loc}_05_invoices"
+  launch; tap_retry "$T_GOALS" && scroll_end && shot "${size}_${loc}_03_goals"
+  launch; tap_retry "$T_REPORTS" && shot "${size}_${loc}_04_report"
   # The 50/30/20 calculator is a learning tool with empty space under its
   # inputs at any width; the bills list is the app in use and fills the screen.
-  tap_retry "$T_BILLS" && scroll_end && shot "${size}_${loc}_06_bills" && back
-  tap_retry "$T_PAYDAYS" && shot "${size}_${loc}_07_paydays" && back
-  tap_retry "$T_DEBTS" && scroll_end && shot "${size}_${loc}_08_debts" && back
+  launch; tap_retry "$T_BILLS" && scroll_end && shot "${size}_${loc}_06_bills"
+  launch; tap_retry "$T_PAYDAYS" && shot "${size}_${loc}_07_paydays"
+  launch; tap_retry "$T_DEBTS" && scroll_end && shot "${size}_${loc}_08_debts"
 }
 
 for loc in ${LOCALE:-en ar}; do
