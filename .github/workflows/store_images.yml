@@ -93,7 +93,7 @@ jobs:
         env:
           LOCALE: ${{ matrix.locale }}
           SIZE: ${{ matrix.size }}
-          SCREENS: ${{ fromJSON('{"a":"today,debts","b":"budget,invoices","c":"goals,report","d":"bills,paydays"}')[matrix.chunk] }}
+          SCREENS: ${{ fromJSON('{"a":"today,debts","b":"budget,invoices","c":"goals,report","d":"bills,paydays,lessons"}')[matrix.chunk] }}
         with:
           api-level: 34
           target: default
@@ -110,7 +110,7 @@ jobs:
         env:
           LOCALE: ${{ matrix.locale }}
           SIZE: ${{ matrix.size }}
-          SCREENS: ${{ fromJSON('{"a":"today,debts","b":"budget,invoices","c":"goals,report","d":"bills,paydays"}')[matrix.chunk] }}
+          SCREENS: ${{ fromJSON('{"a":"today,debts","b":"budget,invoices","c":"goals,report","d":"bills,paydays,lessons"}')[matrix.chunk] }}
         with:
           api-level: 34
           target: default
@@ -123,7 +123,7 @@ jobs:
 
       - name: Chunk produced its screens
         run: |
-          want=2
+          want=${{ matrix.chunk == 'd' && 3 || 2 }}
           got=$(ls build/tablet-shots/*.png 2>/dev/null | wc -l)
           empty=$(find build/tablet-shots -name '*.png' -size 0 | wc -l)
           echo "chunk ${{ matrix.chunk }} (${{ matrix.locale }}, ${{ matrix.size }}): $got files, $empty empty"

@@ -200,6 +200,12 @@ screen() { # name locale size
               shot "${size}_${loc}_06_bills" ;;
     paydays)  launch; tap_retry "$T_PAYDAYS" && shot "${size}_${loc}_07_paydays" ;;
     debts)    launch; tap_retry "$T_DEBTS" && scroll_end && shot "${size}_${loc}_08_debts" ;;
+    # The ninth screen exists so a set can be eight frames when one screen will
+    # not come back: a different real screen in the slot, captioned for what it
+    # is, rather than seven frames and a paragraph of explanation.
+    lessons)  launch; tap_retry "$T_LESSONS" &&
+              expect_screen "$T_LESSONS_MARK" lessons &&
+              shot "${size}_${loc}_09_lessons" ;;
     *) echo "unknown screen: $name"; return 1 ;;
   esac
 }
@@ -227,10 +233,12 @@ for loc in ${LOCALE:-en ar}; do
     T_TODAY='اليوم'; T_BUDGET='الميزانية'; T_EXPENSES='مصاريفك'; T_GOALS='أهداف الادخار'
     T_REPORTS='تقرير الشهر'; T_BILLS='الفواتير'; T_PAYDAYS='الرواتب القادمة'
     T_DEBTS='الديون'; T_BILLS_MARK='إجمالي المدفوع'
+    T_LESSONS='دروس'; T_LESSONS_MARK='دروس المال'
   else
     T_TODAY='Today'; T_BUDGET='Budget'; T_EXPENSES='Your expenses'; T_GOALS='Savings goals'
     T_REPORTS='Month report'; T_BILLS='Bills'; T_PAYDAYS='Next paydays'
     T_DEBTS='Debts'; T_BILLS_MARK='Total paid'
+    T_LESSONS='Lessons'; T_LESSONS_MARK='Money lessons'
   fi
   # Each language is its own build (the locale is a dart-define), so the data
   # has to be wiped between them or the first language keeps the seed.
