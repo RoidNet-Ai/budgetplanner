@@ -25,6 +25,11 @@ mkdir -p "$OUT"
 shot() {
   local name="$1" try=0
   while [ $try -lt 2 ]; do
+    # A scroll fling can still be running when screencap fires, and adb can drop
+    # for a moment between commands. Both show up as a 0-byte file, so each
+    # attempt waits for the device and lets the screen settle first.
+    sleep 2
+    adb wait-for-device >/dev/null 2>&1 || true
     adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
     if [ -s "$OUT/$name.png" ]; then
       echo "captured $name at $(adb shell wm size | sed 's/.*: //')"
