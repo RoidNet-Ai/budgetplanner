@@ -128,6 +128,12 @@ def shot(W, H, headline, sub, screen, lang, idx):
 # were composed from phone captures and showed a phone layout inside a tablet
 # frame, which is exactly what the review refused.
 CAPTURES = os.environ.get("TABLET_CAPTURES", "build/tablet-shots")
+
+# The emulator's own navigation bar is not part of this app. policy_control
+# immersive is ignored on API 34, so the strip is measured out of the capture:
+# 48dp of system bar at each width's density, which is 72 px at 240dpi and
+# 86 px at 288dpi.
+SYSTEM_BAR = {"seven": 72, "ten": 86}
 SLUGS = ["today", "budget", "goals", "report", "invoices", "calculator",
          "paydays", "debts"]
 
@@ -140,7 +146,11 @@ def tablet_frame(lang, name, inch):
     path = f"{root}/{width}_{lang}_{idx + 1:02d}_{SLUGS[idx]}.png"
     if not os.path.exists(path):
         raise SystemExit(f"missing capture: {path}")
-    return M.load(path)
+    im = M.load(path)
+    bar = SYSTEM_BAR[width]
+    if im.height > bar * 4:
+        im = im.crop((0, 0, im.width, im.height - bar))
+    return im
 
 
 def main():
