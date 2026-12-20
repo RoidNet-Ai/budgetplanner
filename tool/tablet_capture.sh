@@ -188,18 +188,26 @@ expect_screen() {
 screen() { # name locale size
   local name="$1" loc="$2" size="$3"
   case "$name" in
-    today)    launch; shot "${size}_${loc}_01_today" ;;
-    budget)   launch; tap_retry "$T_BUDGET" && shot "${size}_${loc}_02_budget" ;;
-    goals)    launch; tap_retry "$T_GOALS" && scroll_end && shot "${size}_${loc}_03_goals" ;;
-    report)   launch; tap_retry "$T_REPORTS" && shot "${size}_${loc}_04_report" ;;
-    invoices) launch; tap_retry "$T_EXPENSES" && scroll_end && shot "${size}_${loc}_05_invoices" ;;
+    today)    launch && expect_screen "$M_TODAY" today &&
+              shot "${size}_${loc}_01_today" ;;
+    budget)   launch; tap_retry "$T_BUDGET" && expect_screen "$M_BUDGET" budget &&
+              shot "${size}_${loc}_02_budget" ;;
+    goals)    launch; tap_retry "$T_GOALS" && scroll_end &&
+              expect_screen "$M_GOALS" goals && shot "${size}_${loc}_03_goals" ;;
+    report)   launch; tap_retry "$T_REPORTS" && expect_screen "$M_REPORT" report &&
+              shot "${size}_${loc}_04_report" ;;
+    invoices) launch; tap_retry "$T_EXPENSES" && scroll_end &&
+              expect_screen "$M_EXPENSES" invoices &&
+              shot "${size}_${loc}_05_invoices" ;;
     # The 50/30/20 calculator is a learning tool with empty space under its
     # inputs at any width; the bills list is the app in use and fills the screen.
     bills)    launch; tap_retry "$T_BILLS" && scroll_end &&
               expect_screen "$T_BILLS_MARK" 06_bills &&
               shot "${size}_${loc}_06_bills" ;;
-    paydays)  launch; tap_retry "$T_PAYDAYS" && shot "${size}_${loc}_07_paydays" ;;
-    debts)    launch; tap_retry "$T_DEBTS" && scroll_end && shot "${size}_${loc}_08_debts" ;;
+    paydays)  launch; tap_retry "$T_PAYDAYS" && expect_screen "$M_PAYDAYS" paydays &&
+              shot "${size}_${loc}_07_paydays" ;;
+    debts)    launch; tap_retry "$T_DEBTS" && scroll_end &&
+              expect_screen "$M_DEBTS" debts && shot "${size}_${loc}_08_debts" ;;
     # The ninth screen exists so a set can be eight frames when one screen will
     # not come back: a different real screen in the slot, captioned for what it
     # is, rather than seven frames and a paragraph of explanation.
@@ -234,11 +242,17 @@ for loc in ${LOCALE:-en ar}; do
     T_REPORTS='تقرير الشهر'; T_BILLS='الفواتير'; T_PAYDAYS='الرواتب القادمة'
     T_DEBTS='الديون'; T_BILLS_MARK='إجمالي المدفوع'
     T_LESSONS='دروس'; T_LESSONS_MARK='دروس المال'
+    M_TODAY='الآمن للإنفاق'; M_BUDGET='المخطط'; M_GOALS='أهداف الادخار'
+    M_REPORT='تقرير الشهر'; M_EXPENSES='مصاريفك'; M_PAYDAYS='الرواتب القادمة'
+    M_DEBTS='ديون بفوائد'
   else
     T_TODAY='Today'; T_BUDGET='Budget'; T_EXPENSES='Your expenses'; T_GOALS='Savings goals'
     T_REPORTS='Month report'; T_BILLS='Bills'; T_PAYDAYS='Next paydays'
     T_DEBTS='Debts'; T_BILLS_MARK='Total paid'
     T_LESSONS='Lessons'; T_LESSONS_MARK='Money lessons'
+    M_TODAY='Safe to spend'; M_BUDGET='Planned'; M_GOALS='Savings goals'
+    M_REPORT='Month report'; M_EXPENSES='Your expenses'; M_PAYDAYS='Next paydays'
+    M_DEBTS='Debts with interest'
   fi
   # Each language is its own build (the locale is a dart-define), so the data
   # has to be wiped between them or the first language keeps the seed.
