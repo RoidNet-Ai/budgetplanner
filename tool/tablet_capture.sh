@@ -19,7 +19,24 @@ PKG=com.roidnet.budgetplanner
 OUT=${OUT:-build/tablet-shots}
 mkdir -p "$OUT"
 
-shot() { adb exec-out screencap -p > "$OUT/$1.png"; echo "captured $1 at $(adb shell wm size | sed 's/.*: //')"; }
+# A capture that comes back empty is not a frame: the last shot of the English
+# job landed as a 0-byte file on three runs in a row. One retry, then a loud
+# failure, so a broken set never reaches the renderer looking like a set.
+shot() {
+  local name="$1" try=0
+  while [ $try -lt 2 ]; do
+    adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
+    if [ -s "$OUT/$name.png" ]; then
+      echo "captured $name at $(adb shell wm size | sed 's/.*: //')"
+      return 0
+    fi
+    try=$((try + 1))
+    echo "empty capture for $name (try $try); retrying"
+    sleep 3
+  done
+  echo "FAILED to capture $name"
+  return 1
+}
 
 # Centre of the first node whose text or content description matches $1.
 find_node() {
