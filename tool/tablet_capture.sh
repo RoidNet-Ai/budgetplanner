@@ -507,6 +507,9 @@ screen() { # name locale size
     # The first lesson page is a title and two lines, and the rest of the page is
     # empty - the blank-area defect again. Two taps in, the same lesson shows its
     # three steps, which fills the page with what the app actually teaches.
+    # The 50/30/20 calculator: no tier, no price, a real screen of the app.
+    calculator) launch; tap_retry "$T_CALC" && expect_screen "$M_CALC" calculator &&
+              shot "${size}_${loc}_05_calc" ;;
     # Settings is a real screen with no gate and no price on it: it holds the
     # language, the currency and the backup row.
     settings) launch; tap_retry "$T_SETTINGS" && expect_screen "$M_SETTINGS" settings &&
@@ -584,6 +587,7 @@ for loc in ${LOCALE:-en ar}; do
     M_TODAY='آمن للإنفاق'; M_BUDGET='سجّل مصروفًا'; M_GOALS='أهداف الادخار'
     M_REPORT='تقرير الشهر'; M_EXPENSES='مصاريفك'; M_PAYDAYS='الرواتب القادمة'
     M_DEBTS='ديون بفوائد'; T_SETTINGS='^الإعدادات'; M_SETTINGS='الإعدادات'
+    T_CALC='^الحاسبة'; M_CALC='50'
   else
     T_TODAY='^Today'; T_BUDGET='^Budget'; T_EXPENSES='^Your expenses'
     T_GOALS='^Savings goals'; T_REPORTS='^Month report'; T_BILLS='^Bills'
@@ -598,6 +602,7 @@ for loc in ${LOCALE:-en ar}; do
     M_TODAY='Safe to spend'; M_BUDGET='Record spending'; M_GOALS='Savings goals'
     M_REPORT='Month report'; M_EXPENSES='Your expenses'; M_PAYDAYS='Next paydays'
     M_DEBTS='Debts with interest'; T_SETTINGS='^Settings'; M_SETTINGS='Settings'
+    T_CALC='^Calculator'; M_CALC='50'
   fi
   # Each language is its own build (the locale is a dart-define), so the data
   # has to be wiped between them or the first language keeps the seed.
