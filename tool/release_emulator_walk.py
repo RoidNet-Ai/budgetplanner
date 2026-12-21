@@ -342,7 +342,7 @@ def main():
 
     # One free savings goal.
     tap_text_scroll("Savings goals", "goals-open")
-    expect("One goal is free", "goals-intro")
+    expect("One goal is open to you", "goals-intro")
     shot("09-goals-empty")
     tap_text_scroll("Add a goal", "goal-add-open")
     expect("Add a goal", "goal-dialog")
