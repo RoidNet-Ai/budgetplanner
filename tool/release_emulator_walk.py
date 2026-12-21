@@ -155,8 +155,13 @@ def tap_exact_scroll(text, step, tries=16):
     """
     for direction in ("up", "down"):
         for _ in range(tries):
-            for n in nodes():
-                if n["text"].strip() == text:
+            for _dump in range(3):
+                exact = [n for n in nodes() if n["text"].strip() == text]
+                if exact:
+                    break
+                time.sleep(1)
+            for n in exact:
+                if True:
                     tap(n["cx"], n["cy"])
                     print(f"ok {step}: tapped exact '{text}'", flush=True)
                     return
@@ -421,7 +426,7 @@ def main():
         if find("Bills", timeout=3):
             break
         swipe_down()
-    tap_exact_scroll("Bills", "bills-open-en")
+    tap_text_scroll("Bills", "bills-open-en")
     expect("Monthly bills", "bills-title-en")
     shot("12b-bills-en")
     bills_texts = texts()
