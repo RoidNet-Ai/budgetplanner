@@ -507,7 +507,15 @@ screen() { # name locale size
     # The budget page is proved by the Today page being gone, not by a word the
     # bar above it also carries: a marker that the previous screen can satisfy
     # is not a check, and this one let Today through as budget twice.
-    budget)   launch; tap_rail "$T_BUDGET" || return 1
+    budget)   launch
+              local tries=0
+              while [ "$tries" -lt 3 ]; do
+                tap_rail "$T_BUDGET" || return 1
+                sleep 3
+                ui_has "$M_TODAY" || break
+                echo "budget: still on Today after the rail tap (try $((tries + 1)))"
+                tries=$((tries + 1))
+              done
               if ui_has "$M_TODAY"; then echo "WRONG SCREEN for budget (still Today)"; return 1; fi
               shot "${size}_${loc}_02_budget" ;;
     # The screen is checked before the list is scrolled, not after: the marker
