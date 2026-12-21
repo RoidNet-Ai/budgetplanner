@@ -9,6 +9,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../config/app_config.dart';
 
+/// One platform lookup for the life of the process: a future made inside
+/// build() starts again on every rebuild, so the widget behind it drops back to
+/// waiting on a theme change, a rotation or a keyboard opening.
+final Future<PackageInfo> _roidnetPackageInfo = PackageInfo.fromPlatform();
+
+
 const Map<String, Map<String, String>> _roidnetStrings = {
   'en': {
     'rate': 'Rate the app',
@@ -175,7 +181,7 @@ class RoidnetSettingsSection extends StatelessWidget {
           leading: const Icon(Icons.info_outline),
           title: Text(t('dev')),
           subtitle: FutureBuilder<PackageInfo>(
-            future: PackageInfo.fromPlatform(),
+            future: _roidnetPackageInfo,
             builder: (c, snap) =>
                 Text('${t('version')}: ${snap.data?.version ?? ''}'),
           ),
