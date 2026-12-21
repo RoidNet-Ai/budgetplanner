@@ -101,10 +101,12 @@ except Exception:
 pat = re.compile(sys.argv[1])
 side = sys.argv[2]
 w = 0
+h = 0
 for node in root.iter('node'):
     m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
     if m:
         w = max(w, int(m.group(3)))
+        h = max(h, int(m.group(4)))
 if not w:
     sys.exit(0)
 for node in root.iter('node'):
@@ -115,7 +117,11 @@ for node in root.iter('node'):
     x1, y1, x2, y2 = (int(m.group(i)) for i in range(1, 5))
     cx = (x1 + x2) // 2
     in_rail = cx < w * 0.14 if side == 'left' else cx > w * 0.86
-    if in_rail:
+    # Below the app bar: the bar's own title is left-aligned in English, so
+    # "Budget Planner" sits inside the rail's column and the tap landed on the
+    # title a third time. The rail's first destination starts under the bar.
+    below_bar = h and ((y1 + y2) // 2) > h * 0.09
+    if in_rail and below_bar:
         print(cx, (y1 + y2) // 2)
         break
 PYRAIL
