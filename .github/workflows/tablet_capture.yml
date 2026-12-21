@@ -25,7 +25,7 @@ on:
     inputs:
       screens:
         description: 'Comma-separated screens to shoot'
-        default: 'calculator,goals'
+        default: 'budget,calculator,goals'
   # Dispatch by path 404s for a workflow that only exists on a branch, so the
   # lane also starts on a push that touches its own two files. Nothing else
   # reaches it.
@@ -88,7 +88,7 @@ jobs:
         env:
           LOCALE: ${{ matrix.locale }}
           SIZE: ${{ matrix.size }}
-          SCREENS: ${{ inputs.screens || 'calculator,goals' }}
+          SCREENS: ${{ inputs.screens || 'budget,calculator,goals' }}
         with:
           api-level: 34
           target: default
