@@ -22,6 +22,18 @@ mkdir -p "$OUT"
 # A capture that comes back empty is not a frame: the last shot of the English
 # job landed as a 0-byte file on three runs in a row. One retry, then a loud
 # failure, so a broken set never reaches the renderer looking like a set.
+# The system bars are measured, not guessed: the app draws edge to edge, so a
+# capture carries the status bar and the navigation bar, and the renderer needs
+# the rows to drop. dumpsys reports each bar's own frame, so every frame ships
+# with the two numbers that belong to it instead of a colour heuristic that
+# leaves the clock in the picture.
+record_insets() { # name
+  adb shell dumpsys window 2>/dev/null \
+    | grep -E 'ITYPE_STATUS_BAR|ITYPE_NAVIGATION_BAR' | head -6 \
+    > "$OUT/$1.insets" || true
+  echo "insets $(tr -d '\r' < "$OUT/$1.insets" | tr '\n' ' ' | cut -c1-160)"
+}
+
 shot() {
   local name="$1" try=0
   while [ $try -lt 2 ]; do
@@ -33,6 +45,7 @@ shot() {
     adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
     if [ -s "$OUT/$name.png" ]; then
       echo "captured $name at $(adb shell wm size | sed 's/.*: //')"
+      record_insets "$name"
       return 0
     fi
     try=$((try + 1))

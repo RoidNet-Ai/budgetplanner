@@ -23,6 +23,7 @@ and the bills list take their slots.
     python3 store/make_tablet_images.py
 """
 import glob
+import re
 import os
 import sys
 
@@ -243,6 +244,36 @@ def nav_bar_height(im):
     return h - 1 - y
 
 
+def measured_insets(path, im):
+    """Rows to drop, read from the device's own report for that capture.
+
+    Every capture ships a sidecar written by tool/tablet_capture.sh with the
+    status bar's frame and the navigation bar's frame as the device reported
+    them at the moment of the shot. A frame that carries the emulator's clock or
+    its navigation buttons is not a screenshot of this app, and a colour guess
+    that leaves the clock in is the defect this replaces. None means the sidecar
+    is absent and the caller falls back.
+    """
+    side = path + ".insets"
+    if not os.path.exists(side):
+        return None
+    text = open(side, encoding="utf-8", errors="replace").read()
+    top = None
+    bottom = None
+    for line in text.splitlines():
+        m = re.search(r"frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]", line)
+        if not m:
+            continue
+        y1, y2 = int(m.group(2)), int(m.group(4))
+        if "STATUS_BAR" in line and top is None:
+            top = y2
+        elif "NAVIGATION_BAR" in line and bottom is None and y1 > im.height // 2:
+            bottom = im.height - y1
+    if top is None and bottom is None:
+        return None
+    return (top or 0, bottom or 0)
+
+
 def tablet_frame(lang, number, slug, inch):
     """The capture, shot at that tablet's own width, with the system bars off."""
     width = "seven" if inch == 7 else "ten"
@@ -255,8 +286,14 @@ def tablet_frame(lang, number, slug, inch):
         print(f"missing capture, frame skipped: {path}")
         return None
     im = M.load(path)
-    nav = nav_bar_height(im)
-    top = top_crop(im, width)
+    measured = measured_insets(path, im)
+    if measured is not None:
+        top, nav = measured
+        print(f"insets {os.path.basename(path)}: top {top} bottom {nav}")
+    else:
+        nav = nav_bar_height(im)
+        top = top_crop(im, width)
+        print(f"guessed {os.path.basename(path)}: top {top} bottom {nav}")
     return im.crop((0, top, im.width, im.height - nav))
 
 
