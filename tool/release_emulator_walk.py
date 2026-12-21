@@ -549,6 +549,12 @@ def main():
         if find("Start again", timeout=3):
             break
         swipe_up()
+    else:
+        # Overshot to the bottom of Settings: walk back up.
+        for _ in range(6):
+            if find("Start again", timeout=3):
+                break
+            swipe_down()
     expect("Start again", "settings-reset-title")
     shot("15d-settings-reset")
     tap_text_scroll("Clear this period", "reset-period-open")
