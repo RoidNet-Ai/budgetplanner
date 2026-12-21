@@ -713,7 +713,7 @@ for loc in ${LOCALE:-en ar}; do
     M_TODAY='آمن للإنفاق'; M_BUDGET='سجّل مصروفًا'; M_GOALS='أهداف الادخار'
     M_REPORT='تقرير الشهر'; M_EXPENSES='مصاريفك'; M_PAYDAYS='الرواتب القادمة'
     M_DEBTS='ديون بفوائد'; T_SETTINGS='^الإعدادات'; M_SETTINGS='الإعدادات'
-    T_CALC='^الحاسبة'; M_CALC='50'
+    T_CALC='50/30/20'; M_CALC='30'
   else
     T_TODAY='^Today'; T_BUDGET='^Budget'; T_EXPENSES='^Your expenses'
     T_GOALS='^Savings goals'; T_REPORTS='^Month report'; T_BILLS='^Bills'
@@ -728,7 +728,7 @@ for loc in ${LOCALE:-en ar}; do
     M_TODAY='Safe to spend'; M_BUDGET='Budget'; M_GOALS='Savings goals'
     M_REPORT='Month report'; M_EXPENSES='Your expenses'; M_PAYDAYS='Next paydays'
     M_DEBTS='Debts with interest'; T_SETTINGS='^Settings'; M_SETTINGS='Settings'
-    T_CALC='^Calculator'; M_CALC='50'
+    T_CALC='50/30/20'; M_CALC='30'
   fi
   # Each language is its own build (the locale is a dart-define), so the data
   # has to be wiped between them or the first language keeps the seed.
