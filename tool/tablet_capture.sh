@@ -226,13 +226,24 @@ open('/tmp/prefs2.xml', 'w', encoding='utf-8').write(s)
 print('FIXTURES bills', len(bills), 'debts', len(debts), 'locale', loc)
 PYFIX
     then
+      # cp, not a shell redirect: adb joins its arguments into one string and
+      # the device shell then owns the ">", which runs as the shell user and
+      # cannot write the app's private directory - the write failed silently
+      # while the patch reported success. cp runs inside run-as, as the app.
       adb push /tmp/prefs2.xml /data/local/tmp/p2.xml >/dev/null 2>&1 || true
-      adb shell run-as "$PKG" sh -c "cat /data/local/tmp/p2.xml > shared_prefs/$f" >/dev/null 2>&1 || true
+      adb shell run-as "$PKG" cp /data/local/tmp/p2.xml "shared_prefs/$f" >/dev/null 2>&1 || true
       # Read back what the device holds now: a patch that says it wrote is not
-      # a patch the app will read.
-      echo "FIXTURES readback: $(adb shell run-as "$PKG" cat "shared_prefs/$f" 2>/dev/null | tr -d '\r' | grep -o 'flutter\.bills">.\{0,60\}' | head -1)"
-      echo "FIXTURES written on attempt $attempt"
-      return 0
+      # a patch the app will read. The two new ids are the proof.
+      local back parking carloan
+      back=$(adb shell run-as "$PKG" cat "shared_prefs/$f" 2>/dev/null | tr -d '\r')
+      parking=$(printf '%s' "$back" | grep -c 'parking')
+      carloan=$(printf '%s' "$back" | grep -c 'car-loan')
+      echo "FIXTURES readback: parking=$parking car-loan=$carloan"
+      if [ "$parking" -ge 1 ] && [ "$carloan" -ge 1 ]; then
+        echo "FIXTURES written on attempt $attempt"
+        return 0
+      fi
+      echo "FIXTURES did not land on attempt $attempt; trying again"
     fi
     echo "FIXTURES: patch failed on attempt $attempt; prefs head: $(head -c 200 /tmp/prefs.xml 2>/dev/null | tr -d '\n')"
   done
