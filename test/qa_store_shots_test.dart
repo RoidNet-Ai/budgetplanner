@@ -47,7 +47,9 @@ void main() {
       return;
     }
     final locale = Platform.environment['QA_LOCALE'] ?? 'ar';
-    final outDir = Platform.environment['QA_OUT'] ?? '/downloads';
+    // Default under build/, not /downloads: /downloads is a scratch mount that
+    // gets cleared, and a run with no QA_OUT should do the harmless thing.
+    final outDir = Platform.environment['QA_OUT'] ?? 'build/store_shots';
     Directory(outDir).createSync(recursive: true);
     const noto = '/usr/share/fonts/truetype/noto';
     await _font('Roboto', [
