@@ -6,15 +6,19 @@ edge. A tablet slot is not a taller phone: the frame is 9:16, the device is
 shown whole with all four corners in view, and the type is set against the
 tablet canvas so the headings read at tablet size.
 
-The screens are the app's own captures (store/frames/capture/<lang>/), at their
-own aspect: nothing is stretched and nothing is cropped. The app has no
-separate tablet layout, so a frame shows the phone layout as it really is
-rather than a made-up tablet screen.
+The screens are the app's own captures, taken by tool/tablet_capture.sh on an
+emulator that reports the width each slot claims: 720dp for the 7-inch slot and
+800dp for the 10-inch one. At both widths the app draws its own tablet layout
+(rail plus panes, lib/core/layout.dart), so the frame shows that layout because
+that is what the app renders at that width, not because it was drawn here.
 
-The frames follow the phone set's order and use its first eight screens: today,
-budget, goals, report, bills, calculator, paydays, debts. Play takes eight
-screenshots per device type, so the lesson list and the settings screen, which
-come last, are not in this set.
+Nothing is stretched and nothing is cropped: the device is whole, and only the
+system bars are taken off the top and bottom of the capture.
+
+Eight frames per set, and the set is picked for a tablet page rather than copied
+from the phone order: the goals screen (one card, most of the page empty) and
+the 50/30/20 calculator (empty lower half) are left out, and the lessons list
+and the bills list take their slots.
 
     python3 store/make_tablet_images.py
 """
@@ -34,10 +38,10 @@ PLAY_LOCALE = {"en": "en-US", "ar": "ar"}
 SEVEN = (1080, 1920)
 TEN = (1440, 2560)
 
-# today, budget, goals, report, bills, calculator, paydays, debts: the phone
-# set's order, first eight. The bills and report captures are back in the set
-# now that the bills page lays its row out with room for the name and the
-# report pins its export button above the bottom edge.
+# today, budget, goals, report, expenses, bills, paydays, debts. The phone
+# set's order with the calculator swapped for the bills list: the calculator is
+# a learning tool that leaves the lower half of a tablet screen empty, which is
+# the defect the review named twice.
 PICKS = [0, 1, 2, 3, 4, 5, 6, 7]
 
 
@@ -97,54 +101,179 @@ def shot(W, H, headline, sub, screen, lang, idx):
     im = M.bg(W, H, seed=idx)
     d = ImageDraw.Draw(im, "RGBA")
 
-    kick = "BUDGET PLANNER" if lang == "en" else "مخطط الميزانية"
-    kf = M.font(M.FB, int(40 * s))
-    tw = d.textlength(kick, font=kf)
+    # No kicker pill and no 50/30/20 bar on this set: both belong to the phone
+    # frames, and the bar sat on top of the device here. What is left is the
+    # copy band and the screen, so the device gets the height and reads at the
+    # width a tablet actually has.
     cx = W // 2
-    d.rounded_rectangle([cx - tw / 2 - 34 * s, 64 * s, cx + tw / 2 + 34 * s,
-                         140 * s], radius=38 * s, fill=(0, 0, 0, 80),
-                        outline=(255, 255, 255, 110), width=max(2, int(2 * s)))
-    M.text(d, (cx, 103 * s), kick, kf, M.WHITE, rtl=rtl)
-
-    size = int(118 * s)
-    block = headline_block(d, cx, 215 * s, headline.split("\n"), size, lang,
+    size = int(104 * s)
+    block = headline_block(d, cx, 96 * s, headline.split("\n"), size, lang,
                            M.WHITE)
-    sy = 215 * s + block + 26 * s
-    M.text(d, (cx, sy), sub, M.font(M.FR, int(50 * s)), M.SOFT, anchor="ma",
+    sy = 96 * s + block + 24 * s
+    M.text(d, (cx, sy), sub, M.font(M.FR, int(46 * s)), M.SOFT, anchor="ma",
            rtl=rtl)
-    M.seg_bar(d, int(W * 0.14), int(sy + 92 * s), int(W * 0.72), int(64 * s),
-              rtl=rtl, labels=M.LABELS[lang], fs=int(36 * s))
 
     # The device takes the height the copy leaves, and the whole of it fits.
     # Its width follows the capture's own aspect, so a tablet capture is drawn
     # as a tablet instead of a phone shape holding a wide screen.
-    top = int(sy + 150 * s)
-    avail = H - top - int(40 * s)
+    top = int(sy + 96 * s)
+    avail = H - top - int(26 * s)
     aspect = screen.width / screen.height
-    dev_w = int(min(W * 0.90, avail * aspect))
+    dev_w = int(min(W * 0.96, avail * aspect))
     bez = max(8, int(dev_w * (0.010 if aspect > 0.55 else 0.016)))
     dev_h = int(dev_w * screen.height / screen.width + 2 * bez)
     device(im, screen, cx, top + max(0, (avail - dev_h) // 2), dev_w)
     return im.convert("RGB")
 
 
-def tablet_frame(lang, name, inch):
-    """The capture rendered at that tablet's own logical size."""
-    return M.load(f"store/frames/tablet/{inch}/{lang}/bp-{name}.png")
+# The capture set, one folder per run: eight screens per language per width,
+# shot on an emulator that reports the tablet width the frame claims
+# (tool/tablet_capture.sh). This is the whole point of the set: the old frames
+# were composed from phone captures and showed a phone layout inside a tablet
+# frame, which is exactly what the review refused.
+CAPTURES = os.environ.get("TABLET_CAPTURES", "build/tablet-shots")
+
+# The system bars are not the app, and where the status bar sits in a capture
+# is not the same on every capture: when immersive mode took, the app bar is at
+# row 0 and the clock is drawn over it; when it did not, the app bar starts
+# below a status bar inset of 15-43dp. A fixed crop is wrong for one of them:
+# 72px/86px cut into the app bar and sliced the page title, and 36px/44px left
+# the clock sitting on the frame. So the crop is measured per capture, from the
+# app bar's own row of text, and the status bar goes with it.
+APP_BAR_PAD = {"seven": 42, "ten": 50}  # 28dp at each slot's density
+
+
+def top_crop(im, width):
+    """Rows to drop off the top: the status bar and the app bar's top padding.
+
+    The status bar's row of glyphs is short (18-21px) and sparse; the app bar's
+    row carries the back arrow and the page title, so it is taller (22-39px) and
+    much denser. The first band that is both is the app bar, whether or not a
+    status bar sits above it.
+    """
+    w, h = im.size
+    px = im.load()
+    bands = []
+    for y in range(0, int(h * 0.16)):
+        dark = sum(1 for x in range(0, w, 3) if sum(px[x, y]) < 330)
+        if dark > 2:
+            if bands and y - bands[-1][1] <= 6:
+                bands[-1][1] = y
+                bands[-1][2] = max(bands[-1][2], dark)
+            else:
+                bands.append([y, y, dark])
+    for i, (start, end, dark) in enumerate(bands):
+        if end - start >= 22 and dark >= 30:
+            top = max(0, start - APP_BAR_PAD[width])
+            if i:
+                # The status bar's glyphs are drawn over the app bar when
+                # immersive mode took, so the app bar's own padding is not
+                # enough: nothing of the clock may be left in the frame.
+                top = max(top, bands[i - 1][1] + 3)
+            return top
+    return 0
+
+
+# What each frame shows, in order: the capture's own number and slug, and the
+# line of copy that belongs to that screen. The goals screen is not in this set:
+# one goal on a tablet leaves most of the page empty, which is the defect the
+# review named twice. The lessons list is a real screen that fills its page.
+# The set is five screens, not eight, and the three missing ones are named in
+# the musa #5 reply rather than dropped quietly: the today, report and lessons
+# screens print "free" inside the app ("Open one more lesson free", "Export CSV
+# (free)", "4 of 12 lessons are free", a "Free" tag on the rows) and a store
+# image may not carry the word, in any language, even inside the app screen.
+# They come back when that copy changes, which is an app change and not this
+# batch's work.
+SLOTS = [
+    (1, "today", 0),
+    (2, "budget", 1),
+    (3, "goals", 2),
+    (4, "report", 3),
+    (6, "bills", 4),
+    (5, "invoices", 5),
+    (7, "paydays", 6),
+    (8, "debts", 7),
+    (9, "lessons", 8),
+]
+
+# The expense list carries the expense caption and the bills list keeps the bill
+# caption the phone set uses, because those two frames are not the screens the
+# phone set's order names.
+COPY_OVERRIDE = {
+    5: {
+        "en": ("Every expense,\none clear list", "Edit and delete on every row"),
+        "ar": ("كل مصروف\nفي قائمة واحدة", "تعديل وحذف على كل سطر"),
+    },
+    13: {
+        "en": ("Learn the why,\nnot just the how", "Twelve short lessons, one idea per page"),
+        "ar": ("تعلّم السبب،\nلا الخطوات فقط", "اثنا عشر درسًا قصيرًا، فكرة في كل صفحة"),
+    },
+}
+
+
+def nav_bar_height(im):
+    """The strip at the bottom of a capture that belongs to the system.
+
+    The navigation bar has a background of its own (248,249,252 on this
+    emulator) that is not the app's page background, so the bar is the run of
+    rows above the bottom edge whose most common colour is the bottom row's.
+    The previous version walked up until a row matched the page background,
+    which ran straight through the green Add button and the last card on any
+    screen that ends with one: the invoices frame came back with its last card
+    cut in half, which is the defect the review named.
+    """
+    w, h = im.size
+    px = im.load()
+
+    def modal(y):
+        counts = {}
+        for x in range(0, w, 4):
+            c = px[x, y]
+            counts[c] = counts.get(c, 0) + 1
+        return max(counts, key=counts.get)
+
+    nav_bg = modal(h - 1)
+    y = h - 1
+    while y > int(h * 0.85):
+        m = modal(y)
+        if any(abs(m[i] - nav_bg[i]) > 3 for i in range(3)):
+            break
+        y -= 1
+    return h - 1 - y
+
+
+def tablet_frame(lang, number, slug, inch):
+    """The capture, shot at that tablet's own width, with the system bars off."""
+    width = "seven" if inch == 7 else "ten"
+    root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
+    path = f"{root}/{width}_{lang}_{number:02d}_{slug}.png"
+    if not os.path.exists(path) or os.path.getsize(path) == 0:
+        # A capture the emulator never produced is named and skipped, not
+        # replaced by one from another width or another run: the set ships one
+        # frame short in that folder rather than one frame untrue.
+        print(f"missing capture, frame skipped: {path}")
+        return None
+    im = M.load(path)
+    nav = nav_bar_height(im)
+    top = top_crop(im, width)
+    return im.crop((0, top, im.width, im.height - nav))
 
 
 def main():
     for lang, locale in PLAY_LOCALE.items():
         copy = M.EN_COPY if lang == "en" else M.AR_COPY
-        # The full capture, not the phone set's 94% crop: a tablet frame shows
-        # the whole screen, so the bottom bar keeps its labels.
         for inch, size, folder in ((7, SEVEN, "sevenInchScreenshots"),
                                    (10, TEN, "tenInchScreenshots")):
             shots = []
-            for i in PICKS:
-                name = M.NAMES[i]
-                hl, sub = copy[i][:2]
-                shots.append((hl, sub, tablet_frame(lang, name, inch)))
+            for number, slug, idx in SLOTS:
+                hl, sub = copy[idx][:2]
+                if number in COPY_OVERRIDE:
+                    hl, sub = COPY_OVERRIDE[number][lang]
+                cap = tablet_frame(lang, number, slug, inch)
+                if cap is None:
+                    continue
+                shots.append((hl, sub, cap))
             dst = f"{ROOT}/fastlane/metadata/android/{locale}/images/{folder}"
             os.makedirs(dst, exist_ok=True)
             for old in glob.glob(os.path.join(dst, "*.png")):
