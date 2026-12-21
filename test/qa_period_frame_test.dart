@@ -9,10 +9,6 @@
 // overflow on a small phone.
 import 'dart:io';
 
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:budgetplanner/core/paydays.dart';
 import 'package:budgetplanner/core/period.dart';
 import 'package:budgetplanner/core/store.dart';
@@ -20,6 +16,11 @@ import 'package:budgetplanner/core/strings.dart';
 import 'package:budgetplanner/features/paydays_page.dart';
 import 'package:budgetplanner/features/period_tab.dart';
 import 'package:budgetplanner/features/planner_tab.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/qa_fonts.dart';
 
 // A fixed clock, not DateTime.now(): the frames carry dates, so a golden
 // recorded from the real clock is a picture of the day it was recorded and
@@ -30,41 +31,12 @@ import 'package:budgetplanner/features/planner_tab.dart';
 // frames change for a reason that looks like a bug.
 final _today = DateTime(2026, 12, 20, 12);
 
-Future<void> _font(String family, List<String> paths) async {
-  final loader = FontLoader(family);
-  for (final path in paths) {
-    if (!File(path).existsSync()) continue;
-    loader.addFont(
-      Future.value(ByteData.sublistView(File(path).readAsBytesSync())),
-    );
-  }
-  await loader.load();
-}
-
 void main() {
-  const noto = '/usr/share/fonts/truetype/noto';
-
   testWidgets(
     'pay period frames',
     skip: Platform.environment['QA_SHOTS'] == null,
     (tester) async {
-      // Arabic coverage first, then a Latin font in the same family so digits
-      // and punctuation are not left to a fallback that may not carry them.
-      await _font('Roboto', [
-        '$noto/NotoSansArabic-Regular.ttf',
-        '$noto/NotoSansArabic-Bold.ttf',
-      ]);
-      // One face per family: the engine picks a single face for a style, so
-      // Latin letters and punctuation such as the parenthesis need a family of
-      // their own, named as a fallback in the theme below. Without this the
-      // frame draws tofu boxes where the app on a device draws brackets.
-      await _font('LatinFallback', [
-        '$noto/NotoSans-Regular.ttf',
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-      ]);
-      await _font('MaterialIcons', [
-        '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-      ]);
+      await loadQaFonts();
 
       SharedPreferences.setMockInitialValues({'locale': 'ar', 'payday': 25});
       final store = await Store.open();
@@ -220,22 +192,7 @@ void main() {
     'calculator frame in Arabic',
     skip: Platform.environment['QA_SHOTS'] == null,
     (tester) async {
-      const noto = '/usr/share/fonts/truetype/noto';
-      await _font('Roboto', [
-        '$noto/NotoSansArabic-Regular.ttf',
-        '$noto/NotoSansArabic-Bold.ttf',
-      ]);
-      // One face per family: the engine picks a single face for a style, so
-      // Latin letters and punctuation such as the parenthesis need a family of
-      // their own, named as a fallback in the theme below. Without this the
-      // frame draws tofu boxes where the app on a device draws brackets.
-      await _font('LatinFallback', [
-        '$noto/NotoSans-Regular.ttf',
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-      ]);
-      await _font('MaterialIcons', [
-        '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-      ]);
+      await loadQaFonts();
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
@@ -263,18 +220,7 @@ void main() {
     'next paydays frame',
     skip: Platform.environment['QA_SHOTS'] == null,
     (tester) async {
-      const noto = '/usr/share/fonts/truetype/noto';
-      await _font('Roboto', [
-        '$noto/NotoSansArabic-Regular.ttf',
-        '$noto/NotoSansArabic-Bold.ttf',
-      ]);
-      await _font('LatinFallback', [
-        '$noto/NotoSans-Regular.ttf',
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-      ]);
-      await _font('MaterialIcons', [
-        '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-      ]);
+      await loadQaFonts();
       SharedPreferences.setMockInitialValues({'locale': 'ar', 'payday': 25});
       final store = await Store.open();
       await store.setPaySchedule(

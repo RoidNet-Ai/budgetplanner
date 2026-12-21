@@ -10,44 +10,18 @@
 // list because a row that fits at 390 can overflow on a small phone.
 import 'dart:io';
 
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:budgetplanner/core/billing.dart';
 import 'package:budgetplanner/core/store.dart';
-import 'package:budgetplanner/core/strings.dart';
 import 'package:budgetplanner/features/home_page.dart';
 import 'package:budgetplanner/features/learn_tab.dart';
 import 'package:budgetplanner/main.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-Future<void> _font(String family, List<String> paths) async {
-  final loader = FontLoader(family);
-  for (final path in paths) {
-    if (!File(path).existsSync()) continue;
-    loader.addFont(
-      Future.value(ByteData.sublistView(File(path).readAsBytesSync())),
-    );
-  }
-  await loader.load();
-}
+import 'support/qa_fonts.dart';
 
-Future<void> _loadFonts() async {
-  const noto = '/usr/share/fonts/truetype/noto';
-  // Arabic coverage first, then a Latin font in the same family so digits and
-  // punctuation are not left to a fallback that may not carry them.
-  await _font('Roboto', [
-    '$noto/NotoSansArabic-Regular.ttf',
-    '$noto/NotoSansArabic-Bold.ttf',
-  ]);
-  await _font('LatinFallback', [
-    '$noto/NotoSans-Regular.ttf',
-    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-  ]);
-  await _font('MaterialIcons', [
-    '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-  ]);
-}
+Future<void> _loadFonts() => loadQaFonts();
 
 ThemeData _theme() => ThemeData(
   useMaterial3: true,

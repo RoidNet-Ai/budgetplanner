@@ -1,25 +1,24 @@
-# This screenshot harness cannot run off the machine that wrote it
+# QA frame harness
 
-These harness files read their fonts by absolute path:
+The three QA frame tests generate screenshots with fixed fonts. They do not use a host font fallback.
 
-- `test/qa_learn_frame_test.dart`
-- `test/qa_period_frame_test.dart`
-- `test/qa_rtl_frames_test.dart`
-- `test/qa_store_shots_test.dart`
+`test/support/qa_fonts.dart` loads Material Icons from the Flutter SDK and asks `tool/merge_qa_fonts.py` to build regular and bold Roboto faces from the Flutter SDK's Roboto plus Noto Naskh Arabic and Noto Sans Devanagari. The generated faces live under `build/qa_fonts/` and are not committed. The helper fails loudly if the merge cannot run or if an input does not match the pinned SHA-256; it never substitutes an available system face.
 
-The paths they expect:
+Requirements:
 
-- `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf`
-- `/usr/share/fonts/truetype/noto`
+- Flutter SDK tag `3.50.3`, with `FLUTTER_ROOT` set to the SDK root.
+- Noto core font package at `/usr/share/fonts/truetype/noto`; the exact Arabic and Devanagari source files are SHA-256 checked by the merge script.
+- `python3 -m pip install -r tool/qa_fonts_requirements.txt` (`fontTools==4.65.0`).
 
-They therefore only work on a machine that has exactly those files at exactly those paths. Anywhere else `setUpAll` throws `PathNotFoundException` before a single frame is captured, and this app's store screenshots cannot be regenerated at all.
+Run all three frame files in one pass from the repo root:
 
-They are left in place on purpose. The harness is the only route back to regenerating this app's store art, so deleting it would leave the next person starting from nothing instead of from something broken and labelled. It has not been run since it was written, and rewriting it without running it would be a guess dressed up as a fix.
+```sh
+QA_SHOTS=1 FLUTTER_ROOT=/path/to/flutter flutter test --update-goldens \
+  test/qa_learn_frame_test.dart \
+  test/qa_period_frame_test.dart \
+  test/qa_rtl_frames_test.dart
+```
 
-To make it portable, about fifteen minutes of work per harness:
+The suite writes 15 goldens: 4 course frames, 6 period/calculator/payday frames, and 5 RTL frames. Open every generated PNG and inspect it before accepting the images. This local command does not dispatch GitHub Actions. Store-art capture in `test/qa_store_shots_test.dart` is a separate harness.
 
-1. copy the faces above into `test/fonts/` in this repo;
-2. load them from `test/fonts/` so the path is relative to the repo root;
-3. record the goldens with the pinned Flutter SDK, then open each frame and look at it before committing it.
-
-Two harnesses that were fixed this way and verified on CI: `RoidNet-Ai/auscitizenshiptest` (a76ee54) and `RoidNet-Ai/satprep` (96e256e).
+The Python merge is safe to reuse through its lock and input manifest, but the Dart font load must run inside every `testWidgets` body. Caching its `Future` across tests made the first widget test pass and the next test stall in the full file; the eventual report was only the generic "The exception was caught asynchronously", which did not identify the binding-lifetime issue. Keep the font registration per test and the generated font files cached on disk.

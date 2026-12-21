@@ -8,10 +8,6 @@
 // pass whether or not the app sets direction at the root.
 import 'dart:io';
 
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:budgetplanner/core/paydays.dart';
 import 'package:budgetplanner/core/debt.dart';
 import 'package:budgetplanner/core/period.dart';
@@ -20,6 +16,11 @@ import 'package:budgetplanner/core/strings.dart';
 import 'package:budgetplanner/features/debts_page.dart';
 import 'package:budgetplanner/features/paydays_page.dart';
 import 'package:budgetplanner/main.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/qa_fonts.dart';
 
 // A fixed clock, not DateTime.now(): the frames carry dates, so a golden
 // recorded from the real clock is a picture of the day it was recorded and
@@ -30,19 +31,7 @@ import 'package:budgetplanner/main.dart';
 // frames change for a reason that looks like a bug.
 final _today = DateTime(2026, 12, 20, 12);
 
-Future<void> _font(String family, List<String> paths) async {
-  final loader = FontLoader(family);
-  for (final path in paths) {
-    if (!File(path).existsSync()) continue;
-    loader.addFont(
-      Future.value(ByteData.sublistView(File(path).readAsBytesSync())),
-    );
-  }
-  await loader.load();
-}
-
-/// The app's own look, plus the font stack this machine can draw. The frames
-/// go through the real root, so the font arrives through it.
+/// The app's own look with the test's pinned font faces loaded at the root.
 ThemeData _theme() => ThemeData(
   useMaterial3: true,
   fontFamily: 'Roboto',
@@ -55,24 +44,7 @@ void main() {
     'paydays page and a dialog, in Arabic, from the app root',
     skip: Platform.environment['QA_SHOTS'] == null,
     (tester) async {
-      const noto = '/usr/share/fonts/truetype/noto';
-      // One face per family, and the Arabic face first. Two regular-weight
-      // faces in one family makes the engine pick by weight, and it picked the
-      // Latin one, which has no Arabic decimal separator: the money lost its
-      // separator and the no-break space drew as a box. Missing glyphs are
-      // what fontFamilyFallback is for, so the faces that carry the middle dot
-      // go there instead.
-      await _font('Roboto', [
-        '$noto/NotoSansArabic-Regular.ttf',
-        '$noto/NotoSansArabic-Bold.ttf',
-      ]);
-      await _font('LatinFallback', [
-        '$noto/NotoSans-Regular.ttf',
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-      ]);
-      await _font('MaterialIcons', [
-        '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-      ]);
+      await loadQaFonts();
 
       SharedPreferences.setMockInitialValues({'locale': 'ar', 'payday': 25});
       final store = await Store.open();
@@ -114,8 +86,7 @@ void main() {
       final navigator = tester.state<NavigatorState>(find.byType(Navigator));
       navigator.push(
         MaterialPageRoute(
-          builder: (_) =>
-              PaydaysPage(store: store, s: S('ar'), today: _today),
+          builder: (_) => PaydaysPage(store: store, s: S('ar'), today: _today),
         ),
       );
       await tester.pumpAndSettle();
@@ -151,18 +122,7 @@ void main() {
     'the two pay cycles, in Arabic',
     skip: Platform.environment['QA_SHOTS'] == null,
     (tester) async {
-      const noto = '/usr/share/fonts/truetype/noto';
-      await _font('Roboto', [
-        '$noto/NotoSansArabic-Regular.ttf',
-        '$noto/NotoSansArabic-Bold.ttf',
-      ]);
-      await _font('LatinFallback', [
-        '$noto/NotoSans-Regular.ttf',
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-      ]);
-      await _font('MaterialIcons', [
-        '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-      ]);
+      await loadQaFonts();
       SharedPreferences.setMockInitialValues({'locale': 'ar', 'payday': 25});
       final store = await Store.open();
       await store.setCategories([
@@ -183,8 +143,7 @@ void main() {
       final navigator = tester.state<NavigatorState>(find.byType(Navigator));
       navigator.push(
         MaterialPageRoute(
-          builder: (_) =>
-              PaydaysPage(store: store, s: S('ar'), today: _today),
+          builder: (_) => PaydaysPage(store: store, s: S('ar'), today: _today),
         ),
       );
       await tester.pumpAndSettle();
@@ -200,8 +159,7 @@ void main() {
       await tester.pumpAndSettle();
       navigator.push(
         MaterialPageRoute(
-          builder: (_) =>
-              PaydaysPage(store: store, s: S('ar'), today: _today),
+          builder: (_) => PaydaysPage(store: store, s: S('ar'), today: _today),
         ),
       );
       await tester.pumpAndSettle();
@@ -216,18 +174,7 @@ void main() {
     'the debts screen in Arabic',
     skip: Platform.environment['QA_SHOTS'] == null,
     (tester) async {
-      const noto = '/usr/share/fonts/truetype/noto';
-      await _font('Roboto', [
-        '$noto/NotoSansArabic-Regular.ttf',
-        '$noto/NotoSansArabic-Bold.ttf',
-      ]);
-      await _font('LatinFallback', [
-        '$noto/NotoSans-Regular.ttf',
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
-      ]);
-      await _font('MaterialIcons', [
-        '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-      ]);
+      await loadQaFonts();
       SharedPreferences.setMockInitialValues({'locale': 'ar', 'payday': 25});
       final store = await Store.open();
       await store.setDebts(const [
