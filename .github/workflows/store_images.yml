@@ -20,6 +20,10 @@ name: Tablet captures (real tablet width, one language per job)
 
 on:
   workflow_dispatch:
+    inputs:
+      chunks:
+        description: 'Chunks to shoot, comma list of a,b,c,d (default: all four)'
+        default: 'a,b,c,d'
 
 concurrency:
   group: tablet-captures-${{ github.ref }}
@@ -27,6 +31,9 @@ concurrency:
 
 jobs:
   capture:
+    # A chunk that came back wrong does not need the other three re-shot: the
+    # dispatch input picks the chunks, and an empty input means all of them.
+    if: contains(format(',{0},', inputs.chunks || 'a,b,c,d'), format(',{0},', matrix.chunk))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:

@@ -195,11 +195,21 @@ tap_retry() {
 
 # Is a string on screen right now? The dump is the only honest way to answer:
 # a tap that reported success does not mean the page changed.
+# uiautomator dump fails outright while the page is still laying out ("could not
+# get idle state"), and a failed dump leaves the previous screen's XML on disk,
+# so a single check reports WRONG SCREEN for a frame that was right. Four tries,
+# two seconds apart, before the frame is called wrong.
 ui_has() {
-  local needle="$1" xml=/tmp/ui_has.xml
-  adb shell uiautomator dump /sdcard/ui_has.xml >/dev/null 2>&1 || true
-  adb pull /sdcard/ui_has.xml "$xml" >/dev/null 2>&1 || true
-  grep -q "$needle" "$xml"
+  local needle="$1" xml=/tmp/ui_has.xml i=0
+  while [ "$i" -lt 4 ]; do
+    rm -f "$xml"
+    adb shell uiautomator dump /sdcard/ui_has.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/ui_has.xml "$xml" >/dev/null 2>&1 || true
+    if [ -s "$xml" ] && grep -q "$needle" "$xml"; then return 0; fi
+    i=$((i + 1))
+    sleep 2
+  done
+  return 1
 }
 
 # A tap that lands on the right label can still leave the wrong screen: on the
@@ -286,7 +296,7 @@ for loc in ${LOCALE:-en ar}; do
     T_REPORTS='تقرير الشهر'; T_BILLS='الفواتير'; T_PAYDAYS='الرواتب القادمة'
     T_DEBTS='الديون'; T_BILLS_MARK='الفواتير الشهرية'
     T_LESSONS='دروس'; T_LESSONS_MARK='دروس المال'
-    M_TODAY='الآمن للإنفاق'; M_BUDGET='الميزانية'; M_GOALS='أهداف الادخار'
+    M_TODAY='آمن للإنفاق'; M_BUDGET='الميزانية'; M_GOALS='أهداف الادخار'
     M_REPORT='تقرير الشهر'; M_EXPENSES='مصاريفك'; M_PAYDAYS='الرواتب القادمة'
     M_DEBTS='ديون بفوائد'
   else

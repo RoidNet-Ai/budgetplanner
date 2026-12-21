@@ -6,15 +6,19 @@ edge. A tablet slot is not a taller phone: the frame is 9:16, the device is
 shown whole with all four corners in view, and the type is set against the
 tablet canvas so the headings read at tablet size.
 
-The screens are the app's own captures (store/frames/capture/<lang>/), at their
-own aspect: nothing is stretched and nothing is cropped. The app has no
-separate tablet layout, so a frame shows the phone layout as it really is
-rather than a made-up tablet screen.
+The screens are the app's own captures, taken by tool/tablet_capture.sh on an
+emulator that reports the width each slot claims: 720dp for the 7-inch slot and
+800dp for the 10-inch one. At both widths the app draws its own tablet layout
+(rail plus panes, lib/core/layout.dart), so the frame shows that layout because
+that is what the app renders at that width, not because it was drawn here.
 
-The frames follow the phone set's order and use its first eight screens: today,
-budget, goals, report, bills, calculator, paydays, debts. Play takes eight
-screenshots per device type, so the lesson list and the settings screen, which
-come last, are not in this set.
+Nothing is stretched and nothing is cropped: the device is whole, and only the
+system bars are taken off the top and bottom of the capture.
+
+Eight frames per set, and the set is picked for a tablet page rather than copied
+from the phone order: the goals screen (one card, most of the page empty) and
+the 50/30/20 calculator (empty lower half) are left out, and the lessons list
+and the bills list take their slots.
 
     python3 store/make_tablet_images.py
 """
@@ -102,7 +106,7 @@ def shot(W, H, headline, sub, screen, lang, idx):
     # copy band and the screen, so the device gets the height and reads at the
     # width a tablet actually has.
     cx = W // 2
-    size = int(112 * s)
+    size = int(104 * s)
     block = headline_block(d, cx, 96 * s, headline.split("\n"), size, lang,
                            M.WHITE)
     sy = 96 * s + block + 24 * s
@@ -112,10 +116,10 @@ def shot(W, H, headline, sub, screen, lang, idx):
     # The device takes the height the copy leaves, and the whole of it fits.
     # Its width follows the capture's own aspect, so a tablet capture is drawn
     # as a tablet instead of a phone shape holding a wide screen.
-    top = int(sy + 120 * s)
+    top = int(sy + 96 * s)
     avail = H - top - int(26 * s)
     aspect = screen.width / screen.height
-    dev_w = int(min(W * 0.92, avail * aspect))
+    dev_w = int(min(W * 0.96, avail * aspect))
     bez = max(8, int(dev_w * (0.010 if aspect > 0.55 else 0.016)))
     dev_h = int(dev_w * screen.height / screen.width + 2 * bez)
     device(im, screen, cx, top + max(0, (avail - dev_h) // 2), dev_w)
@@ -129,28 +133,32 @@ def shot(W, H, headline, sub, screen, lang, idx):
 # frame, which is exactly what the review refused.
 CAPTURES = os.environ.get("TABLET_CAPTURES", "build/tablet-shots")
 
-# The emulator's own navigation bar is not part of this app. policy_control
-# immersive is ignored on API 34, so the strip is measured out of the capture:
-# 48dp of system bar at each width's density, which is 72 px at 240dpi and
-# 86 px at 288dpi.
-SYSTEM_BAR = {"seven": 72, "ten": 86}
-SLUGS = ["today", "budget", "goals", "report", "invoices", "bills",
-         "paydays", "debts"]
+# The system bars are not the app. The status bar is 24dp at each width's
+# density: 36px at the 7-inch slot's 240dpi and 44px at the 10-inch slot's
+# 288dpi. This used to be 72/86px, which is 30-38dp: it cut into the app bar and
+# sliced the page title in half on the 7-inch set. The navigation bar is
+# measured out of the capture, because its height moves with the device profile
+# and with the gesture pill.
+STATUS_BAR = {"seven": 36, "ten": 44}
 
-# A slot whose own screen never came back takes a different real screen from the
-# same app, captioned for what it is. Eight real screens beats seven and a note.
-FALLBACK = {
-    7: {
-        "capture": "09_lessons",
-        "en": ("Lessons in plain words", "Short steps, real examples"),
-        "ar": ("دروس بكلمات بسيطة", "خطوات قصيرة وأمثلة واقعية"),
-    },
-}
+# What each frame shows, in order: the capture's own number and slug, and the
+# line of copy that belongs to that screen. The goals screen is not in this set:
+# one goal on a tablet leaves most of the page empty, which is the defect the
+# review named twice. The lessons list is a real screen that fills its page.
+SLOTS = [
+    (1, "today", 0),
+    (2, "budget", 1),
+    (4, "report", 3),
+    (5, "invoices", 4),
+    (6, "bills", 4),
+    (7, "paydays", 6),
+    (8, "debts", 7),
+    (9, "lessons", 8),
+]
 
-# Two captions differ from the phone set because two frames differ from it: the
-# expense list carries the expense caption (it was wearing the bill caption,
-# which was not true of the crop), and the bills list takes the bill caption
-# the phone set used. The phone set is untouched.
+# The expense list carries the expense caption and the bills list keeps the bill
+# caption the phone set uses, because those two frames are not the screens the
+# phone set's order names.
 COPY_OVERRIDE = {
     4: {
         "en": ("Every expense,\none clear list", "Edit and delete on every row"),
@@ -159,12 +167,30 @@ COPY_OVERRIDE = {
 }
 
 
-def tablet_frame(lang, name, inch):
-    """The capture, shot at that tablet's own width."""
-    idx = M.NAMES.index(name)
+def nav_bar_height(im):
+    """The strip at the bottom of a capture that belongs to the system."""
+    w, h = im.size
+    px = im.load()
+
+    def modal(y):
+        counts = {}
+        for x in range(0, w, 7):
+            c = px[x, y]
+            counts[c] = counts.get(c, 0) + 1
+        return max(counts, key=counts.get)
+
+    app_bg = modal(int(h * 0.5))
+    y = h - 1
+    while y > int(h * 0.8) and modal(y) != app_bg:
+        y -= 1
+    return h - 1 - y
+
+
+def tablet_frame(lang, number, slug, inch):
+    """The capture, shot at that tablet's own width, with the system bars off."""
     width = "seven" if inch == 7 else "ten"
     root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
-    path = f"{root}/{width}_{lang}_{idx + 1:02d}_{SLUGS[idx]}.png"
+    path = f"{root}/{width}_{lang}_{number:02d}_{slug}.png"
     if not os.path.exists(path) or os.path.getsize(path) == 0:
         # A capture the emulator never produced is named and skipped, not
         # replaced by one from another width or another run: the set ships one
@@ -172,41 +198,22 @@ def tablet_frame(lang, name, inch):
         print(f"missing capture, frame skipped: {path}")
         return None
     im = M.load(path)
-    bar = SYSTEM_BAR[width]
-    if im.height > bar * 4:
-        im = im.crop((0, 0, im.width, im.height - bar))
-    return im
+    nav = nav_bar_height(im)
+    top = STATUS_BAR[width]
+    return im.crop((0, top, im.width, im.height - nav))
 
 
 def main():
     for lang, locale in PLAY_LOCALE.items():
         copy = M.EN_COPY if lang == "en" else M.AR_COPY
-        # The full capture, not the phone set's 94% crop: a tablet frame shows
-        # the whole screen, so the bottom bar keeps its labels.
         for inch, size, folder in ((7, SEVEN, "sevenInchScreenshots"),
                                    (10, TEN, "tenInchScreenshots")):
-            width = "seven" if inch == 7 else "ten"
-            root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
             shots = []
-            for i in PICKS:
-                name = M.NAMES[i]
-                hl, sub = copy[i][:2]
-                if i in COPY_OVERRIDE:
-                    hl, sub = COPY_OVERRIDE[i][lang]
-                if i == 5:
-                    # the bills frame keeps the bill caption the phone set used
-                    hl, sub = (M.EN_COPY if lang == "en" else M.AR_COPY)[4][:2]
-                cap = tablet_frame(lang, name, inch)
-                if cap is None and i in FALLBACK:
-                    fb = FALLBACK[i]
-                    alt = f"{root}/{width}_{lang}_{fb['capture']}.png"
-                    if os.path.exists(alt) and os.path.getsize(alt) > 0:
-                        print(f"slot {i + 1:02d} takes {fb['capture']}")
-                        cap = M.load(alt)
-                        bar = SYSTEM_BAR[width]
-                        if cap.height > bar * 4:
-                            cap = cap.crop((0, 0, cap.width, cap.height - bar))
-                        hl, sub = fb[lang]
+            for number, slug, idx in SLOTS:
+                hl, sub = copy[idx][:2]
+                if number in COPY_OVERRIDE:
+                    hl, sub = COPY_OVERRIDE[number][lang]
+                cap = tablet_frame(lang, number, slug, inch)
                 if cap is None:
                     continue
                 shots.append((hl, sub, cap))
