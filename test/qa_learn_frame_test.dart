@@ -16,7 +16,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:budgetplanner/core/billing.dart';
 import 'package:budgetplanner/core/store.dart';
-import 'package:budgetplanner/core/strings.dart';
 import 'package:budgetplanner/features/home_page.dart';
 import 'package:budgetplanner/features/learn_tab.dart';
 import 'package:budgetplanner/main.dart';
