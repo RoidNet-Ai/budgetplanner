@@ -127,6 +127,103 @@ set_size() { # width height density
 
 # The system bars are not part of the app, and a store frame that carries the
 # emulator's own navigation buttons is not a screenshot of this app.
+
+# More of the same ordinary month than the seed writes, so the two list pages
+# that the seed leaves half empty are full: the bills page only lists what falls
+# due inside the current pay period, and two of the six seeded bills do, and the
+# debts page ends after two cards. This rewrites the same preference the app
+# reads at start - the file a person's own data lives in - so the frame shows
+# the app in use. Nothing in lib/ changes: this is the capture device's data,
+# not the app.
+#
+# The debts are named in the frame's own language. The seed names them in
+# English, which put English card titles inside the Arabic frame - the mixing
+# the review named. A debt's name is the person's own words, so the Arabic pass
+# gets Arabic names.
+boost_fixtures() { # locale
+  local loc="$1" f attempt
+  for attempt in 1 2 3; do
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    f=$(adb shell run-as "$PKG" ls shared_prefs 2>/dev/null | tr -d '\r' | grep '\.xml$' | head -1)
+    if [ -z "$f" ]; then
+      echo "FIXTURES: no prefs yet (attempt $attempt), seeding with a launch"
+      launch
+      continue
+    fi
+    adb shell run-as "$PKG" cat "shared_prefs/$f" > /tmp/prefs.xml 2>/dev/null || true
+    if python3 - "$loc" <<'PYFIX'
+import json, sys, re
+from xml.sax.saxutils import escape, unescape
+loc = sys.argv[1]
+s = open('/tmp/prefs.xml', encoding='utf-8', errors='replace').read()
+
+def get(key):
+    m = re.search(r'<string name="flutter\.%s">(.*?)</string>' % key, s, re.S)
+    return json.loads(unescape(m.group(1))) if m else None
+
+def put(key, value):
+    global s
+    body = escape(json.dumps(value, ensure_ascii=False))
+    pat = r'<string name="flutter\.%s">.*?</string>' % key
+    if re.search(pat, s, re.S):
+        s = re.sub(pat, lambda _m: '<string name="flutter.%s">%s</string>' % (key, body), s, flags=re.S)
+    else:
+        s = s.replace('</map>', '<string name="flutter.%s">%s</string></map>' % (key, body))
+
+bills = get('bills') or []
+have = {b.get('id') for b in bills}
+extra = [
+    ('water', 'Water', 'الماء', 'home', 14200, 3),
+    ('mobile', 'Mobile data', 'بيانات الجوال', 'home', 8900, 6),
+    ('schoolbus', 'School bus', 'باص المدرسة', 'school', 32000, 9),
+    ('gym2', 'Sports club', 'النادي الرياضي', 'health', 18500, 12),
+    ('streaming', 'Streaming', 'الاشتراكات', 'home', 5500, 18),
+    ('parking', 'Parking', 'المواقف', 'transport', 7000, 24),
+]
+for bid, en, ar, cat, cents, day in extra:
+    if bid in have:
+        continue
+    bills.append({'id': bid, 'en': en, 'ar': ar, 'cat': cat, 'cents': cents, 'day': day})
+put('bills', bills)
+
+debts = get('debts') or []
+ar_names = {'card': 'بطاقة ائتمان', 'phone-loan': 'قسط الهاتف'}
+en_names = {'card': 'Card', 'phone-loan': 'Phone instalment'}
+for d in debts:
+    d['name'] = (ar_names if loc == 'ar' else en_names).get(d.get('id'), d.get('name'))
+if not any(d.get('id') == 'car-loan' for d in debts):
+    debts.append({
+        'id': 'car-loan',
+        'name': 'قسط السيارة' if loc == 'ar' else 'Car loan',
+        'principal': 480000, 'bps': 900, 'payment': 42000,
+    })
+if not any(d.get('id') == 'furniture' for d in debts):
+    debts.append({
+        'id': 'furniture',
+        'name': 'تقسيط الأثاث' if loc == 'ar' else 'Furniture plan',
+        'principal': 180000, 'bps': 0, 'payment': 15000,
+    })
+put('debts', debts)
+
+# A frame may show the app in a state a paying user has: the payoff plan is a
+# Pro screen, and in the free state it is one card that says so. The store set
+# shows the plan itself.
+s = re.sub(r'(name="flutter\.is_premium"[^>]*value=")false(")', r'\1true\2', s)
+open('/tmp/prefs2.xml', 'w', encoding='utf-8').write(s)
+print('FIXTURES bills', len(bills), 'debts', len(debts), 'locale', loc)
+PYFIX
+    then
+      adb push /tmp/prefs2.xml /data/local/tmp/p2.xml >/dev/null 2>&1 || true
+      adb shell run-as "$PKG" sh -c "cat /data/local/tmp/p2.xml > shared_prefs/$f" >/dev/null 2>&1 || true
+      echo "FIXTURES written on attempt $attempt"
+      return 0
+    fi
+    echo "FIXTURES: patch failed on attempt $attempt"
+  done
+  echo "FIXTURES: could not be written"
+  return 1
+}
+
 hide_system_bars() {
   adb shell settings put global policy_control immersive.full=* >/dev/null 2>&1 || true
   adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
@@ -459,6 +556,9 @@ for loc in ${LOCALE:-en ar}; do
     echo "install failed for $loc"; exit 1
   fi
   hide_system_bars
+  # The seed writes the app's first month; these two pages need the rest of it.
+  launch
+  boost_fixtures "$loc"
   # 600dp is exactly the app's tablet breakpoint and the emulator reports it a
   # hair under, so the 7-inch slot is shot at 720dp: still a tablet width, and
   # not one that can round its way back to the phone layout.
