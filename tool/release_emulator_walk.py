@@ -146,6 +146,24 @@ def tap_text_scroll(text, step, tries=6):
     raise SystemExit(f"FAIL {step}: '{text}' never appeared after scrolling")
 
 
+def tap_exact_scroll(text, step, tries=8):
+    """Tap the node whose text is exactly `text`, scrolling to it.
+
+    Substring matching tapped the safe-to-spend card instead of the
+    bills tile in Arabic: its note contains the word for bills
+    (Omar personal, 2026-12-21). Exact text cannot do that.
+    """
+    for _ in range(tries):
+        for n in nodes():
+            if n["text"].strip() == text:
+                tap(n["cx"], n["cy"])
+                print(f"ok {step}: tapped exact '{text}'", flush=True)
+                return
+        swipe_up()
+    shot(f"FAIL-{step}")
+    print("UI_TEXTS", texts(), flush=True)
+    raise SystemExit(f"FAIL {step}: exact '{text}' never appeared")
+
 def scroll_search(text, tries=8):
     """Scroll down looking for text, then back up: a long Settings list
     is easy to overshoot, and one direction alone misses the section."""
@@ -397,7 +415,7 @@ def main():
         if find("Bills", timeout=3):
             break
         swipe_down()
-    tap_text_scroll("Bills", "bills-open-en")
+    tap_exact_scroll("Bills", "bills-open-en")
     expect("Monthly bills", "bills-title-en")
     shot("12b-bills-en")
     bills_texts = texts()
@@ -599,7 +617,7 @@ def main():
     print("ok latin-digits: Arabic home uses 0-9 only", flush=True)
     # Arabic bills page opens from Today (Omar 2026-12-21: the Arabic
     # tile would not open at tablet width), no free claim on screen.
-    tap_text_scroll("الفواتير", "bills-open-ar")
+    tap_exact_scroll("الفواتير", "bills-open-ar")
     expect("الفواتير الشهرية", "bills-title-ar")
     shot("16b-bills-arabic")
     bills_ar_texts = texts()
