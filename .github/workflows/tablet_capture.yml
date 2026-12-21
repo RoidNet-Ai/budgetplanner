@@ -88,7 +88,7 @@ jobs:
         env:
           LOCALE: ${{ matrix.locale }}
           SIZE: ${{ matrix.size }}
-          SCREENS: ${{ inputs.screens || 'today,budget,report,bills,invoices,paydays,goals,lessons' }}
+          SCREENS: ${{ inputs.screens || 'today,budget,report,bills,invoices,paydays,goals,lesson3' }}
         with:
           api-level: 34
           target: default
