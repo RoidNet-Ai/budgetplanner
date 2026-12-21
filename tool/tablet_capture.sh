@@ -28,9 +28,12 @@ mkdir -p "$OUT"
 # with the two numbers that belong to it instead of a colour heuristic that
 # leaves the clock in the picture.
 record_insets() { # name
-  adb shell dumpsys window 2>/dev/null \
-    | grep -E 'ITYPE_STATUS_BAR|ITYPE_NAVIGATION_BAR|mStableInsets|mContentInsets' | head -8 \
-    > "$OUT/$1.insets" || true
+  {
+    adb shell dumpsys window 2>/dev/null \
+      | grep -E 'ITYPE_STATUS_BAR|ITYPE_NAVIGATION_BAR|mStableInsets|mContentInsets' | head -8
+    adb shell dumpsys window displays 2>/dev/null \
+      | grep -Eo 'init=[0-9]+x[0-9]+|cur=[0-9]+x[0-9]+|app=[0-9]+x[0-9]+' | head -6
+  } > "$OUT/$1.insets" || true
   echo "insets $(tr -d '\r' < "$OUT/$1.insets" | tr '\n' ' ' | cut -c1-160)"
 }
 
@@ -46,10 +49,6 @@ shot() {
     if [ -s "$OUT/$name.png" ]; then
       echo "captured $name at $(adb shell wm size | sed 's/.*: //')"
       record_insets "$name"
-      # The bars are hidden for the whole walk (immersive.full), so the capture
-      # is the app and nothing else: nothing to crop, nothing to cut. The
-      # renderer reads this marker and takes no rows off either end.
-      : > "$OUT/$name.nobars"
       return 0
     fi
     try=$((try + 1))
@@ -366,14 +365,13 @@ PYFIX
 }
 
 hide_system_bars() {
-  adb shell settings put global policy_control immersive.full=* >/dev/null 2>&1 || true
-  adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
   sleep 1
 }
 
-# A list that the device edge cuts mid-row reads as a broken frame even when the
-# frame is whole: scroll to the end of the list first, so the last row is the
-# last row of the screen.
+# Scrolling to the end of a list before the shot leaves the frame starting in the
+# middle of a row with the page title scrolled away, which is the defect the
+# review named on five frames. A screen is shot from its own top, so the title
+# is the first thing in the frame and the frame begins where the page begins.
 scroll_end() {
   # At 720dp the page is two panes with the list in one of them, and a swipe
   # down the middle of the screen lands on the gap between the panes and moves
@@ -583,7 +581,7 @@ screen() { # name locale size
     report)   launch; tap_retry "$T_REPORTS" && expect_screen "$M_REPORT" report &&
               shot "${size}_${loc}_04_report" ;;
     invoices) launch; tap_retry "$T_EXPENSES" && expect_screen "$M_EXPENSES" invoices &&
-              scroll_end && shot "${size}_${loc}_05_invoices" ;;
+              shot "${size}_${loc}_05_invoices" ;;
     # The 50/30/20 calculator is a learning tool with empty space under its
     # inputs at any width; the bills list is the app in use and fills the screen.
     # The bills page is proved by its title or, failing that, by the intro line
@@ -592,9 +590,9 @@ screen() { # name locale size
     bills)    launch; tap_retry "$T_BILLS" &&
               { expect_screen "$T_BILLS_MARK" 06_bills ||
                 expect_screen "$M_BILLS_BODY" 06_bills; } &&
-              scroll_end && shot "${size}_${loc}_06_bills" ;;
+              shot "${size}_${loc}_06_bills" ;;
     paydays)  launch; tap_retry "$T_PAYDAYS" && expect_screen "$M_PAYDAYS" paydays &&
-              scroll_end && shot "${size}_${loc}_07_paydays" ;;
+              shot "${size}_${loc}_07_paydays" ;;
     debts)    launch; tap_retry "$T_DEBTS" && expect_screen "$M_DEBTS" debts &&
               scroll_end && shot "${size}_${loc}_08_debts" ;;
     # The ninth screen exists so a set can be eight frames when one screen will
@@ -605,7 +603,7 @@ screen() { # name locale size
     # other lists.
     lessons)  launch; tap_retry "$T_LESSONS" &&
               expect_screen "$T_LESSONS_MARK" lessons &&
-              scroll_end && shot "${size}_${loc}_09_lessons" ;;
+              shot "${size}_${loc}_09_lessons" ;;
     # The expenses page carries its intro line as the first row. The earlier
     # frame scrolled it off and passed the word check by luck; this one leaves
     # the page where it opens, so the frame shows what a user sees.
@@ -761,7 +759,6 @@ for loc in ${LOCALE:-en ar}; do
   # attempt to crop them off by guesswork cut a row of the app instead: the top
   # row on one set, the last row on another. Immersive mode removes them at the
   # source, so the frame is the app and nothing is cropped.
-  adb shell settings put global policy_control immersive.full=* >/dev/null 2>&1 || true
   # The seed writes the app's first month; these two pages need the rest of it.
   launch
   boost_fixtures "$loc"
