@@ -627,6 +627,13 @@ done
 
 rc=0
 for loc in ${LOCALE:-en ar}; do
+  # The rail sits on the right in Arabic and on the left in English, so the
+  # rail-only finder has to look on the right side of the screen for Arabic.
+  if [ "$loc" = "ar" ]; then
+    RAIL_SIDE=right
+  else
+    RAIL_SIDE=left
+  fi
   if [ "$loc" = "ar" ]; then
     # Anchored at the start of the node's text. The Arabic Today page says
     # "المال المتبقي، ناقص الفواتير المستحقة" inside the safe-to-spend card, and
