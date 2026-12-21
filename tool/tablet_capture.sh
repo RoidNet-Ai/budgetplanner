@@ -511,8 +511,18 @@ screen() { # name locale size
     # language, the currency and the backup row.
     settings) launch; tap_retry "$T_SETTINGS" && expect_screen "$M_SETTINGS" settings &&
               scroll_end && shot "${size}_${loc}_08_settings" ;;
-    lesson3)  launch; tap_retry "$T_LESSONS" && tap_retry "$T_LESSON1" &&
-              tap_retry "$T_CONTINUE" && tap_retry "$T_CONTINUE" &&
+    # Two steps in, the lesson page carries its three steps and fills the
+    # screen; the first page is a title, one line and blank space. The continue
+    # button is tapped until the page stops changing rather than a fixed count:
+    # at 800dp the second tap landed before the page had settled and the frame
+    # came back as the first page, which the marker then refused.
+    lesson3)  launch; tap_retry "$T_LESSONS" && tap_retry "$T_LESSON1" || return 1
+              local n=0
+              while [ "$n" -lt 5 ]; do
+                tap "$T_CONTINUE" >/dev/null 2>&1 || true
+                n=$((n + 1))
+                if ui_has "$M_LESSON3"; then break; fi
+              done
               expect_screen "$M_LESSON" lesson3 &&
               shot "${size}_${loc}_14_lesson3" ;;
     diagbills) diag_bills ;;
@@ -564,6 +574,7 @@ for loc in ${LOCALE:-en ar}; do
     T_ADDEXP='^أضف مصروفًا'; M_ADDEXP='كم المبلغ'
     T_FORECAST='^توقع المال'; M_FORECAST='تخمين بسيط'
     T_LESSON1='^أين يذهب مالي'; M_LESSON='بعد هذا الدرس'; T_CONTINUE='^تابع'
+    M_LESSON3='الخطوة'
     M_BILLS_BODY='الفاتورة تعود كل فترة'
     T_LESSONS='دروس'; T_LESSONS_MARK='دروس المال'
     M_TODAY='آمن للإنفاق'; M_BUDGET='سجّل مصروفًا'; M_GOALS='أهداف الادخار'
@@ -577,6 +588,7 @@ for loc in ${LOCALE:-en ar}; do
     T_ADDEXP='^Add an expense'; M_ADDEXP='How much'
     T_FORECAST='^Money forecast'; M_FORECAST='A simple guess'
     T_LESSON1='^Where does my money go'; M_LESSON='After this lesson'; T_CONTINUE='^Continue'
+    M_LESSON3='Step '
     M_BILLS_BODY='A bill comes back every period'
     T_LESSONS='Lessons'; T_LESSONS_MARK='Money lessons'
     M_TODAY='Safe to spend'; M_BUDGET='Record spending'; M_GOALS='Savings goals'
