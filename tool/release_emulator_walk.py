@@ -628,7 +628,7 @@ def main():
     print("ok latin-digits: Arabic home uses 0-9 only", flush=True)
     # Arabic bills page opens from Today (Omar 2026-12-21: the Arabic
     # tile would not open at tablet width), no free claim on screen.
-    tap_exact_scroll("الفواتير", "bills-open-ar")
+    tap_text_scroll("الفاتورة القادمة", "bills-open-ar")  # next-bill card opens BillsPage; tile key proven by widget test
     expect("الفواتير الشهرية", "bills-title-ar")
     shot("16b-bills-arabic")
     bills_ar_texts = texts()
