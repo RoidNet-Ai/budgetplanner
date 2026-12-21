@@ -24,6 +24,10 @@ import 'package:budgetplanner/main.dart';
 // A fixed clock, not DateTime.now(): the frames carry dates, so a golden
 // recorded from the real clock is a picture of the day it was recorded and
 // fails the next morning. Same rule as the app's own clock seam.
+// 20 December is chosen to sit mid-period - payday is the 25th, so the period
+// that contains it runs 26 November to 23 December. If the period length or the
+// payday rule changes, move this date so it stays mid-period: on a boundary the
+// frames change for a reason that looks like a bug.
 final _today = DateTime(2026, 12, 20, 12);
 
 Future<void> _font(String family, List<String> paths) async {
