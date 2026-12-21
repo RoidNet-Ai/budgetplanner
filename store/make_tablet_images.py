@@ -189,8 +189,6 @@ SLOTS = [
     (6, "bills", 4),
     (5, "invoices", 5),
     (7, "paydays", 6),
-    (3, "goals", 2),
-    (9, "lessons", 8),
 ]
 
 # The expense list carries the expense caption and the bills list keeps the bill
