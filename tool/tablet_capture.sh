@@ -84,6 +84,56 @@ if best:
 PY
 }
 
+# A label that also appears in the app bar cannot be tapped by text alone: on
+# Today the bar reads "Budget Planner", so '^Budget' matched the bar, the tap
+# landed on it, and the frame that came back was Today captioned as the budget
+# page - the same screen twice in one set. This finder only looks inside the
+# rail, which is where a destination label lives.
+find_node_rail() {
+  adb shell uiautomator dump /sdcard/ui_rail.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui_rail.xml /tmp/ui_rail.xml >/dev/null 2>&1 || true
+  python3 - "$1" "${RAIL_SIDE:-left}" <<'PYRAIL'
+import re, sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse('/tmp/ui_rail.xml').getroot()
+except Exception:
+    sys.exit(0)
+pat = re.compile(sys.argv[1])
+side = sys.argv[2]
+w = 0
+for node in root.iter('node'):
+    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
+    if m:
+        w = max(w, int(m.group(3)))
+if not w:
+    sys.exit(0)
+for node in root.iter('node'):
+    text = ((node.get('text') or '') + ' ' + (node.get('content-desc') or '')).strip()
+    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
+    if not (text and pat.search(text) and m):
+        continue
+    x1, y1, x2, y2 = (int(m.group(i)) for i in range(1, 5))
+    cx = (x1 + x2) // 2
+    in_rail = cx < w * 0.14 if side == 'left' else cx > w * 0.86
+    if in_rail:
+        print(cx, (y1 + y2) // 2)
+        break
+PYRAIL
+}
+
+tap_rail() {
+  local pat="$1" coords="" tries=0
+  while [ "$tries" -lt 3 ] && [ -z "$coords" ]; do
+    coords=$(find_node_rail "$pat")
+    [ -n "$coords" ] || sleep 2
+    tries=$((tries + 1))
+  done
+  if [ -z "$coords" ]; then echo "MISS-RAIL $pat"; return 1; fi
+  # shellcheck disable=SC2086
+  adb shell input tap $coords
+  sleep 3
+}
+
 tap() {
   local pat="$1" tries=0 coords=""
   while [ "$tries" -lt 4 ] && [ -z "$coords" ]; do
@@ -185,6 +235,12 @@ def put(key, value):
         s = re.sub(pat, lambda _m: '<string name="flutter.%s">%s</string>' % (key, body), s, flags=re.S)
     else:
         s = s.replace('</map>', '<string name="flutter.%s">%s</string></map>' % (key, body))
+
+# The expense list is taller than a 7-inch page: twelve rows cannot fit, so
+# every screenshot of it cut a row at one end. Eight rows fit both sizes, so the
+# frame shows the whole list instead of a slice of it.
+entries = (get('entries') or [])[:8]
+put('entries', entries)
 
 bills = get('bills') or []
 have = {b.get('id') for b in bills}
@@ -448,7 +504,11 @@ screen() { # name locale size
   case "$name" in
     today)    launch && expect_screen "$M_TODAY" today &&
               shot "${size}_${loc}_01_today" ;;
-    budget)   launch; tap_retry "$T_BUDGET" && expect_screen "$M_BUDGET" budget &&
+    # The budget page is proved by the Today page being gone, not by a word the
+    # bar above it also carries: a marker that the previous screen can satisfy
+    # is not a check, and this one let Today through as budget twice.
+    budget)   launch; tap_rail "$T_BUDGET" || return 1
+              if ui_has "$M_TODAY"; then echo "WRONG SCREEN for budget (still Today)"; return 1; fi
               shot "${size}_${loc}_02_budget" ;;
     # The screen is checked before the list is scrolled, not after: the marker
     # for debts is the page heading, which the scroll takes off the top of an
@@ -470,7 +530,7 @@ screen() { # name locale size
                 expect_screen "$M_BILLS_BODY" 06_bills; } &&
               scroll_end && shot "${size}_${loc}_06_bills" ;;
     paydays)  launch; tap_retry "$T_PAYDAYS" && expect_screen "$M_PAYDAYS" paydays &&
-              shot "${size}_${loc}_07_paydays" ;;
+              scroll_end && shot "${size}_${loc}_07_paydays" ;;
     debts)    launch; tap_retry "$T_DEBTS" && expect_screen "$M_DEBTS" debts &&
               scroll_end && shot "${size}_${loc}_08_debts" ;;
     # The ninth screen exists so a set can be eight frames when one screen will

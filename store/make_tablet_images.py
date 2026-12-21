@@ -265,6 +265,26 @@ def measured_insets(path, im):
     return (top or 0, bottom or 0)
 
 
+def screen_hash(im):
+    """A 16x16 average hash of the screen, status bar and navigation bar off.
+
+    Two captures of the same page differ only in the clock and the battery, so
+    a file hash calls them different while a person sees one screen twice. This
+    is what a set needs: the same page photographed twice must not ship as two
+    store frames.
+    """
+    top = int(im.height * 0.06)
+    bottom = int(im.height * 0.95)
+    small = im.convert("L").crop((0, top, im.width, bottom)).resize((16, 16))
+    px = list(small.getdata())
+    avg = sum(px) / len(px)
+    return [1 if v > avg else 0 for v in px]
+
+
+def hash_distance(a, b):
+    return sum(1 for x, y in zip(a, b) if x != y)
+
+
 def tablet_frame(lang, number, slug, inch):
     """The capture, shot at that tablet's own width, with the system bars off."""
     width = "seven" if inch == 7 else "ten"
@@ -294,6 +314,7 @@ def main():
         for inch, size, folder in ((7, SEVEN, "sevenInchScreenshots"),
                                    (10, TEN, "tenInchScreenshots")):
             shots = []
+            seen = []
             for number, slug, idx in SLOTS:
                 hl, sub = copy[idx][:2]
                 if slug in COPY_OVERRIDE:
@@ -301,6 +322,13 @@ def main():
                 cap = tablet_frame(lang, number, slug, inch)
                 if cap is None:
                     continue
+                h = screen_hash(cap)
+                twin = next((s for s, hh in seen if hash_distance(h, hh) <= 6), None)
+                if twin is not None:
+                    print(f"DUPLICATE SCREEN: {slug} is the same page as {twin}; "
+                          f"frame skipped rather than shipped twice")
+                    continue
+                seen.append((slug, h))
                 shots.append((hl, sub, cap))
             dst = f"{ROOT}/fastlane/metadata/android/{locale}/images/{folder}"
             os.makedirs(dst, exist_ok=True)
