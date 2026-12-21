@@ -48,12 +48,7 @@ class TwoPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A second pane with nothing to put in it is not a layout, it is a blank
-    // column: at 800dp several pages handed over one short side and the page
-    // came out two thirds empty. One side empty means one full-width column,
-    // whatever the width.
-    final oneSided = left.isEmpty || right.isEmpty;
-    if (!isTwoPaneWidth(context) || oneSided) {
+    if (!isTwoPaneWidth(context)) {
       return ListView(
         padding: padding,
         children: phoneChildren ?? [...left, ...right],
