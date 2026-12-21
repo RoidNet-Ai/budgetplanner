@@ -165,18 +165,18 @@ boost_fixtures() { # locale
     fi
     adb shell run-as "$PKG" cat "shared_prefs/$f" > /tmp/prefs.xml 2>/dev/null || true
     if python3 - "$loc" <<'PYFIX'
-import json, sys, re
-from xml.sax.saxutils import escape, unescape
+import html, json, sys, re
+from xml.sax.saxutils import escape
 loc = sys.argv[1]
 s = open('/tmp/prefs.xml', encoding='utf-8', errors='replace').read()
 
 def get(key):
     m = re.search(r'<string name="flutter\.%s">(.*?)</string>' % key, s, re.S)
-    return json.loads(unescape(m.group(1))) if m else None
+    return json.loads(html.unescape(m.group(1))) if m else None
 
 def put(key, value):
     global s
-    body = escape(json.dumps(value, ensure_ascii=False))
+    body = escape(json.dumps(value, ensure_ascii=False), {'"': '&quot;'})
     pat = r'<string name="flutter\.%s">.*?</string>' % key
     if re.search(pat, s, re.S):
         s = re.sub(pat, lambda _m: '<string name="flutter.%s">%s</string>' % (key, body), s, flags=re.S)
@@ -234,7 +234,7 @@ PYFIX
       echo "FIXTURES written on attempt $attempt"
       return 0
     fi
-    echo "FIXTURES: patch failed on attempt $attempt"
+    echo "FIXTURES: patch failed on attempt $attempt; prefs head: $(head -c 200 /tmp/prefs.xml 2>/dev/null | tr -d '\n')"
   done
   echo "FIXTURES: could not be written"
   return 1

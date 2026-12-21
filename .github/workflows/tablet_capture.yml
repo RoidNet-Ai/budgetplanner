@@ -93,7 +93,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 600
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: bash tool/tablet_capture.sh 2>&1 | tee build/tablet-shots/run.log
+          script: mkdir -p build/tablet-shots && bash tool/tablet_capture.sh 2>&1 | tee build/tablet-shots/run.log
 
       - uses: actions/upload-artifact@v4
         if: always()
