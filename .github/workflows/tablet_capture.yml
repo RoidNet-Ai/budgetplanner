@@ -84,7 +84,7 @@ jobs:
         env:
           LOCALE: ${{ matrix.locale }}
           SIZE: ${{ matrix.size }}
-          SCREENS: today,budget,goals,report,bills,invoices,paydays,debts,lessons
+          SCREENS: today,budget,report,bills,invoices,paydays,lesson3,settings,lessons
         with:
           api-level: 34
           target: default

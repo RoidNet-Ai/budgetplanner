@@ -191,7 +191,6 @@ extra = [
     ('schoolbus', 'School bus', 'باص المدرسة', 'school', 32000, 9),
     ('gym2', 'Sports club', 'النادي الرياضي', 'health', 18500, 12),
     ('streaming', 'Streaming', 'الاشتراكات', 'home', 5500, 18),
-    ('parking', 'Parking', 'المواقف', 'transport', 7000, 24),
 ]
 for bid, en, ar, cat, cents, day in extra:
     if bid in have:
@@ -234,12 +233,12 @@ PYFIX
       adb shell run-as "$PKG" cp /data/local/tmp/p2.xml "shared_prefs/$f" >/dev/null 2>&1 || true
       # Read back what the device holds now: a patch that says it wrote is not
       # a patch the app will read. The two new ids are the proof.
-      local back parking carloan
+      local back water carloan
       back=$(adb shell run-as "$PKG" cat "shared_prefs/$f" 2>/dev/null | tr -d '\r')
-      parking=$(printf '%s' "$back" | grep -c 'parking')
+      water=$(printf '%s' "$back" | grep -c 'water')
       carloan=$(printf '%s' "$back" | grep -c 'car-loan')
-      echo "FIXTURES readback: parking=$parking car-loan=$carloan"
-      if [ "$parking" -ge 1 ] && [ "$carloan" -ge 1 ]; then
+      echo "FIXTURES readback: water=$water car-loan=$carloan"
+      if [ "$water" -ge 1 ] && [ "$carloan" -ge 1 ]; then
         echo "FIXTURES written on attempt $attempt"
         return 0
       fi
@@ -261,9 +260,16 @@ hide_system_bars() {
 # frame is whole: scroll to the end of the list first, so the last row is the
 # last row of the screen.
 scroll_end() {
-  local i=0
-  while [ $i -lt 5 ]; do
-    adb shell input swipe 540 1500 540 700 250 >/dev/null 2>&1 || true
+  # At 720dp the page is two panes with the list in one of them, and a swipe
+  # down the middle of the screen lands on the gap between the panes and moves
+  # nothing - the bills list stayed at the top and its last row was cut by the
+  # bottom edge. Both columns are swiped: the one that holds the list scrolls,
+  # the other does nothing.
+  local i=0 w
+  w=$(adb shell wm size | sed 's/.*: //' | cut -dx -f1)
+  while [ $i -lt 4 ]; do
+    adb shell input swipe $((w / 4)) 1500 $((w / 4)) 700 250 >/dev/null 2>&1 || true
+    adb shell input swipe $((w * 3 / 4)) 1500 $((w * 3 / 4)) 700 250 >/dev/null 2>&1 || true
     sleep 1
     i=$((i + 1))
   done
@@ -497,6 +503,10 @@ screen() { # name locale size
     # The first lesson page is a title and two lines, and the rest of the page is
     # empty - the blank-area defect again. Two taps in, the same lesson shows its
     # three steps, which fills the page with what the app actually teaches.
+    # Settings is a real screen with no gate and no price on it: it holds the
+    # language, the currency and the backup row.
+    settings) launch; tap_retry "$T_SETTINGS" && expect_screen "$M_SETTINGS" settings &&
+              scroll_end && shot "${size}_${loc}_08_settings" ;;
     lesson3)  launch; tap_retry "$T_LESSONS" && tap_retry "$T_LESSON1" &&
               tap_retry "$T_CONTINUE" && tap_retry "$T_CONTINUE" &&
               expect_screen "$M_LESSON" lesson3 &&
@@ -554,7 +564,7 @@ for loc in ${LOCALE:-en ar}; do
     T_LESSONS='دروس'; T_LESSONS_MARK='دروس المال'
     M_TODAY='آمن للإنفاق'; M_BUDGET='سجّل مصروفًا'; M_GOALS='أهداف الادخار'
     M_REPORT='تقرير الشهر'; M_EXPENSES='مصاريفك'; M_PAYDAYS='الرواتب القادمة'
-    M_DEBTS='ديون بفوائد'
+    M_DEBTS='ديون بفوائد'; T_SETTINGS='^الإعدادات'; M_SETTINGS='الإعدادات'
   else
     T_TODAY='^Today'; T_BUDGET='^Budget[ ]*$'; T_EXPENSES='^Your expenses'
     T_GOALS='^Savings goals'; T_REPORTS='^Month report'; T_BILLS='^Bills'
@@ -567,7 +577,7 @@ for loc in ${LOCALE:-en ar}; do
     T_LESSONS='Lessons'; T_LESSONS_MARK='Money lessons'
     M_TODAY='Safe to spend'; M_BUDGET='Record spending'; M_GOALS='Savings goals'
     M_REPORT='Month report'; M_EXPENSES='Your expenses'; M_PAYDAYS='Next paydays'
-    M_DEBTS='Debts with interest'
+    M_DEBTS='Debts with interest'; T_SETTINGS='^Settings'; M_SETTINGS='Settings'
   fi
   # Each language is its own build (the locale is a dart-define), so the data
   # has to be wiped between them or the first language keeps the seed.

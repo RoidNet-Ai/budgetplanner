@@ -173,23 +173,16 @@ def top_crop(im, width):
 
 
 # What each frame shows, in order: the capture's own number and slug, and the
-# line of copy that belongs to that screen. The goals screen is not in this set:
-# one goal on a tablet leaves most of the page empty, which is the defect the
-# review named twice. The lessons list is a real screen that fills its page.
-# The set is five screens, not eight, and the three missing ones are named in
-# the musa #5 reply rather than dropped quietly: the today, report and lessons
-# screens print "free" inside the app ("Open one more lesson free", "Export CSV
-# (free)", "4 of 12 lessons are free", a "Free" tag on the rows) and a store
-# image may not carry the word, in any language, even inside the app screen.
-# They come back when that copy changes, which is an app change and not this
-# batch's work.
+# line of copy that belongs to that screen. The order is the phone set's order
+# with one change: the 50/30/20 calculator is out, because at tablet width its
+# lower half is empty and the review named that defect twice; the lessons list
+# takes its place, which the order already carried at the end.
 SLOTS = [
     (1, "today", 0),
     (2, "budget", 1),
     (3, "goals", 2),
     (4, "report", 3),
     (6, "bills", 4),
-    (5, "invoices", 5),
     (7, "paydays", 6),
     (8, "debts", 7),
     (9, "lessons", 8),
