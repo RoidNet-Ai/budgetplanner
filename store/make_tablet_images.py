@@ -145,34 +145,31 @@ APP_BAR_PAD = {"seven": 42, "ten": 50}  # 28dp at each slot's density
 
 
 def top_crop(im, width):
-    """Rows to drop off the top: the status bar and the app bar's top padding.
+    """Rows to drop off the top: the status bar and nothing else.
 
-    The status bar's row of glyphs is short (18-21px) and sparse; the app bar's
-    row carries the back arrow and the page title, so it is taller (22-39px) and
-    much denser. The first band that is both is the app bar, whether or not a
-    status bar sits above it.
+    The status bar's glyphs - the clock, the battery - are the only dark pixels
+    in the first rows of a capture: the app bar below them draws its title
+    further down, and the page under it is the app's own background. So the
+    status bar ends just under the last row in the top band that carries any
+    dark pixel at all.
+
+    The previous version looked for the app bar by density and then subtracted
+    a pad, which put the boundary 40-50px too low and cut into the app bar's
+    title on one screen while leaving the clock on another. The band below is
+    narrow on purpose: it only ever contains the status bar, never a title.
     """
     w, h = im.size
     px = im.load()
-    bands = []
-    for y in range(0, int(h * 0.16)):
-        dark = sum(1 for x in range(0, w, 3) if sum(px[x, y]) < 330)
-        if dark > 2:
-            if bands and y - bands[-1][1] <= 6:
-                bands[-1][1] = y
-                bands[-1][2] = max(bands[-1][2], dark)
-            else:
-                bands.append([y, y, dark])
-    for i, (start, end, dark) in enumerate(bands):
-        if end - start >= 22 and dark >= 30:
-            top = max(0, start - APP_BAR_PAD[width])
-            if i:
-                # The status bar's glyphs are drawn over the app bar when
-                # immersive mode took, so the app bar's own padding is not
-                # enough: nothing of the clock may be left in the frame.
-                top = max(top, bands[i - 1][1] + 3)
-            return top
-    return 0
+    band = int(h * (0.055 if width == "seven" else 0.05))
+    last = None
+    for y in range(0, band):
+        dark = sum(1 for x in range(0, w, 3) if sum(px[x, y]) < 400)
+        if dark >= 3:
+            last = y
+    if last is None or last < 20:
+        # No status bar in this capture: the app starts at row 0.
+        return 0
+    return min(band, last + 12)
 
 
 # What each frame shows, in order: the capture's own number and slug, and the

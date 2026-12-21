@@ -228,6 +228,9 @@ PYFIX
     then
       adb push /tmp/prefs2.xml /data/local/tmp/p2.xml >/dev/null 2>&1 || true
       adb shell run-as "$PKG" sh -c "cat /data/local/tmp/p2.xml > shared_prefs/$f" >/dev/null 2>&1 || true
+      # Read back what the device holds now: a patch that says it wrote is not
+      # a patch the app will read.
+      echo "FIXTURES readback: $(adb shell run-as "$PKG" cat "shared_prefs/$f" 2>/dev/null | tr -d '\r' | grep -o 'flutter\.bills">.\{0,60\}' | head -1)"
       echo "FIXTURES written on attempt $attempt"
       return 0
     fi
