@@ -167,9 +167,9 @@ def tap_exact_scroll(text, step, tries=16):
                     return
             # Small steps: a full swipe can jump clean over the tile.
             if direction == "up":
-                adb("shell", "input", "swipe", "540", "1300", "540", "1000", "300")
+                adb("shell", "input", "swipe", "540", "1800", "540", "700", "300")
             else:
-                adb("shell", "input", "swipe", "540", "1000", "540", "1300", "300")
+                adb("shell", "input", "swipe", "540", "700", "540", "1800", "300")
             time.sleep(1)
     shot(f"FAIL-{step}")
     print("UI_TEXTS", texts(), flush=True)
