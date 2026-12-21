@@ -85,7 +85,7 @@ def find(text, timeout=30):
     """Bounds centre of the node whose text contains `text`, or None.
 
     Prefers a real text node over a tooltip content-desc (the paywall
-    close icon carries the same words as the Continue free button), and
+    close icon carries the same words as the Continue button), and
     the lower one when both are text.
     """
     deadline = time.time() + timeout
@@ -152,11 +152,11 @@ def back():
 
 
 def tap_close_x(step):
-    """Tap the paywall X: the topmost node described as Continue free."""
+    """Tap the paywall X: the topmost node described as Continue."""
     deadline = time.time() + 20
     while time.time() < deadline:
         cands = [n for n in nodes()
-                 if "Continue free" in n["desc"] and n["bounds"][1] < 400]
+                 if n["desc"] == "Continue" and n["bounds"][1] < 400]
         if cands:
             n = min(cands, key=lambda c: c["bounds"][1])
             tap(n["cx"], n["cy"])
@@ -275,8 +275,8 @@ def main():
     print("WELCOME_LIFETIME_DISCOUNT_PLAN "
           f"{any('Lifetime · welcome price' in t for t in welcome)}",
           flush=True)
-    # Close the welcome offer (Continue free button, lowest text node).
-    tap_text_scroll("Continue free", "paywall-welcome-close")
+    # Close the welcome offer (Continue button, lowest text node).
+    tap_text_scroll("Continue", "paywall-welcome-close")
 
     # Today home; give the banner time to load above the nav bar.
     expect("Safe to spend today", "home")
@@ -379,16 +379,31 @@ def main():
     # Month report and free CSV export (share sheet).
     expect("Safe to spend today", "home-before-reports", timeout=10) \
         if find("Safe to spend today", timeout=3) else swipe_down()
+    # Bills page opens from Today in English, no free claim on screen.
+    for _ in range(4):
+        if find("Bills", timeout=3):
+            break
+        swipe_down()
+    tap_text_scroll("Bills", "bills-open-en")
+    expect("Monthly bills", "bills-title-en")
+    shot("12b-bills-en")
+    bills_texts = texts()
+    print("BILLS_EN_TEXTS", bills_texts, flush=True)
+    if any("free" in x.lower() for x in bills_texts):
+        raise SystemExit(f"FAIL free-claim on bills screen {bills_texts}")
+    back()
+    time.sleep(2)
+
     tap_text_scroll("Month report", "reports-open")
-    expect("Export CSV (free)", "reports-csv-button")
+    expect("Export CSV", "reports-csv-button")
     shot("11-reports")
-    tap_text_scroll("Export CSV (free)", "reports-csv-tap")
+    tap_text_scroll("Export CSV", "reports-csv-tap")
     time.sleep(4)
     shot("12-csv-share-sheet")
     print("CSV_SHARE_TEXTS", texts(), flush=True)
     back()
     dismiss_fullscreen_ad_if_any("after-csv")
-    if find("Export CSV (free)", timeout=3):
+    if find("Export CSV", timeout=3):
         back()
 
     # Forecast is Pro-locked for a free user.
@@ -397,11 +412,11 @@ def main():
     shot("13-forecast-locked")
     back()
 
-    # Lessons: native ad at the free/locked boundary, then 3 free
+    # Lessons: native ad at the open/locked boundary, then 3 free
     # lessons walked page by page (goal, 4 steps, example, mistake,
     # try it, summary). The third completion is the interstitial break.
     tap_text("Lessons", "lessons-tab")
-    expect("4 of 12 lessons are free", "course-free-counter")
+    expect("4 of 12 lessons are open", "course-open-counter")
     shot("13b-course")
     for _ in range(3):
         swipe_up()
@@ -460,11 +475,11 @@ def main():
     # Rewarded entry: visible on Today before any quota is exhausted,
     # and on the locked lesson it opens.
     for _ in range(4):
-        if find("Open one more lesson free", timeout=3):
+        if find("Open one more lesson", timeout=3):
             break
         swipe_down()
     shot("14-home-rewarded-entry")
-    tap_text_scroll("Open one more lesson free", "rewarded-entry-tap")
+    tap_text_scroll("Open one more lesson", "rewarded-entry-tap")
     expect("Locked lesson", "locked-lesson")
     expect("Watch an ad to open this lesson", "rewarded-button")
     shot("14b-locked-lesson-rewarded")
@@ -518,7 +533,7 @@ def main():
         if find("Export backup file", timeout=3):
             break
         swipe_up()
-    expect("Backup and restore (free)", "settings-backup-title")
+    expect("Backup and restore", "settings-backup-title")
     expect("Restore from backup file", "settings-backup-restore")
     shot("15a-settings-backup")
     for _ in range(4):
@@ -580,6 +595,18 @@ def main():
     if bad:
         raise SystemExit(f"FAIL latin-digits: Arabic-Indic digits on home {bad}")
     print("ok latin-digits: Arabic home uses 0-9 only", flush=True)
+    # Arabic bills page opens from Today (Omar 2026-12-21: the Arabic
+    # tile would not open at tablet width), no free claim on screen.
+    tap_text_scroll("الفواتير", "bills-open-ar")
+    expect("الفواتير الشهرية", "bills-title-ar")
+    shot("16b-bills-arabic")
+    bills_ar_texts = texts()
+    print("BILLS_AR_TEXTS", bills_ar_texts, flush=True)
+    if any("مجان" in x for x in bills_ar_texts):
+        raise SystemExit(f"FAIL free-claim on Arabic bills {bills_ar_texts}")
+    back()
+    time.sleep(2)
+
     # Arabic lesson, RTL, Latin digits.
     tap_text("الدروس", "arabic-lessons-tab")
     expect("دروس المال", "arabic-course")

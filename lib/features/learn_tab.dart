@@ -85,7 +85,7 @@ class _LearnTabState extends State<LearnTab> {
         ),
         Text(
           s.f('lesson_free_line', {
-            'free': digits(s, freeLessonCount),
+            'open': digits(s, freeLessonCount),
             'total': digits(s, lessonCount),
           }),
           key: const ValueKey('lesson-free-line'),

@@ -218,24 +218,28 @@ class _TodayPageState extends State<TodayPage> {
           Icons.list_alt_outlined,
           s.t('expenses_title'),
           () => _open(ExpensesPage(store: store, s: s)),
+          keyName: 'today-section-expenses',
         ),
         _section(
           theme,
           Icons.receipt_long_outlined,
           s.t('section_bills'),
           () => _open(BillsPage(store: store, s: s)),
+          keyName: 'today-section-bills',
         ),
         _section(
           theme,
           Icons.savings_outlined,
           s.t('section_goals'),
           () => _open(GoalsPage(store: store, s: s)),
+          keyName: 'today-section-goals',
         ),
         _section(
           theme,
           Icons.bar_chart_outlined,
           s.t('section_reports'),
           () => _open(ReportsPage(store: store, s: s)),
+          keyName: 'today-section-reports',
         ),
         _section(
           theme,
@@ -243,18 +247,21 @@ class _TodayPageState extends State<TodayPage> {
           s.t('section_forecast'),
           () => _open(ForecastPage(store: store, s: s)),
           pro: true,
+          keyName: 'today-section-forecast',
         ),
         _section(
           theme,
           Icons.account_balance_outlined,
           s.t('section_debts'),
           () => _open(DebtsPage(store: store, s: s)),
+          keyName: 'today-section-debts',
         ),
         _section(
           theme,
           Icons.calendar_month_outlined,
           s.t('section_paydays'),
           () => _open(PaydaysPage(store: store, s: s, today: DateTime.now())),
+          keyName: 'today-section-paydays',
         ),
         _section(
           theme,
@@ -266,6 +273,7 @@ class _TodayPageState extends State<TodayPage> {
               body: PlannerTab(s: s),
             ),
           ),
+          keyName: 'today-section-calc',
         ),
       ],
     );
@@ -290,9 +298,14 @@ class _TodayPageState extends State<TodayPage> {
     String label,
     VoidCallback onTap, {
     bool pro = false,
+    required String keyName,
   }) {
     return Card(
       child: ListTile(
+        // A stable key per section tile: capture and test tools open a
+        // section by key, so a mirrored RTL layout can never send a tap
+        // to the wrong card (Arabic bills tile, tablet width, 2026-12-21).
+        key: ValueKey(keyName),
         leading: Icon(icon, size: 30),
         title: Text(label, style: theme.textTheme.titleMedium),
         trailing: Row(
