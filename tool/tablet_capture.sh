@@ -585,7 +585,7 @@ for loc in ${LOCALE:-en ar}; do
     M_REPORT='تقرير الشهر'; M_EXPENSES='مصاريفك'; M_PAYDAYS='الرواتب القادمة'
     M_DEBTS='ديون بفوائد'; T_SETTINGS='^الإعدادات'; M_SETTINGS='الإعدادات'
   else
-    T_TODAY='^Today'; T_BUDGET='^Budget[ ]*$'; T_EXPENSES='^Your expenses'
+    T_TODAY='^Today'; T_BUDGET='^Budget'; T_EXPENSES='^Your expenses'
     T_GOALS='^Savings goals'; T_REPORTS='^Month report'; T_BILLS='^Bills'
     T_PAYDAYS='^Next paydays'; T_DEBTS='^Debts'; T_BILLS_MARK='^Monthly bills'
     T_GROUPS='Edit groups'; M_GROUPS='Add, rename, or delete'

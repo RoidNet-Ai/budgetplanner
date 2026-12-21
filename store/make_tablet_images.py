@@ -189,7 +189,7 @@ SLOTS = [
     (6, "bills", 4),
     (5, "invoices", 5),
     (7, "paydays", 6),
-    (13, "lesson", 8),
+    (9, "lessons", 8),
     (8, "settings", 9),
 ]
 
