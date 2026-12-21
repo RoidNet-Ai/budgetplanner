@@ -294,7 +294,7 @@ def put(key, value):
 # The expense list is taller than a 7-inch page: twelve rows cannot fit, so
 # every screenshot of it cut a row at one end. Eight rows fit both sizes, so the
 # frame shows the whole list instead of a slice of it.
-entries = (get('entries') or [])[:8]
+entries = (get('entries') or [])[:6]
 put('entries', entries)
 
 bills = get('bills') or []
