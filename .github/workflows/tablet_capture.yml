@@ -22,6 +22,10 @@ name: Tablet captures (real tablet width, one language and one width per job)
 
 on:
   workflow_dispatch:
+    inputs:
+      screens:
+        description: 'Comma-separated screens to shoot'
+        default: 'lesson,lesson3'
   # Dispatch by path 404s for a workflow that only exists on a branch, so the
   # lane also starts on a push that touches its own two files. Nothing else
   # reaches it.
@@ -84,7 +88,7 @@ jobs:
         env:
           LOCALE: ${{ matrix.locale }}
           SIZE: ${{ matrix.size }}
-          SCREENS: today,budget,report,bills,invoices,paydays,lesson3,settings,lessons
+          SCREENS: ${{ inputs.screens || 'today,budget,report,bills,invoices,paydays,lesson3,settings,lessons' }}
         with:
           api-level: 34
           target: default
