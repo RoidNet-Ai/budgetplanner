@@ -146,7 +146,7 @@ def tap_text_scroll(text, step, tries=6):
     raise SystemExit(f"FAIL {step}: '{text}' never appeared after scrolling")
 
 
-def tap_exact_scroll(text, step, tries=8):
+def tap_exact_scroll(text, step, tries=16):
     """Tap the node whose text is exactly `text`, scrolling to it.
 
     Substring matching tapped the safe-to-spend card instead of the
@@ -162,9 +162,9 @@ def tap_exact_scroll(text, step, tries=8):
                     return
             # Small steps: a full swipe can jump clean over the tile.
             if direction == "up":
-                adb("shell", "input", "swipe", "540", "1400", "540", "900", "300")
+                adb("shell", "input", "swipe", "540", "1300", "540", "1000", "300")
             else:
-                adb("shell", "input", "swipe", "540", "900", "540", "1400", "300")
+                adb("shell", "input", "swipe", "540", "1000", "540", "1300", "300")
             time.sleep(1)
     shot(f"FAIL-{step}")
     print("UI_TEXTS", texts(), flush=True)
