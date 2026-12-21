@@ -153,13 +153,19 @@ def tap_exact_scroll(text, step, tries=8):
     bills tile in Arabic: its note contains the word for bills
     (Omar personal, 2026-12-21). Exact text cannot do that.
     """
-    for _ in range(tries):
-        for n in nodes():
-            if n["text"].strip() == text:
-                tap(n["cx"], n["cy"])
-                print(f"ok {step}: tapped exact '{text}'", flush=True)
-                return
-        swipe_up()
+    for direction in ("up", "down"):
+        for _ in range(tries):
+            for n in nodes():
+                if n["text"].strip() == text:
+                    tap(n["cx"], n["cy"])
+                    print(f"ok {step}: tapped exact '{text}'", flush=True)
+                    return
+            # Small steps: a full swipe can jump clean over the tile.
+            if direction == "up":
+                adb("shell", "input", "swipe", "540", "1400", "540", "900", "300")
+            else:
+                adb("shell", "input", "swipe", "540", "900", "540", "1400", "300")
+            time.sleep(1)
     shot(f"FAIL-{step}")
     print("UI_TEXTS", texts(), flush=True)
     raise SystemExit(f"FAIL {step}: exact '{text}' never appeared")
