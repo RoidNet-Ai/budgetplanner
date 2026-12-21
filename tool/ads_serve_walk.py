@@ -100,7 +100,7 @@ def main():
     time.sleep(5)
     shot("00_before")
     tap_text("Start planning", "onboarding-start")
-    tap_text("Continue free", "paywall-dismiss")
+    tap_text("Continue", "paywall-dismiss")
     wait_log("AdsInit: ready", 150, "ads-ready")
     wait_log("AdsInit: banner loaded", 150, "banner-loaded")
     time.sleep(3)

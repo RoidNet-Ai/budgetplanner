@@ -93,7 +93,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('+90'), findsNothing);
-    // Closing the first paywall (X here; Continue free is covered in
+    // Closing the first paywall (X here; Continue is covered in
     // upgrade_flow_test) shows the welcome offer once.
     await tester.tap(find.byKey(const ValueKey('paywall-close')));
     await tester.pumpAndSettle();
@@ -121,7 +121,7 @@ void main() {
     await tester.tap(find.text('Lessons'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('lesson-free-line')), findsOneWidget);
-    expect(find.text('4 of 12 lessons are free'), findsOneWidget);
+    expect(find.text('4 of 12 lessons are open'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const ValueKey('lesson-5')),
       200,

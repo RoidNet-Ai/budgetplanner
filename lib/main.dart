@@ -69,7 +69,7 @@ class _BudgetPlannerState extends State<BudgetPlanner> {
     if (!mounted) return;
     setState(() => _onboardingDone = true);
     // The paywall is offered once, after onboarding, never during it and
-    // never to a subscriber. Closing it (X or Continue free) shows the
+    // never to a subscriber. Closing it (X or Continue) shows the
     // one-time welcome offer immediately; closing that goes home. A
     // purchase or restore at either step skips the rest. Both flags are
     // set before showing, so the pair can never repeat.
