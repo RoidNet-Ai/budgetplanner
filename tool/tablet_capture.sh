@@ -294,16 +294,13 @@ def put(key, value):
 # The expense list is taller than a 7-inch page: twelve rows cannot fit, so
 # every screenshot of it cut a row at one end. Eight rows fit both sizes, so the
 # frame shows the whole list instead of a slice of it.
-entries = (get('entries') or [])[:6]
+entries = (get('entries') or [])[:4]
 put('entries', entries)
 
 bills = get('bills') or []
 have = {b.get('id') for b in bills}
 extra = [
-    ('water', 'Water', 'الماء', 'home', 14200, 3),
-    ('mobile', 'Mobile data', 'بيانات الجوال', 'home', 8900, 6),
     ('schoolbus', 'School bus', 'باص المدرسة', 'school', 32000, 9),
-    ('gym2', 'Sports club', 'النادي الرياضي', 'health', 18500, 12),
     ('streaming', 'Streaming', 'الاشتراكات', 'home', 5500, 18),
 ]
 for bid, en, ar, cat, cents, day in extra:
