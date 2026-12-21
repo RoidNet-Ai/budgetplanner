@@ -145,31 +145,30 @@ APP_BAR_PAD = {"seven": 42, "ten": 50}  # 28dp at each slot's density
 
 
 def top_crop(im, width):
-    """Rows to drop off the top: the status bar and nothing else.
+    """Rows to drop off the top: the status bar and nothing below it.
 
-    The status bar's glyphs - the clock, the battery - are the only dark pixels
-    in the first rows of a capture: the app bar below them draws its title
-    further down, and the page under it is the app's own background. So the
-    status bar ends just under the last row in the top band that carries any
-    dark pixel at all.
-
-    The previous version looked for the app bar by density and then subtracted
-    a pad, which put the boundary 40-50px too low and cut into the app bar's
-    title on one screen while leaving the clock on another. The band below is
-    narrow on purpose: it only ever contains the status bar, never a title.
+    The status bar is the first band of dark pixels in a capture - the clock and
+    the battery. The app bar's title is a second band, further down, and on the
+    English 7-inch set it started inside the old scan window: the crop took the
+    last dark row it found and cut the page title off the top of all six frames.
+    Only the first band is the status bar, so only the first band is dropped.
     """
     w, h = im.size
     px = im.load()
     band = int(h * (0.055 if width == "seven" else 0.05))
-    last = None
+    in_band = False
+    end = None
     for y in range(0, band):
         dark = sum(1 for x in range(0, w, 3) if sum(px[x, y]) < 400)
         if dark >= 3:
-            last = y
-    if last is None or last < 20:
-        # No status bar in this capture: the app starts at row 0.
+            in_band = True
+            end = y
+        elif in_band and dark == 0:
+            # The status bar's glyphs have ended; the app bar starts below.
+            break
+    if end is None or end < 20:
         return 0
-    return min(band, last + 12)
+    return min(band, end + 10)
 
 
 # What each frame shows, in order: the capture's own number and slug, and the
@@ -189,6 +188,8 @@ SLOTS = [
     (6, "bills", 4),
     (5, "invoices", 5),
     (7, "paydays", 6),
+    (3, "goals", 2),
+    (9, "lessons", 8),
 ]
 
 # The expense list carries the expense caption and the bills list keeps the bill

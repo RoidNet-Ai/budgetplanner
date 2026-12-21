@@ -702,9 +702,9 @@ for loc in ${LOCALE:-en ar}; do
   # The size goes on before the app is ever started, so the app builds at the
   # width the frame claims and nothing has to survive a resize mid-session.
   case "${SIZE:-both}" in
-    seven) set_size 1080 1920 240 || exit 1 ;;
+    seven) set_size 1080 1920 288 || exit 1 ;;
     ten)   set_size 1440 2560 288 || exit 1 ;;
-    *)     set_size 1080 1920 240 || exit 1 ;;
+    *)     set_size 1080 1920 288 || exit 1 ;;
   esac
   # The seed writes the app's first month; these two pages need the rest of it.
   launch
