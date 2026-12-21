@@ -1,0 +1,107 @@
+name: Tablet captures (real tablet width, one language and one width per job)
+
+# Shoots the store screens from the running app at 720dp and 800dp wide.
+#
+# Why this lane exists: the Play tablet sets were being composed from phone
+# captures, so they showed a phone layout inside a tablet frame. The app's own
+# tablet layout starts at 600dp (lib/core/layout.dart), so the only honest way
+# to show it is to run the app on a device that reports that width.
+#
+# One language and one width per job, on purpose. The locale is a compile-time
+# define in this app, and installing a second 180MB APK over the first killed
+# the emulator twice at the exact moment the Arabic pass started. Switching
+# widths on one boot killed the last frame of the second width on four runs,
+# because the emulator stops answering screencap about six minutes in. Four
+# jobs boot in parallel and each installs once and shoots one width.
+#
+# The 7-inch slot is shot at 720dp, not 600dp: 600dp is exactly the app's
+# breakpoint and the emulator reports the width a hair under it, which put the
+# phone layout back in the frame on an earlier run.
+#
+# Nothing here uploads to a store; the artifact is the capture set.
+
+on:
+  workflow_dispatch:
+    inputs:
+      screens:
+        description: 'Comma-separated screens to shoot'
+        default: 'today,budget,report,bills,invoices,paydays,goals,lessons'
+  # Dispatch by path 404s for a workflow that only exists on a branch, so the
+  # lane also starts on a push that touches its own two files. Nothing else
+  # reaches it.
+  push:
+    paths:
+      - .github/workflows/tablet_capture.yml
+      - tool/tablet_capture.sh
+
+concurrency:
+  group: tablet-captures-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        locale: [en, ar]
+        size: [seven, ten]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+
+      - name: Build capture APK (${{ matrix.locale }})
+        run: |
+          flutter build apk --debug --target-platform android-x64 \
+            --dart-define=CAPTURE_MODE=true \
+            --dart-define=CAPTURE_LOCALE=${{ matrix.locale }}
+          cp build/app/outputs/flutter-apk/app-debug.apk \
+             "build/app/outputs/flutter-apk/app-${{ matrix.locale }}.apk"
+          ls -l build/app/outputs/flutter-apk/
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot once and capture the ${{ matrix.size }}-inch set
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          LOCALE: ${{ matrix.locale }}
+          SIZE: ${{ matrix.size }}
+          SCREENS: ${{ inputs.screens || 'today,budget,report,bills,invoices,paydays,goals,lessons' }}
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: mkdir -p build/tablet-shots && bash tool/tablet_capture.sh 2>&1 | tee build/tablet-shots/run.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tablet-${{ matrix.locale }}-${{ matrix.size }}
+          path: build/tablet-shots/
+          if-no-files-found: error
