@@ -117,24 +117,27 @@ wait_for_app() {
 # tablet width. A capture at 411dp looks exactly like a tablet capture until
 # someone opens it, and then the whole set is wrong again.
 set_size() { # width height density
-  local w="$1" h="$2" dpi="$3" got_dpi got_w dp i=0
-  adb shell wm size "${w}x${h}" >/dev/null 2>&1 || true
-  adb shell wm density "$dpi" >/dev/null 2>&1 || true
-  sleep 3
-  while [ "$i" -lt 3 ]; do
-    got_dpi=$(adb shell wm density | sed -n 's/.*Override density: *\([0-9]*\).*/\1/p' | head -1)
-    [ -n "$got_dpi" ] || got_dpi=$(adb shell wm density | sed -n 's/.*Physical density: *\([0-9]*\).*/\1/p' | head -1)
-    got_w=$(adb shell wm size | sed -n 's/.*Override size: *\([0-9]*\)x.*/\1/p' | head -1)
-    [ -n "$got_w" ] || got_w=$(adb shell wm size | sed -n 's/.*Physical size: *\([0-9]*\)x.*/\1/p' | head -1)
-    dp=$(( got_w * 160 / got_dpi ))
-    echo "size ${got_w}px at ${got_dpi}dpi = ${dp}dp"
-    if [ "$dp" -ge 600 ]; then return 0; fi
-    echo "not a tablet width yet; retrying"
+  local w="$1" h="$2" dpi="$3" got_dpi got_w got_h dp i=0
+  while [ "$i" -lt 4 ]; do
+    adb shell wm size "${w}x${h}" >/dev/null 2>&1 || true
     adb shell wm density "$dpi" >/dev/null 2>&1 || true
     sleep 3
+    got_w=$(adb shell wm size | sed -n 's/.*Override size: *\([0-9]*\)x\([0-9]*\).*/\1/p' | head -1)
+    got_h=$(adb shell wm size | sed -n 's/.*Override size: *\([0-9]*\)x\([0-9]*\).*/\2/p' | head -1)
+    got_dpi=$(adb shell wm density | sed -n 's/.*Override density: *\([0-9]*\).*/\1/p' | head -1)
+    dp=$(( ${got_w:-0} * 160 / ${got_dpi:-320} ))
+    echo "size ${got_w:-none}x${got_h:-none} at ${got_dpi:-none}dpi = ${dp}dp (want ${w}x${h} at ${dpi}dpi)"
+    # Both the pixel size and the width in dp, because a 600dp screen at the
+    # emulator's own resolution passes a dp-only check while the capture is
+    # 1080 wide and the 10-inch slot silently ships an upscaled phone-sized
+    # screenshot. One run did exactly that.
+    if [ "${got_w:-0}" = "$w" ] && [ "${got_h:-0}" = "$h" ] && [ "$dp" -ge 600 ]; then
+      return 0
+    fi
+    echo "the size did not take; setting it again"
     i=$((i + 1))
   done
-  echo "REFUSING to capture: ${dp}dp is a phone width"
+  echo "REFUSING to capture: the device is not at ${w}x${h}"
   return 1
 }
 
@@ -266,7 +269,8 @@ scroll_end() {
   # bottom edge. Both columns are swiped: the one that holds the list scrolls,
   # the other does nothing.
   local i=0 w
-  w=$(adb shell wm size | sed 's/.*: //' | cut -dx -f1)
+  w=$(adb shell wm size | sed -n 's/.*size: *\([0-9]*\)x.*/\1/p' | head -1)
+  [ -n "$w" ] || w=1080
   while [ $i -lt 4 ]; do
     adb shell input swipe $((w / 4)) 1500 $((w / 4)) 700 250 >/dev/null 2>&1 || true
     adb shell input swipe $((w * 3 / 4)) 1500 $((w * 3 / 4)) 700 250 >/dev/null 2>&1 || true
@@ -593,6 +597,13 @@ for loc in ${LOCALE:-en ar}; do
     echo "install failed for $loc"; exit 1
   fi
   hide_system_bars
+  # The size goes on before the app is ever started, so the app builds at the
+  # width the frame claims and nothing has to survive a resize mid-session.
+  case "${SIZE:-both}" in
+    seven) set_size 1080 1920 240 || exit 1 ;;
+    ten)   set_size 1440 2560 288 || exit 1 ;;
+    *)     set_size 1080 1920 240 || exit 1 ;;
+  esac
   # The seed writes the app's first month; these two pages need the rest of it.
   launch
   boost_fixtures "$loc"
@@ -604,10 +615,9 @@ for loc in ${LOCALE:-en ar}; do
   # screencap about six minutes into the second pass. SIZE=seven or SIZE=ten
   # runs one width; without it, both, for a local run.
   case "${SIZE:-both}" in
-    seven) set_size 1080 1920 240 || exit 1; walk "$loc" seven || rc=1 ;;
-    ten)   set_size 1440 2560 288 || exit 1; walk "$loc" ten || rc=1 ;;
-    *)     set_size 1080 1920 240 || exit 1; walk "$loc" seven || rc=1
-           set_size 1440 2560 288 || exit 1; walk "$loc" ten || rc=1 ;;
+    seven) walk "$loc" seven || rc=1 ;;
+    ten)   walk "$loc" ten || rc=1 ;;
+    *)     walk "$loc" seven || rc=1 ;;
   esac
 done
 

@@ -173,19 +173,24 @@ def top_crop(im, width):
 
 
 # What each frame shows, in order: the capture's own number and slug, and the
-# line of copy that belongs to that screen. The order is the phone set's order
-# with one change: the 50/30/20 calculator is out, because at tablet width its
-# lower half is empty and the review named that defect twice; the lessons list
-# takes its place, which the order already carried at the end.
+# line of copy that belongs to that screen.
+#
+# The phone set's order, with the screens that carry a gate or a tier marker
+# left out and two ungated ones in their place. The goals page shows the free
+# tier's single goal ("one goal open to you"), the debts page ends on the app's
+# own payoff-plan card that offers Pro, and the lesson list marks eight of its
+# twelve rows Pro - a store image may not offer a tier or draw its boundary.
+# The lesson page carries the course copy instead: a real lesson, three steps
+# in, with nothing on it that is not in the app for a free reader.
 SLOTS = [
     (1, "today", 0),
     (2, "budget", 1),
-    (3, "goals", 2),
     (4, "report", 3),
     (6, "bills", 4),
+    (5, "invoices", 5),
     (7, "paydays", 6),
-    (8, "debts", 7),
-    (9, "lessons", 8),
+    (13, "lesson3", 8),
+    (8, "settings", 9),
 ]
 
 # The expense list carries the expense caption and the bills list keeps the bill
