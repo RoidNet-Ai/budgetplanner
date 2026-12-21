@@ -599,7 +599,7 @@ for loc in ${LOCALE:-en ar}; do
     M_LESSON3='Step '
     M_BILLS_BODY='A bill comes back every period'
     T_LESSONS='Lessons'; T_LESSONS_MARK='Money lessons'
-    M_TODAY='Safe to spend'; M_BUDGET='Record spending'; M_GOALS='Savings goals'
+    M_TODAY='Safe to spend'; M_BUDGET='Budget'; M_GOALS='Savings goals'
     M_REPORT='Month report'; M_EXPENSES='Your expenses'; M_PAYDAYS='Next paydays'
     M_DEBTS='Debts with interest'; T_SETTINGS='^Settings'; M_SETTINGS='Settings'
     T_CALC='^Calculator'; M_CALC='50'

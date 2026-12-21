@@ -189,21 +189,19 @@ SLOTS = [
     (6, "bills", 4),
     (5, "invoices", 5),
     (7, "paydays", 6),
+    (3, "goals", 2),
     (9, "lessons", 8),
-    (8, "settings", 9),
 ]
 
 # The expense list carries the expense caption and the bills list keeps the bill
 # caption the phone set uses, because those two frames are not the screens the
 # phone set's order names.
 COPY_OVERRIDE = {
-    5: {
+    # Keyed by slug, not by capture number: the expense list and the calculator
+    # are both capture 05 and a number key gave one of them the other's copy.
+    "invoices": {
         "en": ("Every expense,\none clear list", "Edit and delete on every row"),
         "ar": ("كل مصروف\nفي قائمة واحدة", "تعديل وحذف على كل سطر"),
-    },
-    13: {
-        "en": ("Learn the why,\nnot just the how", "Twelve short lessons, one idea per page"),
-        "ar": ("تعلّم السبب،\nلا الخطوات فقط", "اثنا عشر درسًا قصيرًا، فكرة في كل صفحة"),
     },
 }
 
@@ -300,8 +298,8 @@ def main():
             shots = []
             for number, slug, idx in SLOTS:
                 hl, sub = copy[idx][:2]
-                if number in COPY_OVERRIDE:
-                    hl, sub = COPY_OVERRIDE[number][lang]
+                if slug in COPY_OVERRIDE:
+                    hl, sub = COPY_OVERRIDE[slug][lang]
                 cap = tablet_frame(lang, number, slug, inch)
                 if cap is None:
                     continue
