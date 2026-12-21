@@ -140,6 +140,52 @@ tap_rail() {
   sleep 3
 }
 
+# At 600dp the app has no rail: the four destinations sit in a bar along the
+# bottom. The app bar's title is still at the top and still starts with the same
+# word in English, so the tap takes the lowest match on the screen instead of
+# the highest - the title can never be the lowest thing.
+find_node_bottom() {
+  adb shell uiautomator dump /sdcard/ui_bot.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui_bot.xml /tmp/ui_bot.xml >/dev/null 2>&1 || true
+  python3 - "$1" <<'PYBOT'
+import re, sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse('/tmp/ui_bot.xml').getroot()
+except Exception:
+    sys.exit(0)
+pat = re.compile(sys.argv[1])
+best = None
+h = 0
+for node in root.iter('node'):
+    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
+    if m:
+        h = max(h, int(m.group(4)))
+for node in root.iter('node'):
+    text = ((node.get('text') or '') + ' ' + (node.get('content-desc') or '')).strip()
+    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
+    if not (text and pat.search(text) and m):
+        continue
+    x1, y1, x2, y2 = (int(m.group(i)) for i in range(1, 5))
+    cy = (y1 + y2) // 2
+    if h and cy < h * 0.09:
+        continue
+    if best is None or cy > best[1]:
+        best = ((x1 + x2) // 2, cy)
+if best:
+    print(best[0], best[1])
+PYBOT
+}
+
+tap_dest() {
+  local pat="$1" coords=""
+  coords=$(find_node_rail "$pat")
+  if [ -z "$coords" ]; then coords=$(find_node_bottom "$pat"); fi
+  if [ -z "$coords" ]; then echo "MISS-DEST $pat"; return 1; fi
+  # shellcheck disable=SC2086
+  adb shell input tap $coords
+  sleep 3
+}
+
 tap() {
   local pat="$1" tries=0 coords=""
   while [ "$tries" -lt 4 ] && [ -z "$coords" ]; do
@@ -516,7 +562,7 @@ screen() { # name locale size
     budget)   launch
               local tries=0
               while [ "$tries" -lt 3 ]; do
-                tap_rail "$T_BUDGET" || return 1
+                tap_dest "$T_BUDGET" || return 1
                 sleep 3
                 ui_has "$M_TODAY" || break
                 echo "budget: still on Today after the rail tap (try $((tries + 1)))"
