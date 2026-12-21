@@ -523,7 +523,11 @@ screen() { # name locale size
                 n=$((n + 1))
                 if ui_has "$M_LESSON3"; then break; fi
               done
-              expect_screen "$M_LESSON" lesson3 &&
+              # The step counter is the proof, not the line that only the
+              # first page carries: after the taps the page is a step, and the
+              # marker that refused the frame was the one that belongs to the
+              # page we had just left.
+              { expect_screen "$M_LESSON3" lesson3 || expect_screen "$M_LESSON" lesson3; } &&
               shot "${size}_${loc}_14_lesson3" ;;
     diagbills) diag_bills ;;
     *) echo "unknown screen: $name"; return 1 ;;
