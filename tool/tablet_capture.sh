@@ -29,7 +29,7 @@ mkdir -p "$OUT"
 # leaves the clock in the picture.
 record_insets() { # name
   adb shell dumpsys window 2>/dev/null \
-    | grep -E 'ITYPE_STATUS_BAR|ITYPE_NAVIGATION_BAR' | head -6 \
+    | grep -E 'ITYPE_STATUS_BAR|ITYPE_NAVIGATION_BAR|mStableInsets|mContentInsets' | head -8 \
     > "$OUT/$1.insets" || true
   echo "insets $(tr -d '\r' < "$OUT/$1.insets" | tr '\n' ' ' | cut -c1-160)"
 }
@@ -46,6 +46,10 @@ shot() {
     if [ -s "$OUT/$name.png" ]; then
       echo "captured $name at $(adb shell wm size | sed 's/.*: //')"
       record_insets "$name"
+      # The bars are hidden for the whole walk (immersive.full), so the capture
+      # is the app and nothing else: nothing to crop, nothing to cut. The
+      # renderer reads this marker and takes no rows off either end.
+      : > "$OUT/$name.nobars"
       return 0
     fi
     try=$((try + 1))
@@ -752,6 +756,12 @@ for loc in ${LOCALE:-en ar}; do
     ten)   set_size 1440 2560 288 || exit 1 ;;
     *)     set_size 1080 1920 288 || exit 1 ;;
   esac
+  # Both system bars off for the whole walk. The app draws edge to edge, so a
+  # capture carries the emulator's clock and its navigation buttons, and every
+  # attempt to crop them off by guesswork cut a row of the app instead: the top
+  # row on one set, the last row on another. Immersive mode removes them at the
+  # source, so the frame is the app and nothing is cropped.
+  adb shell settings put global policy_control immersive.full=* >/dev/null 2>&1 || true
   # The seed writes the app's first month; these two pages need the rest of it.
   launch
   boost_fixtures "$loc"
@@ -769,6 +779,7 @@ for loc in ${LOCALE:-en ar}; do
   esac
 done
 
+adb shell settings put global policy_control null >/dev/null 2>&1 || true
 adb shell wm size reset >/dev/null 2>&1 || true
 adb shell wm density reset >/dev/null 2>&1 || true
 exit $rc
