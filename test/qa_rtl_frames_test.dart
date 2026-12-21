@@ -21,6 +21,11 @@ import 'package:budgetplanner/features/debts_page.dart';
 import 'package:budgetplanner/features/paydays_page.dart';
 import 'package:budgetplanner/main.dart';
 
+// A fixed clock, not DateTime.now(): the frames carry dates, so a golden
+// recorded from the real clock is a picture of the day it was recorded and
+// fails the next morning. Same rule as the app's own clock seam.
+final _today = DateTime(2026, 12, 20, 12);
+
 Future<void> _font(String family, List<String> paths) async {
   final loader = FontLoader(family);
   for (final path in paths) {
@@ -106,7 +111,7 @@ void main() {
       navigator.push(
         MaterialPageRoute(
           builder: (_) =>
-              PaydaysPage(store: store, s: S('ar'), today: DateTime.now()),
+              PaydaysPage(store: store, s: S('ar'), today: _today),
         ),
       );
       await tester.pumpAndSettle();
@@ -175,7 +180,7 @@ void main() {
       navigator.push(
         MaterialPageRoute(
           builder: (_) =>
-              PaydaysPage(store: store, s: S('ar'), today: DateTime.now()),
+              PaydaysPage(store: store, s: S('ar'), today: _today),
         ),
       );
       await tester.pumpAndSettle();
@@ -192,7 +197,7 @@ void main() {
       navigator.push(
         MaterialPageRoute(
           builder: (_) =>
-              PaydaysPage(store: store, s: S('ar'), today: DateTime.now()),
+              PaydaysPage(store: store, s: S('ar'), today: _today),
         ),
       );
       await tester.pumpAndSettle();

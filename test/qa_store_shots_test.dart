@@ -29,6 +29,11 @@ import 'package:budgetplanner/main.dart';
 
 import 'frame_edges.dart';
 
+// A fixed clock, not DateTime.now(): the frames carry dates, so a golden
+// recorded from the real clock is a picture of the day it was recorded and
+// fails the next morning. Same rule as the app's own clock seam.
+final _today = DateTime(2026, 12, 20, 12);
+
 Future<void> _font(String family, List<String> paths) async {
   final loader = FontLoader(family);
   for (final path in paths) {
@@ -98,7 +103,7 @@ void main() {
         plannedCents: 30000,
       ),
     ]);
-    final now = DateTime.now();
+    final now = _today;
     await store.setBills([
       Bill(
         id: 'rent',
@@ -366,7 +371,7 @@ void main() {
       '06-calc',
     );
     await push(
-      PaydaysPage(store: store, s: s, today: DateTime.now()),
+      PaydaysPage(store: store, s: s, today: _today),
       '07-paydays',
     );
     await push(DebtsPage(store: store, s: s), '08-debts');
