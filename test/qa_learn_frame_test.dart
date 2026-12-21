@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:budgetplanner/core/billing.dart';
 import 'package:budgetplanner/core/store.dart';
 import 'package:budgetplanner/core/strings.dart';
 import 'package:budgetplanner/features/home_page.dart';
@@ -101,6 +102,12 @@ void main() {
         'is_premium': true,
       });
       final store = await Store.open();
+      // The lesson gate reads Billing.isPro, which the app sets in main(), not
+      // in the widget: a test that pumps the widget alone leaves it false and
+      // records a paywall instead of a lesson. Set it here, and put it back so
+      // the next test in the file starts from the app's real default.
+      Billing.isPro.value = true;
+      addTearDown(() => Billing.isPro.value = false);
       tester.view.physicalSize = const Size(390 * 3, 844 * 3);
       tester.view.devicePixelRatio = 3;
       addTearDown(tester.view.reset);
@@ -125,9 +132,24 @@ void main() {
         find.byType(LessonPage),
         matchesGoldenFile('goldens/lesson-12-390.png'),
       );
-      // The same screen with the answer open, which is the other half of the
+      // The same lesson with the answer open, which is the other half of the
       // flow: the answer must read as part of the lesson, not as a stray line.
-      await tester.tap(find.text(S('ar').t('show_answer')));
+      // The lesson is paged now and the question and its answer sit on the last
+      // page, so walk to the end the way a person would; asking the first page
+      // for the button is what broke this test when the lesson grew pages.
+      final showAnswer = find.byKey(const ValueKey('lesson-show-answer'));
+      for (var step = 0; step < LessonPage.pageCount; step++) {
+        if (showAnswer.evaluate().isNotEmpty) break;
+        await tester.tap(find.byKey(const ValueKey('lesson-next')));
+        await tester.pumpAndSettle();
+      }
+      expect(showAnswer, findsOneWidget);
+      await tester.scrollUntilVisible(
+        showAnswer,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(showAnswer);
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(LessonPage),

@@ -118,9 +118,17 @@ void main() {
       navigator.pop();
       await tester.pumpAndSettle();
       // One of the six dialogs that used to inherit left to right: the record
-      // spending dialog, opened from its own button on the period screen.
+      // spending dialog, opened from its own button on the period screen. The
+      // app opens on today now, so reach the period tab the way a person does
+      // instead of assuming the period screen is the first thing shown.
+      await tester.tap(find.text(S('ar').t('tab_budget')));
+      await tester.pumpAndSettle();
       final add = find.text(S('ar').t('add_spending'));
-      await tester.scrollUntilVisible(add, 400);
+      await tester.scrollUntilVisible(
+        add,
+        400,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(add);
       await tester.pumpAndSettle();
       await expectLater(
