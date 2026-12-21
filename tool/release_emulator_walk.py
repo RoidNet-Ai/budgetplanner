@@ -146,6 +146,19 @@ def tap_text_scroll(text, step, tries=6):
     raise SystemExit(f"FAIL {step}: '{text}' never appeared after scrolling")
 
 
+def scroll_search(text, tries=8):
+    """Scroll down looking for text, then back up: a long Settings list
+    is easy to overshoot, and one direction alone misses the section."""
+    for _ in range(tries):
+        if find(text, timeout=3):
+            return True
+        swipe_up()
+    for _ in range(tries):
+        if find(text, timeout=3):
+            return True
+        swipe_down()
+    return find(text, timeout=3) is not None
+
 def back():
     adb("shell", "input", "keyevent", "4")
     time.sleep(2)
@@ -529,32 +542,18 @@ def main():
     # in Settings (competitor-gap fixes), not buried or paywalled.
     tap_text_scroll("Export backup file", "settings-backup-visible") \
         if False else None
-    for _ in range(4):
-        if find("Export backup file", timeout=3):
-            break
-        swipe_up()
+    scroll_search("Backup and restore")
     expect("Backup and restore", "settings-backup-title")
     expect("Restore from backup file", "settings-backup-restore")
     shot("15a-settings-backup")
-    for _ in range(4):
-        if find("Manage or cancel subscription", timeout=3):
-            break
-        swipe_up()
+    scroll_search("Manage or cancel subscription")
     expect("Manage or cancel subscription", "settings-manage-subscription")
+    scroll_search("Restore purchases")
     expect("Restore purchases", "settings-restore-purchases")
     shot("15b-settings-subscription")
     # Reset: backup first, explicit confirmation, dismissing the backup
     # share clears nothing.
-    for _ in range(6):
-        if find("Start again", timeout=3):
-            break
-        swipe_up()
-    else:
-        # Overshot to the bottom of Settings: walk back up.
-        for _ in range(6):
-            if find("Start again", timeout=3):
-                break
-            swipe_down()
+    scroll_search("Start again")
     expect("Start again", "settings-reset-title")
     shot("15d-settings-reset")
     tap_text_scroll("Clear this period", "reset-period-open")
@@ -569,10 +568,7 @@ def main():
     shot("15g-reset-dismissed")
     print("RESET_AFTER_DISMISS_TEXTS", texts(), flush=True)
     # WhatsApp contact button, with no phone number shown anywhere.
-    for _ in range(6):
-        if find("Message us on WhatsApp", timeout=3):
-            break
-        swipe_up()
+    scroll_search("Message us on WhatsApp")
     expect("Message us on WhatsApp", "settings-whatsapp")
     shot("15h-settings-whatsapp")
     settings_texts = texts()
