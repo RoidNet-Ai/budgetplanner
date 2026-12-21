@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ads/ad_config.dart';
+import 'config/app_config.dart';
 import 'daily_budget.dart';
 import 'debt.dart';
 import 'period.dart';
@@ -32,7 +33,9 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
   await prefs.setBool('onboardingSeen', true);
   await prefs.setBool('paywallShown', true);
   await prefs.setBool('welcomePaywallShown', true);
-  await prefs.setString('currency', captureLocale == 'ar' ? 'SAR' : 'USD');
+  // One currency for every capture, whatever the interface language: the same
+  // figures in two languages must not read as two different currencies.
+  await prefs.setString('currency', AppConfig.defaultCurrency);
 
   const planned = <String, int>{
     'home': 120000,

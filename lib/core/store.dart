@@ -76,9 +76,10 @@ class Store {
       _p.setBool('welcomePaywallShown', true);
 
   /// Currency label the person picked in onboarding (a code like USD or
-  /// SAR), shown beside amounts. Empty until picked; amounts themselves
-  /// are unitless hundredths either way.
-  String get currency => _p.getString('currency') ?? '';
+  /// SAR), shown beside amounts. Amounts themselves are unitless hundredths
+  /// either way. Never derived from the interface language: it falls back to
+  /// AppConfig.defaultCurrency only when the person has not picked one.
+  String get currency => _p.getString('currency') ?? AppConfig.defaultCurrency;
   Future<void> setCurrency(String v) => _p.setString('currency', v);
 
   /// Expected pay on the next payday, for the Pro cash-flow forecast.
