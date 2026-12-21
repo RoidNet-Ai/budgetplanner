@@ -480,3 +480,5 @@ exit $rc
 
 echo "--- tablet screens ---"
 ls -l "$OUT"
+
+# (lane trigger marker)
