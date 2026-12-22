@@ -485,8 +485,16 @@ scroll_top() {
 # exactly the pixels it travels.
 scroll_gap() {
   local w h d try=0
-  w=$(adb shell wm size | sed -n 's/.*size: *\([0-9]*\)x.*/\1/p' | head -1); [ -n "$w" ] || w=1080
-  h=$(adb shell wm size | sed -n 's/.*size: *[0-9]*x\([0-9]*\).*/\1/p' | head -1); [ -n "$h" ] || h=1920
+  # wm size prints the physical size and the override the capture runs at; the
+  # capture is the override, and taking the first number measured the edge
+  # against a screen 480px taller than the picture.
+  sz=$(adb shell wm size 2>/dev/null | tr -d '\r')
+  w=$(echo "$sz" | sed -n 's/.*Override size: *\([0-9]*\)x[0-9]*.*/\1/p')
+  h=$(echo "$sz" | sed -n 's/.*Override size: *[0-9]*x\([0-9]*\).*/\1/p')
+  [ -n "$w" ] || w=$(echo "$sz" | sed -n 's/.*Physical size: *\([0-9]*\)x[0-9]*.*/\1/p')
+  [ -n "$h" ] || h=$(echo "$sz" | sed -n 's/.*Physical size: *[0-9]*x\([0-9]*\).*/\1/p')
+  [ -n "$w" ] || w=1080
+  [ -n "$h" ] || h=1920
   # The frame's bottom edge is the top of the navigation bar, not the bottom of
   # the screen: the renderer drops that bar. Measuring the edge against the
   # screen meant a row cut by the frame was never seen as cut, and every 7-inch
@@ -495,7 +503,9 @@ scroll_gap() {
   # carries no frame line for it, so the bar is taken from the density: it is
   # 60dp tall at every size these captures run at, and the renderer's own bar
   # finder reads 108px on a 288dpi capture, which is the same 60dp.
-  dpi=$(adb shell wm density 2>/dev/null | sed -n 's/.*: *\([0-9]*\).*/\1/p' | head -1)
+  den=$(adb shell wm density 2>/dev/null | tr -d '\r')
+  dpi=$(echo "$den" | sed -n 's/.*Override density: *\([0-9]*\).*/\1/p')
+  [ -n "$dpi" ] || dpi=$(echo "$den" | sed -n 's/.*Physical density: *\([0-9]*\).*/\1/p')
   [ -n "$dpi" ] || dpi=288
   nav=$((60 * dpi / 160))
   if [ "$nav" -gt 0 ] && [ "$nav" -lt $((h / 4)) ]; then
@@ -770,7 +780,7 @@ screen() { # name locale size
     report)   launch; tap_retry "$T_REPORTS" && expect_screen "$M_REPORT" report &&
               shot "${size}_${loc}_04_report" ;;
     invoices) launch; tap_retry "$T_EXPENSES" && expect_screen "$M_EXPENSES" invoices &&
-              shot "${size}_${loc}_05_invoices" ;;
+              settle "$size" && shot "${size}_${loc}_05_invoices" ;;
     # The 50/30/20 calculator is a learning tool with empty space under its
     # inputs at any width; the bills list is the app in use and fills the screen.
     # The bills page is proved by its title or, failing that, by the intro line
@@ -850,7 +860,7 @@ screen() { # name locale size
     # three steps, which fills the page with what the app actually teaches.
     # The 50/30/20 calculator: no tier, no price, a real screen of the app.
     calculator) launch; tap_retry "$T_CALC" && expect_screen "$M_CALC" calculator &&
-              shot "${size}_${loc}_05_calc" ;;
+              settle "$size" && shot "${size}_${loc}_05_calc" ;;
     # Settings is a real screen with no gate and no price on it: it holds the
     # language, the currency and the backup row.
     settings) launch; tap_retry "$T_SETTINGS" && expect_screen "$M_SETTINGS" settings &&
