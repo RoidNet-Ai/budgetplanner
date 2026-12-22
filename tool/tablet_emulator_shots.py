@@ -61,8 +61,18 @@ def main():
     adb("shell", "wm", "density", "320")
     apk = "build/app/outputs/flutter-apk/app-debug.apk"
     adb("install", "-r", apk)
-    adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity")
-    time.sleep(6)
+    title = "Budget Planner" if LOCALE == "en" else "مخطط الميزانية"
+    for attempt in range(6):
+        adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity", check=False)
+        time.sleep(5)
+        if title in hierarchy():
+            break
+        # A size change can leave the launcher ANR dialog in front.
+        tap_text("Wait")
+        print(f"launch attempt {attempt + 1}: app not in front yet", flush=True)
+    else:
+        print(hierarchy()[:3000])
+        raise SystemExit("app did not come to the front")
     for name, label in TABS[LOCALE]:
         if name != "today" and not tap_text(label):
             print(hierarchy()[:3000])
