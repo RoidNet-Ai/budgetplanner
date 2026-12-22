@@ -1,9 +1,3 @@
-      - name: Release type gate (releaseType must be AFTER_APPROVAL)
-        if: inputs.mode == 'submit'
-        env:
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: python3 tools/ios/asc_release_type_gate.py "$BUNDLE_ID" "${{ inputs.version }}"
-
 name: ASC submit for review
 
 # Combined review submission: version + subscriptions + IAPs + subscription
@@ -45,6 +39,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install --quiet pyjwt cryptography requests
+      - name: Release type gate (releaseType must be AFTER_APPROVAL)
+        if: inputs.mode == 'submit'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python3 tools/ios/asc_release_type_gate.py "$BUNDLE_ID" "${{ inputs.version }}"
+
       - name: ASC ${{ inputs.mode }} ${{ inputs.version }}
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
