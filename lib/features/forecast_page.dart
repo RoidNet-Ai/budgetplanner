@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/layout.dart';
+
 import '../core/billing.dart';
 import '../core/budget_math.dart';
 import '../core/insights.dart';
@@ -159,7 +161,7 @@ class _ForecastPageState extends State<ForecastPage> {
               );
             }
             final f = _forecast();
-            return ListView(
+            return FillListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
                 Text(s.t('forecast_intro'), style: theme.textTheme.bodyLarge),

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/layout.dart';
+
 import '../core/budget_math.dart';
 import '../core/period.dart';
 import '../core/store.dart';
@@ -229,7 +231,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
     return Scaffold(
       appBar: AppBar(title: Text(s.t('expenses_title'))),
       body: SafeArea(
-        child: ListView(
+        child: FillListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
             Text(s.t('expenses_intro'), style: theme.textTheme.bodyLarge),

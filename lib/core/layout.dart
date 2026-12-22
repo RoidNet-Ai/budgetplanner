@@ -55,18 +55,78 @@ class TwoPane extends StatelessWidget {
       );
     }
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
           flex: leftFlex,
-          child: ListView(padding: padding, children: left),
+          child: _FillPane(padding: padding, children: left),
         ),
         SizedBox(width: gap),
         Expanded(
           flex: rightFlex,
-          child: ListView(padding: padding, children: right),
+          child: _FillPane(padding: padding, children: right),
         ),
       ],
+    );
+  }
+}
+
+/// One tablet pane that fills the height it is given.
+///
+/// A pane with a few cards used to end halfway down a tall tablet and leave
+/// the whole lower half empty. The children now spread over the full height
+/// (first at the top, last at the bottom, the spare room shared between
+/// them), and a pane whose content is taller than the screen scrolls exactly
+/// as before.
+class _FillPane extends StatelessWidget {
+  const _FillPane({required this.padding, required this.children});
+
+  final EdgeInsetsGeometry padding;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: padding,
+          sliver: SliverFillRemaining(
+            hasScrollBody: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: children,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A page list that fills a tablet instead of ending halfway down it.
+///
+/// On a phone this is the ListView the page always had. On a tablet the
+/// column is capped at a readable width, centred, and its children spread
+/// over the full height; content taller than the screen scrolls as before.
+/// One step per page stays one step: the last action rests at the bottom,
+/// where the thumb expects it, instead of floating under the last card.
+class FillListView extends StatelessWidget {
+  const FillListView({super.key, required this.padding, required this.children});
+
+  final EdgeInsetsGeometry padding;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isTabletWidth(context)) {
+      return ListView(padding: padding, children: children);
+    }
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 880),
+        child: _FillPane(padding: padding, children: children),
+      ),
     );
   }
 }

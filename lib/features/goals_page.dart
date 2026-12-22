@@ -273,7 +273,7 @@ class _GoalsPageState extends State<GoalsPage> {
     return Scaffold(
       appBar: AppBar(title: Text(s.t('goals_title'))),
       body: SafeArea(
-        child: ListView(
+        child: FillListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
             Text(s.t('goals_intro'), style: theme.textTheme.bodyLarge),
