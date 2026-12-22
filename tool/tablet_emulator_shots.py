@@ -73,11 +73,15 @@ def main():
     else:
         print(hierarchy()[:3000])
         raise SystemExit("app did not come to the front")
-    for name, label in TABS[LOCALE]:
-        if name != "today" and not tap_text(label):
-            print(hierarchy()[:3000])
-            raise SystemExit(f"tab label not found: {label}")
-        time.sleep(1)
+    # Flutter does not expose rail labels as hierarchy text, so tap the
+    # rail by position: 96dp wide, destinations stacked from the top.
+    # Arabic mirrors the rail to the right edge.
+    rail_x = 96 if LOCALE == "en" else 1600 - 96
+    for i, (name, label) in enumerate(TABS[LOCALE]):
+        if name != "today":
+            y = int(2560 * (0.115 + 0.068 * i))
+            adb("shell", "input", "tap", str(rail_x), str(y))
+            time.sleep(2)
         shot(name)
     log = adb("logcat", "-d", check=False)
     if "FATAL EXCEPTION" in log and PKG in log:
