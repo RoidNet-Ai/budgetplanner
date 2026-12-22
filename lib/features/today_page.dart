@@ -182,7 +182,7 @@ class _TodayPageState extends State<TodayPage> {
                   : s.f('next_bill_line', {
                       'name': d.nextBill!.bill.name(s.code),
                       'amount': s.money(d.nextBill!.bill.cents),
-                      'date': dateLabel(s, d.nextBill!.due),
+                      'date': shortDateLabel(s, d.nextBill!.due),
                     }),
               style: theme.textTheme.bodyLarge,
             ),
