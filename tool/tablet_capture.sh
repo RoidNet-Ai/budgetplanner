@@ -706,7 +706,7 @@ screen() { # name locale size
     # and the end is the right end.
     today)    launch && expect_screen "$M_TODAY" today
               case "$size" in
-                sevenInch*) scroll_top && scroll_gap ;;
+                seven*) scroll_top && scroll_gap ;;
                 *) scroll_end ;;
               esac
               shot "${size}_${loc}_01_today" ;;
