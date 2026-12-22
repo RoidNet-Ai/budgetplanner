@@ -192,6 +192,15 @@ SLOTS = [
     (14, "lesson3", 8),
 ]
 
+# The goals page is honest at 720dp but dull: the fill fix moved the slack above
+# the action, and a third of the page is still empty, so a frame that is meant to
+# show the app working shows a page doing nothing. The 10-inch set takes the
+# expense sheet in that slot instead - a real modal over the real Today page. The
+# 7-inch keeps the goals page, where the cards fill the phone path.
+SLOT_OVERRIDE = {
+    10: {6: (11, "addexpense")},
+}
+
 # The expense list carries the expense caption and the bills list keeps the bill
 # caption the phone set uses, because those two frames are not the screens the
 # phone set's order names.
@@ -208,6 +217,10 @@ COPY_OVERRIDE = {
     "lesson3": {
         "en": ("One lesson,\nstep by step", "The app teaches it, then you do it"),
         "ar": ("درس واحد\nخطوة خطوة", "التطبيق يشرحه ثم تطبّقه"),
+    },
+    "addexpense": {
+        "en": ("Record it\nin two taps", "Type the amount, tap Next"),
+        "ar": ("سجّله\nبنقرتين", "اكتب المبلغ واضغط التالي"),
     },
     "lesson": {
         "en": ("One lesson,\nthree minutes", "Read it, then do it once"),
@@ -408,7 +421,9 @@ def main():
                                    (10, TEN, "tenInchScreenshots")):
             shots = []
             seen = []
-            for number, slug, idx in SLOTS:
+            for pos, (number, slug, idx) in enumerate(SLOTS):
+                if pos in SLOT_OVERRIDE.get(inch, {}):
+                    number, slug = SLOT_OVERRIDE[inch][pos]
                 hl, sub = copy[idx][:2]
                 if slug in COPY_OVERRIDE:
                     hl, sub = COPY_OVERRIDE[slug][lang]
