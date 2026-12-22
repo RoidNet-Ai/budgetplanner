@@ -526,6 +526,18 @@ PYGAP
   echo "GAP: gave up after $try corrections"
 }
 
+# Which end a frame is shot from. At 600dp every page is one column and some of
+# them are taller than the screen, so a frame taken from the end loses the top -
+# on the goals page that was the first card, cut in half. Those start at the top
+# and end in a gap. The 720dp pages are two panes and fit, so their end is the
+# right end.
+settle() { # size
+  case "$1" in
+    seven*) scroll_top && scroll_gap ;;
+    *) scroll_end ;;
+  esac
+}
+
 launch() {
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb shell am start -S -W -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
@@ -700,16 +712,8 @@ screen() { # name locale size
     # page is taller than the screen: at the top of the page the last tile,
     # Debts, is sliced by the navigation bar. The list scrolls, so the frame is
     # shot from the page's own end, where the last tile closes above the bar.
-    # At 600dp the page is one column and taller than the screen. Shot from its
-    # end, the card that carries the number scrolled off the top and the frame
-    # named for it showed everything except the number. At 720dp the page fits
-    # and the end is the right end.
-    today)    launch && expect_screen "$M_TODAY" today
-              case "$size" in
-                seven*) scroll_top && scroll_gap ;;
-                *) scroll_end ;;
-              esac
-              shot "${size}_${loc}_01_today" ;;
+    today)    launch && expect_screen "$M_TODAY" today &&
+              settle "$size" && shot "${size}_${loc}_01_today" ;;
     # The budget page is proved by the Today page being gone, not by a word the
     # bar above it also carries: a marker that the previous screen can satisfy
     # is not a check, and this one let Today through as budget twice.
@@ -729,7 +733,7 @@ screen() { # name locale size
     # 800dp page, so the check ran on the one screen where the title had just
     # been scrolled away and refused every English 10-inch debts frame.
     goals)    launch; tap_retry "$T_GOALS" && expect_screen "$M_GOALS" goals &&
-              scroll_end && shot "${size}_${loc}_03_goals" ;;
+              settle "$size" && shot "${size}_${loc}_03_goals" ;;
     report)   launch; tap_retry "$T_REPORTS" && expect_screen "$M_REPORT" report &&
               shot "${size}_${loc}_04_report" ;;
     invoices) launch; tap_retry "$T_EXPENSES" && expect_screen "$M_EXPENSES" invoices &&
@@ -746,7 +750,7 @@ screen() { # name locale size
     paydays)  launch; tap_retry "$T_PAYDAYS" && expect_screen "$M_PAYDAYS" paydays &&
               shot "${size}_${loc}_07_paydays" ;;
     debts)    launch; tap_retry "$T_DEBTS" && expect_screen "$M_DEBTS" debts &&
-              scroll_end && shot "${size}_${loc}_08_debts" ;;
+              settle "$size" && shot "${size}_${loc}_08_debts" ;;
     # The ninth screen exists so a set can be eight frames when one screen will
     # not come back: a different real screen in the slot, captioned for what it
     # is, rather than seven frames and a paragraph of explanation.
@@ -787,7 +791,7 @@ screen() { # name locale size
     # Settings is a real screen with no gate and no price on it: it holds the
     # language, the currency and the backup row.
     settings) launch; tap_retry "$T_SETTINGS" && expect_screen "$M_SETTINGS" settings &&
-              scroll_end && shot "${size}_${loc}_08_settings" ;;
+              settle "$size" && shot "${size}_${loc}_08_settings" ;;
     # Two steps in, the lesson page carries its three steps and fills the
     # screen; the first page is a title, one line and blank space. The continue
     # button is tapped until the page stops changing rather than a fixed count:
@@ -835,7 +839,7 @@ walk() { # locale size_name
 # A function that an edit removed is not caught by bash -n and only shows up when
 # a chunk refuses its first screen, which is how all sixteen jobs produced
 # nothing. Check the ones the walk depends on before spending a boot.
-for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end scroll_top scroll_gap launch \
+for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end scroll_top scroll_gap settle launch \
           set_size hide_system_bars wait_for_app; do
   if ! declare -F "$fn" >/dev/null; then
     echo "missing function: $fn"
