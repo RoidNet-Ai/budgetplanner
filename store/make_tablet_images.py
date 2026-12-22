@@ -202,9 +202,12 @@ COPY_OVERRIDE = {
         "en": ("Fifty, thirty,\ntwenty", "See where your income lands"),
         "ar": ("خمسون، ثلاثون\nوعشرون", "اعرف أين يقع دخلك"),
     },
+    # The headline counts nothing. "Three steps" sat above a page that says
+    # "Step 1 of 4", so the frame disagreed with itself in the one place a
+    # reader can see both numbers at once.
     "lesson3": {
-        "en": ("One lesson,\nthree steps", "The app teaches it, then you do it"),
-        "ar": ("درس واحد\nثلاث خطوات", "التطبيق يشرحه ثم تطبّقه"),
+        "en": ("One lesson,\nstep by step", "The app teaches it, then you do it"),
+        "ar": ("درس واحد\nخطوة خطوة", "التطبيق يشرحه ثم تطبّقه"),
     },
     "lesson": {
         "en": ("One lesson,\nthree minutes", "Read it, then do it once"),
