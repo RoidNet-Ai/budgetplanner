@@ -487,6 +487,16 @@ scroll_gap() {
   local w h d try=0
   w=$(adb shell wm size | sed -n 's/.*size: *\([0-9]*\)x.*/\1/p' | head -1); [ -n "$w" ] || w=1080
   h=$(adb shell wm size | sed -n 's/.*size: *[0-9]*x\([0-9]*\).*/\1/p' | head -1); [ -n "$h" ] || h=1920
+  # The frame's bottom edge is the top of the navigation bar, not the bottom of
+  # the screen: the renderer drops that bar. Measuring the edge against the
+  # screen meant a row cut by the frame was never seen as cut, and every 7-inch
+  # page that overflows shipped with its bottom row sliced.
+  navtop=$(adb shell dumpsys window 2>/dev/null | grep -m1 'ITYPE_NAVIGATION_BAR' \
+    | sed -n 's/.*frame=\[[0-9-]*, *\([0-9-]*\)\].*/\1/p')
+  if [ -n "$navtop" ] && [ "$navtop" -gt $((h / 2)) ]; then
+    echo "GAP: frame bottom is the navigation bar top at $navtop, not the screen at $h"
+    h=$navtop
+  fi
   while [ "$try" -lt 4 ]; do
     rm -f /tmp/ui_gap.xml
     adb shell uiautomator dump /sdcard/ui_gap.xml >/dev/null 2>&1 || true
