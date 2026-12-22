@@ -79,7 +79,7 @@ def main():
     rail_x = 96 if LOCALE == "en" else 1600 - 96
     for i, (name, label) in enumerate(TABS[LOCALE]):
         if name != "today":
-            y = int(2560 * (0.115 + 0.068 * i))
+            y = int(2560 * (0.047 + 0.068 * i))
             adb("shell", "input", "tap", str(rail_x), str(y))
             time.sleep(2)
         shot(name)
