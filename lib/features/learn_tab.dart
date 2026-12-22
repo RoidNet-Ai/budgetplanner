@@ -461,9 +461,13 @@ class _LessonPageState extends State<LessonPage> {
               borderRadius: BorderRadius.circular(6),
             ),
             const SizedBox(height: 8),
+            // A page of the lesson, not a step of it. The body below counts
+            // the four practice steps, so a progress label that also said
+            // "step" read as a second, contradicting count: the page showed
+            // "Step 2 of 9" above "Step 1 of 4".
             Text(
-              s.f('lesson_step', {
-                'step': digits(s, page + 1),
+              s.f('lesson_page', {
+                'page': digits(s, page + 1),
                 'total': digits(s, LessonPage.pageCount),
               }),
               key: const ValueKey('lesson-progress'),
