@@ -476,6 +476,56 @@ scroll_top() {
   sleep 1
 }
 
+# Shot from the top the number is in the picture, but the page is taller than
+# the screen and the bottom edge lands inside a tile: a word cut in half reads as
+# a broken screenshot, while a tile continuing below the fold reads as a page
+# with more on it. This scrolls just far enough for the bottom edge to fall in
+# the gap under the last visible tile, reads the dump back to check where the
+# edge actually landed, and corrects, because a swipe does not move the list by
+# exactly the pixels it travels.
+scroll_gap() {
+  local w h d try=0
+  w=$(adb shell wm size | sed -n 's/.*size: *\([0-9]*\)x.*/\1/p' | head -1); [ -n "$w" ] || w=1080
+  h=$(adb shell wm size | sed -n 's/.*size: *[0-9]*x\([0-9]*\).*/\1/p' | head -1); [ -n "$h" ] || h=1920
+  while [ "$try" -lt 4 ]; do
+    rm -f /tmp/ui_gap.xml
+    adb shell uiautomator dump /sdcard/ui_gap.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/ui_gap.xml /tmp/ui_gap.xml >/dev/null 2>&1 || true
+    d=$(python3 - "$w" "$h" <<'PYGAP'
+import re, sys, xml.etree.ElementTree as ET
+w, h = int(sys.argv[1]), int(sys.argv[2])
+try:
+    root = ET.parse('/tmp/ui_gap.xml').getroot()
+except Exception:
+    print('0'); raise SystemExit
+rows = set()
+for node in root.iter('node'):
+    m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
+    if not m:
+        continue
+    x1, y1, x2, y2 = map(int, m.groups())
+    if (x2 - x1) < w * 0.6 or not (60 < y2 - y1 < 400):
+        continue
+    rows.add((y1, y2))
+cut = [(a, b) for a, b in sorted(rows) if a < h < b]
+if not cut:
+    print('0'); raise SystemExit
+y1, y2 = min(cut)
+print(max(0, min(y2 - h + 16, h // 3)))
+PYGAP
+)
+    if [ "$d" = "0" ] || [ -z "$d" ]; then
+      echo "GAP: bottom edge is between two tiles"
+      return 0
+    fi
+    echo "GAP: scrolling $d px to end the frame in a gap"
+    adb shell input swipe $((w / 2)) $((h * 3 / 5)) $((w / 2)) $((h * 3 / 5 - d)) 700 >/dev/null 2>&1 || true
+    sleep 2
+    try=$((try + 1))
+  done
+  echo "GAP: gave up after $try corrections"
+}
+
 launch() {
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb shell am start -S -W -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
@@ -656,7 +706,7 @@ screen() { # name locale size
     # and the end is the right end.
     today)    launch && expect_screen "$M_TODAY" today
               case "$size" in
-                sevenInch*) scroll_top ;;
+                sevenInch*) scroll_top && scroll_gap ;;
                 *) scroll_end ;;
               esac
               shot "${size}_${loc}_01_today" ;;
@@ -785,7 +835,7 @@ walk() { # locale size_name
 # A function that an edit removed is not caught by bash -n and only shows up when
 # a chunk refuses its first screen, which is how all sixteen jobs produced
 # nothing. Check the ones the walk depends on before spending a boot.
-for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end launch \
+for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end scroll_top scroll_gap launch \
           set_size hide_system_bars wait_for_app; do
   if ! declare -F "$fn" >/dev/null; then
     echo "missing function: $fn"
