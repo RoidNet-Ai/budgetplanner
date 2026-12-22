@@ -176,16 +176,30 @@ class _TodayPageState extends State<TodayPage> {
             key: const ValueKey('today-next-bill'),
             leading: const Icon(Icons.receipt_long_outlined, size: 32),
             title: Text(s.t('next_bill'), style: theme.textTheme.titleMedium),
-            subtitle: Text(
-              d.nextBill == null
-                  ? s.t('no_next_bill')
-                  : s.f('next_bill_line', {
-                      'name': d.nextBill!.bill.name(s.code),
-                      'amount': s.money(d.nextBill!.bill.cents),
-                      'date': shortDateLabel(s, d.nextBill!.due),
-                    }),
-              style: theme.textTheme.bodyLarge,
-            ),
+            // Two rows, drawn as two rows. A newline inside the string broke
+            // the glyph check (no font maps U+000A) and, before that, let a
+            // line too narrow split "December" inside the word.
+            subtitle: d.nextBill == null
+                ? Text(s.t('no_next_bill'), style: theme.textTheme.bodyLarge)
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        s.f('next_bill_line', {
+                          'name': d.nextBill!.bill.name(s.code),
+                          'amount': s.money(d.nextBill!.bill.cents),
+                        }),
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                      Text(
+                        s.f('next_bill_due', {
+                          'date': shortDateLabel(s, d.nextBill!.due),
+                        }),
+                        style: theme.textTheme.bodyLarge,
+                      ),
+                    ],
+                  ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _open(BillsPage(store: store, s: s)),
           ),
