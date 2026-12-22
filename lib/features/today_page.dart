@@ -176,13 +176,17 @@ class _TodayPageState extends State<TodayPage> {
             key: const ValueKey('today-next-bill'),
             leading: const Icon(Icons.receipt_long_outlined, size: 32),
             title: Text(s.t('next_bill'), style: theme.textTheme.titleMedium),
+            // One string, no hard break: the line wraps where the device and
+            // the text scale put it, which is what a localized line has to do.
+            // The date is short ("28 Dec") so the whole unit fits the narrow
+            // pane instead of being broken inside the month.
             subtitle: Text(
               d.nextBill == null
                   ? s.t('no_next_bill')
                   : s.f('next_bill_line', {
                       'name': d.nextBill!.bill.name(s.code),
                       'amount': s.money(d.nextBill!.bill.cents),
-                      'date': dateLabel(s, d.nextBill!.due),
+                      'date': shortDateLabel(s, d.nextBill!.due),
                     }),
               style: theme.textTheme.bodyLarge,
             ),
@@ -246,7 +250,10 @@ class _TodayPageState extends State<TodayPage> {
           Icons.trending_up_outlined,
           s.t('section_forecast'),
           () => _open(ForecastPage(store: store, s: s)),
-          pro: true,
+          // A chip that says the feature is paid, shown to the person who has
+          // already paid for it, is wrong twice: misleading in the app and
+          // promotion on a store screenshot.
+          pro: Billing.gating,
           keyName: 'today-section-forecast',
         ),
         _section(
