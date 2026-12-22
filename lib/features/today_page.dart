@@ -246,7 +246,10 @@ class _TodayPageState extends State<TodayPage> {
           Icons.trending_up_outlined,
           s.t('section_forecast'),
           () => _open(ForecastPage(store: store, s: s)),
-          pro: true,
+          // A chip that says the feature is paid, shown to the person who has
+          // already paid for it, is wrong twice: misleading in the app and
+          // promotion on a store screenshot.
+          pro: Billing.gating,
           keyName: 'today-section-forecast',
         ),
         _section(
