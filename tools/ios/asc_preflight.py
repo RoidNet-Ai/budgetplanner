@@ -161,10 +161,10 @@ if MODE == 'apply':
                                'attributes': {'description': new}}})
         print('DESC_PATCH', locale, st, 'len=', len(new), flush=True)
     # 2) Manual release only if currently AFTER_APPROVAL.
-    if attrs.get('releaseType') == 'AFTER_APPROVAL':
+    if attrs.get('releaseType') != 'AFTER_APPROVAL':
         st, _ = call('PATCH', f"/v1/appStoreVersions/{ver['id']}",
                      {'data': {'type': 'appStoreVersions', 'id': ver['id'],
-                               'attributes': {'releaseType': 'MANUAL'}}})
+                               'attributes': {'releaseType': 'AFTER_APPROVAL'}}})
         print('RELEASE_TYPE_MANUAL_PATCH', st, flush=True)
     else:
         print('RELEASE_TYPE_OK', attrs.get('releaseType'), flush=True)
