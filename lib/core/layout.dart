@@ -89,6 +89,31 @@ class _FillPane extends StatelessWidget {
     final insets = padding.resolve(Directionality.of(context));
     return LayoutBuilder(
       builder: (context, constraints) {
+        // The last child is the page's action and it belongs at the bottom,
+        // where the thumb is. Everything above it is content, and content
+        // stacks from the top. Spreading the slack between every child put half
+        // a page of nothing under the intro line of a page that passes three
+        // children, and no gap at all on a page that passes ten: the hole was a
+        // function of the child count. Two children here means one gap, and it
+        // sits where it was meant to.
+        final Widget body;
+        if (children.isEmpty) {
+          body = const SizedBox.shrink();
+        } else if (children.length == 1) {
+          body = children.first;
+        } else {
+          body = Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children.sublist(0, children.length - 1),
+              ),
+              children.last,
+            ],
+          );
+        }
         return SingleChildScrollView(
           child: Padding(
             padding: insets,
@@ -96,11 +121,7 @@ class _FillPane extends StatelessWidget {
               constraints: BoxConstraints(
                 minHeight: constraints.maxHeight - insets.vertical,
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: children,
-              ),
+              child: body,
             ),
           ),
         );
