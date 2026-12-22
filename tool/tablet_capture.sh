@@ -460,6 +460,22 @@ scroll_end() {
   sleep 1
 }
 
+scroll_top() {
+  # The 7-inch Today page is one column taller than the screen: shot from its
+  # end the safe-to-spend card is cut and the frame that is named for the
+  # number does not show it. Shot from the top, the number is in the picture.
+  local i=0 w
+  w=$(adb shell wm size | sed -n 's/.*size: *\([0-9]*\)x.*/\1/p' | head -1)
+  [ -n "$w" ] || w=1080
+  while [ $i -lt 3 ]; do
+    adb shell input swipe $((w / 4)) 700 $((w / 4)) 1600 250 >/dev/null 2>&1 || true
+    adb shell input swipe $((w * 3 / 4)) 700 $((w * 3 / 4)) 1600 250 >/dev/null 2>&1 || true
+    sleep 1
+    i=$((i + 1))
+  done
+  sleep 1
+}
+
 launch() {
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb shell am start -S -W -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
@@ -634,7 +650,15 @@ screen() { # name locale size
     # page is taller than the screen: at the top of the page the last tile,
     # Debts, is sliced by the navigation bar. The list scrolls, so the frame is
     # shot from the page's own end, where the last tile closes above the bar.
-    today)    launch && expect_screen "$M_TODAY" today && scroll_end &&
+    # At 600dp the page is one column and taller than the screen. Shot from its
+    # end, the card that carries the number scrolled off the top and the frame
+    # named for it showed everything except the number. At 720dp the page fits
+    # and the end is the right end.
+    today)    launch && expect_screen "$M_TODAY" today
+              case "$size" in
+                sevenInch*) scroll_top ;;
+                *) scroll_end ;;
+              esac
               shot "${size}_${loc}_01_today" ;;
     # The budget page is proved by the Today page being gone, not by a word the
     # bar above it also carries: a marker that the previous screen can satisfy
