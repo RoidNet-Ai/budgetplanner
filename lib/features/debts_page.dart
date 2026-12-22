@@ -187,7 +187,7 @@ class _DebtsPageState extends State<DebtsPage> {
     return Scaffold(
       appBar: AppBar(title: Text(s.t('debts_title'))),
       body: SafeArea(
-        child: ListView(
+        child: FillListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
             Text(s.t('debts_intro'), style: theme.textTheme.bodyMedium),

@@ -1,6 +1,8 @@
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/layout.dart';
+
 import '../core/ads/ad_config.dart';
 import '../core/ads/ads_init.dart';
 import '../core/ads/full_screen_ads.dart';
@@ -63,7 +65,7 @@ class _LearnTabState extends State<LearnTab> {
     final s = widget.s;
     final theme = Theme.of(context);
     final done = widget.store.done;
-    return ListView(
+    return FillListView(
       padding: const EdgeInsets.all(16),
       children: [
         Text(s.t('course_title'), style: theme.textTheme.headlineSmall),
@@ -449,7 +451,7 @@ class _LessonPageState extends State<LessonPage> {
     return Scaffold(
       appBar: AppBar(title: Text('${s.t('lesson')} ${digits(s, i)}')),
       body: SafeArea(
-        child: ListView(
+        child: FillListView(
           key: ValueKey('lesson-page-$page'),
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           children: [
