@@ -800,6 +800,25 @@ screen() { # name locale size
               sleep 1
               adb shell input text 42.50 >/dev/null 2>&1 || true
               sleep 2
+              # The sheet is the subject, not the number pad: a person who has
+              # typed the amount closes the keyboard, and with it goes the
+              # platform's "Suggest contact names" strip. Back closes the
+              # keyboard when it is up and the sheet when it is not, so the
+              # sheet is proved to be still there afterwards, and reopened if
+              # the back landed on it.
+              adb shell input keyevent 4 >/dev/null 2>&1 || true
+              sleep 2
+              if ! ui_has "$M_ADDEXP"; then
+                echo "addexpense: back closed the sheet; reopening"
+                tap_retry "$T_ADDEXP" || true
+                sleep 2
+                tap_retry "$M_ADDEXP" || true
+                sleep 1
+                adb shell input text 42.50 >/dev/null 2>&1 || true
+                sleep 2
+                adb shell input keyevent 4 >/dev/null 2>&1 || true
+                sleep 2
+              fi
               shot "${size}_${loc}_11_addexpense" ;;
     forecastpro) set_pro; launch; tap_retry "$T_FORECAST" &&
               expect_screen "$M_FORECAST" forecast &&
