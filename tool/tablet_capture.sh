@@ -522,7 +522,7 @@ scroll_gap() {
     echo "GAP: the dump's own bottom is the app height $apph"
     h=$apph
   fi
-  while [ "$try" -lt 4 ]; do
+  while [ "$try" -lt 6 ]; do
     rm -f /tmp/ui_gap.xml
     adb shell uiautomator dump /sdcard/ui_gap.xml >/dev/null 2>&1 || true
     adb pull /sdcard/ui_gap.xml /tmp/ui_gap.xml >/dev/null 2>&1 || true
@@ -571,8 +571,13 @@ PYGAP
       echo "GAP: bottom edge is between two tiles"
       return 0
     fi
+    # A swipe shorter than the touch slop moves nothing, and the correction was
+    # being asked for in tens of pixels: the same delta came back four times and
+    # the loop gave up. The step has a floor now, and the next pass re-measures
+    # whatever it overshoots.
+    [ "$d" -lt 220 ] && d=220
     echo "GAP: scrolling $d px to end the frame in a gap"
-    adb shell input swipe $((w / 2)) $((h * 3 / 5)) $((w / 2)) $((h * 3 / 5 - d)) 700 >/dev/null 2>&1 || true
+    adb shell input swipe $((w / 2)) $((h * 3 / 5)) $((w / 2)) $((h * 3 / 5 - d)) 900 >/dev/null 2>&1 || true
     sleep 2
     try=$((try + 1))
   done
