@@ -187,9 +187,9 @@ SLOTS = [
     (4, "report", 3),
     (6, "bills", 4),
     (5, "invoices", 5),
-    (5, "calc", 6),
+    (7, "paydays", 6),
     (3, "goals", 2),
-    (14, "lesson3", 8),
+    (9, "lessons", 8),
 ]
 
 # The expense list carries the expense caption and the bills list keeps the bill
@@ -198,18 +198,6 @@ SLOTS = [
 COPY_OVERRIDE = {
     # Keyed by slug, not by capture number: the expense list and the calculator
     # are both capture 05 and a number key gave one of them the other's copy.
-    "calc": {
-        "en": ("Fifty, thirty,\ntwenty", "See where your income lands"),
-        "ar": ("خمسون، ثلاثون\nوعشرون", "اعرف أين يقع دخلك"),
-    },
-    "lesson3": {
-        "en": ("One lesson,\nthree steps", "The app teaches it, then you do it"),
-        "ar": ("درس واحد\nثلاث خطوات", "التطبيق يشرحه ثم تطبّقه"),
-    },
-    "lesson": {
-        "en": ("One lesson,\nthree minutes", "Read it, then do it once"),
-        "ar": ("درس واحد\nثلاث دقائق", "اقرأه ثم طبّقه مرة واحدة"),
-    },
     "invoices": {
         "en": ("Every expense,\none clear list", "Edit and delete on every row"),
         "ar": ("كل مصروف\nفي قائمة واحدة", "تعديل وحذف على كل سطر"),
@@ -259,22 +247,9 @@ def measured_insets(path, im):
     is absent and the caller falls back.
     """
     side = path + ".insets"
-    if not os.path.exists(side) and os.path.exists(path[:-4] + ".insets"):
-        side = path[:-4] + ".insets"
     if not os.path.exists(side):
         return None
     text = open(side, encoding="utf-8", errors="replace").read()
-    # The device reports the display and the app's own window: the difference is
-    # exactly what the two bars take, measured, not guessed. The colour guess at
-    # the bottom over-shot by about twenty rows and took the app's own bottom
-    # bar with it, which is the half-row the review named.
-    cur = re.search(r"cur=(\d+)x(\d+)", text)
-    app = re.search(r"app=(\d+)x(\d+)", text)
-    if cur and app and int(cur.group(1)) == im.width:
-        total = int(cur.group(2)) - int(app.group(2))
-        if 0 < total < im.height // 4:
-            top = top_crop(im, "seven" if im.width <= 1080 else "ten")
-            return (top, total)
     top = None
     bottom = None
     for line in text.splitlines():
@@ -311,59 +286,6 @@ def hash_distance(a, b):
     return sum(1 for x, y in zip(a, b) if x != y)
 
 
-
-def bars_from_image(im):
-    """Rows the two system bars take, read off the capture itself.
-
-    Two measurements, both from pixels rather than from a report this emulator
-    does not give us: its dumpsys has no status or navigation bar frame, and
-    `app=` counts both bars together, so it cannot say where one ends.
-
-    Top: the status bar's own glyphs are the first band of dark rows, and the
-    app bar's title is the second. The boundary between the two bars sits
-    between them; the midpoint leaves the clock out and the title whole.
-
-    Bottom: the navigation bar paints its own background, which is not the
-    app's. Walk up from the last row while the row keeps that background.
-    """
-    w, h = im.size
-    px = im.load()
-
-    def dark(y):
-        return sum(1 for x in range(0, w, 2) if sum(px[x, y]) < 420)
-
-    bands = []
-    start = None
-    for y in range(0, min(h // 6, 400)):
-        if dark(y) > 0 and start is None:
-            start = y
-        elif dark(y) == 0 and start is not None:
-            bands.append((start, y - 1))
-            start = None
-    if len(bands) < 2:
-        return None
-    top = (bands[0][1] + bands[1][0]) // 2
-
-    def modal(y):
-        counts = {}
-        for x in range(0, w, 4):
-            c = px[x, y]
-            counts[c] = counts.get(c, 0) + 1
-        return max(counts, key=counts.get)
-
-    nav_bg = modal(h - 1)
-    y = h - 1
-    while y > int(h * 0.85):
-        m = modal(y)
-        if any(abs(m[i] - nav_bg[i]) > 3 for i in range(3)):
-            break
-        y -= 1
-    bottom = h - 1 - y
-    if not (0 < top < h // 8 and 0 < bottom < h // 8):
-        return None
-    return (top, bottom)
-
-
 def tablet_frame(lang, number, slug, inch):
     """The capture, shot at that tablet's own width, with the system bars off."""
     width = "seven" if inch == 7 else "ten"
@@ -376,17 +298,6 @@ def tablet_frame(lang, number, slug, inch):
         print(f"missing capture, frame skipped: {path}")
         return None
     im = M.load(path)
-    insets = bars_from_image(im)
-    if insets is not None:
-        print(f"bars {os.path.basename(path)}: top {insets[0]} bottom {insets[1]}")
-        return im.crop((0, insets[0], im.width, im.height - insets[1]))
-    if os.path.exists(path + ".nobars") or os.path.exists(path[:-4] + ".nobars"):
-        # The walk hides both system bars (immersive.full), so the capture is
-        # the app from edge to edge: no clock, no navigation buttons, and no
-        # rows to take off either end. Cropping here is what cut a row of the
-        # app on two sets in a row, so when the marker is present, no crop.
-        print(f"nobars {os.path.basename(path)}")
-        return im
     measured = measured_insets(path, im)
     if measured is not None:
         top, nav = measured
