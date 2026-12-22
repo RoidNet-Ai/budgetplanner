@@ -514,13 +514,15 @@ for node in root.iter('node'):
 cut = [(a, b) for a, b in sorted(rows) if a < h < b]
 whole = [b - a for a, b in rows if b < h - 2 and (b - a) > 60]
 if not cut:
+    # The edge is inside a row whose height the dump does not report. Guessing
+    # that height put the edge through the row's title, so the frame is pulled
+    # the other way instead: up, until that row starts below the edge and the
+    # edge lands in the gap above it.
     clipped = [(a, b) for a, b in sorted(rows) if b >= h - 2 and a < h]
-    if not clipped or not whole:
+    if not clipped:
         print('0'); raise SystemExit
-    whole.sort()
-    med = whole[len(whole) // 2]
     y1, _ = min(clipped)
-    print(max(0, min(y1 + med - h + 16, h // 3)))
+    print('up:%d' % max(0, min(y1 - h + 10, h // 3)))
     raise SystemExit
 y1, y2 = min(cut)
 print(max(0, min(y2 - h + 16, h // 3)))
@@ -530,8 +532,17 @@ PYGAP
       echo "GAP: bottom edge is between two tiles"
       return 0
     fi
-    echo "GAP: scrolling $d px to end the frame in a gap"
-    adb shell input swipe $((w / 2)) $((h * 3 / 5)) $((w / 2)) $((h * 3 / 5 - d)) 700 >/dev/null 2>&1 || true
+    case "$d" in
+      up:*)
+        d=${d#up:}
+        echo "GAP: pulling the frame up $d px to end it in a gap"
+        adb shell input swipe $((w / 2)) $((h * 2 / 5)) $((w / 2)) $((h * 2 / 5 + d)) 700 >/dev/null 2>&1 || true
+        ;;
+      *)
+        echo "GAP: scrolling $d px to end the frame in a gap"
+        adb shell input swipe $((w / 2)) $((h * 3 / 5)) $((w / 2)) $((h * 3 / 5 - d)) 700 >/dev/null 2>&1 || true
+        ;;
+    esac
     sleep 2
     try=$((try + 1))
   done
