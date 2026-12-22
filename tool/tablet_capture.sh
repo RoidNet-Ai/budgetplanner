@@ -512,6 +512,16 @@ scroll_gap() {
     echo "GAP: frame bottom is $((h - nav)), the navigation bar starts there"
     h=$((h - nav))
   fi
+  # uiautomator reports bounds in the app window's own coordinates, which start
+  # below the status bar, so the dump's bottom is the app's height - not the
+  # capture height minus the navigation bar. Comparing the two spaces directly
+  # is why a row cut by the frame kept reading as if it ended above the edge.
+  apph=$(adb shell dumpsys window displays 2>/dev/null | tr -d '\r' \
+    | grep -oE 'app=[0-9]+x[0-9]+' | head -1 | sed 's/.*x//')
+  if [ -n "$apph" ] && [ "$apph" -gt 0 ] && [ "$apph" -lt "$h" ]; then
+    echo "GAP: the dump's own bottom is the app height $apph"
+    h=$apph
+  fi
   while [ "$try" -lt 4 ]; do
     rm -f /tmp/ui_gap.xml
     adb shell uiautomator dump /sdcard/ui_gap.xml >/dev/null 2>&1 || true
