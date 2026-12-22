@@ -461,7 +461,11 @@ launch() {
   adb shell am start -S -W -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
   sleep 8
   wait_for_app
-  sleep 3
+  # The entitlement is read asynchronously: for the first moment after launch
+  # the app believes it is free, and a page built in that moment prints the
+  # upsell line to a Pro user (Goals did exactly that while Today, shot later,
+  # was clean). Six seconds lets the stored entitlement land before any shot.
+  sleep 6
 }
 
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
