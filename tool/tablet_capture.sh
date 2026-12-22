@@ -793,7 +793,18 @@ screen() { # name locale size
     groups)   launch; tap_retry "$T_BUDGET" && tap_retry "$T_GROUPS" &&
               expect_screen "$M_GROUPS" groups &&
               shot "${size}_${loc}_10_groups" ;;
-    addexpense) launch; tap_retry "$T_ADDEXP" && expect_screen "$M_ADDEXP" addexpense &&
+    # An empty sheet with 0.00 in the field is a picture of a form, not of
+    # somebody using it: the frame that was chosen to show the app working
+    # showed it doing nothing. An amount is typed before the shot, which also
+    # makes Next live. The keyboard's autofill strip ("Suggest contact names?
+    # Touch for info.") is turned off for the same shot - it is the platform's
+    # line, in English, over an Arabic frame.
+    addexpense) launch; tap_retry "$T_ADDEXP" && expect_screen "$M_ADDEXP" addexpense || return 1
+              adb shell settings put secure autofill_service null >/dev/null 2>&1 || true
+              tap_retry "$M_ADDEXP" || true
+              sleep 1
+              adb shell input text 42.50 >/dev/null 2>&1 || true
+              sleep 2
               shot "${size}_${loc}_11_addexpense" ;;
     forecastpro) set_pro; launch; tap_retry "$T_FORECAST" &&
               expect_screen "$M_FORECAST" forecast &&
