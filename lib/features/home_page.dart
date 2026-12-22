@@ -74,7 +74,7 @@ class _HomePageState extends State<HomePage> {
                   child: Align(
                     alignment: Alignment.bottomCenter,
                     child: Padding(
-                      padding: const EdgeInsets.only(bottom: 24),
+                      padding: const EdgeInsets.fromLTRB(6, 0, 6, 24),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -84,10 +84,13 @@ class _HomePageState extends State<HomePage> {
                             color: Theme.of(context).colorScheme.primary,
                           ),
                           const SizedBox(height: 6),
-                          Text(
-                            s.t('app_name'),
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.labelMedium,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              s.t('app_name'),
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
                           ),
                         ],
                       ),
