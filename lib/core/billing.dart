@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' hide Store;
 
 import 'config/iap_config.dart';
+import 'ads/ad_config.dart';
 import 'store.dart';
 
 /// Pro entitlement state, fail-closed.
@@ -49,6 +50,15 @@ class Billing {
   /// [start] is always configured. Production callers never pass it.
   static Future<void> start(Store store, {String? keyOverride}) async {
     isPro.value = store.cachedPro;
+    // A capture build has no store account behind it, so the store's answer is
+    // "this anonymous identity owns nothing" and it would clear the entitlement
+    // the capture sets, mid-session, several screens into a set. The store check
+    // is skipped there for the same reason ads are: a screenshot lane must show
+    // the app's screens, not the absence of a store account.
+    if (AdConfig.captureMode) {
+      debugPrint('Billing: capture build, store check skipped, pro=${isPro.value}');
+      return;
+    }
     final key =
         keyOverride ??
         (defaultTargetPlatform == TargetPlatform.iOS
