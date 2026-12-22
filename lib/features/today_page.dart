@@ -176,30 +176,20 @@ class _TodayPageState extends State<TodayPage> {
             key: const ValueKey('today-next-bill'),
             leading: const Icon(Icons.receipt_long_outlined, size: 32),
             title: Text(s.t('next_bill'), style: theme.textTheme.titleMedium),
-            // Two rows, drawn as two rows. A newline inside the string broke
-            // the glyph check (no font maps U+000A) and, before that, let a
-            // line too narrow split "December" inside the word.
-            subtitle: d.nextBill == null
-                ? Text(s.t('no_next_bill'), style: theme.textTheme.bodyLarge)
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        s.f('next_bill_line', {
-                          'name': d.nextBill!.bill.name(s.code),
-                          'amount': s.money(d.nextBill!.bill.cents),
-                        }),
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                      Text(
-                        s.f('next_bill_due', {
-                          'date': shortDateLabel(s, d.nextBill!.due),
-                        }),
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                    ],
-                  ),
+            // One string, no hard break: the line wraps where the device and
+            // the text scale put it, which is what a localized line has to do.
+            // The date is short ("28 Dec") so the whole unit fits the narrow
+            // pane instead of being broken inside the month.
+            subtitle: Text(
+              d.nextBill == null
+                  ? s.t('no_next_bill')
+                  : s.f('next_bill_line', {
+                      'name': d.nextBill!.bill.name(s.code),
+                      'amount': s.money(d.nextBill!.bill.cents),
+                      'date': shortDateLabel(s, d.nextBill!.due),
+                    }),
+              style: theme.textTheme.bodyLarge,
+            ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _open(BillsPage(store: store, s: s)),
           ),
