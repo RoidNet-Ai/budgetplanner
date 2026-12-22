@@ -711,18 +711,22 @@ screen() { # name locale size
     # button is tapped until the page stops changing rather than a fixed count:
     # at 800dp the second tap landed before the page had settled and the frame
     # came back as the first page, which the marker then refused.
+    # The step pages are one sentence each: on a filled 10-inch page that leaves
+    # the lesson's decorative icon alone in the middle of white. The example
+    # page is the longest text in the lesson (232 characters against 122), so it
+    # is the page that fills a store frame.
     lesson3)  launch; tap_retry "$T_LESSONS" && tap_retry "$T_LESSON1" || return 1
               local n=0
-              while [ "$n" -lt 5 ]; do
+              while [ "$n" -lt 8 ]; do
+                if ui_has "$M_LESSON_EX"; then break; fi
                 tap "$T_CONTINUE" >/dev/null 2>&1 || true
                 n=$((n + 1))
-                if ui_has "$M_LESSON3"; then break; fi
               done
               # The step counter is the proof, not the line that only the
               # first page carries: after the taps the page is a step, and the
               # marker that refused the frame was the one that belongs to the
               # page we had just left.
-              { expect_screen "$M_LESSON3" lesson3 || expect_screen "$M_LESSON" lesson3; } &&
+              { expect_screen "$M_LESSON_EX" lesson3 || expect_screen "$M_LESSON3" lesson3; } &&
               shot "${size}_${loc}_14_lesson3" ;;
     diagbills) diag_bills ;;
     *) echo "unknown screen: $name"; return 1 ;;
@@ -780,7 +784,7 @@ for loc in ${LOCALE:-en ar}; do
     T_ADDEXP='^أضف مصروفًا'; M_ADDEXP='كم المبلغ'
     T_FORECAST='^توقع المال'; M_FORECAST='تخمين بسيط'
     T_LESSON1='^أين يذهب مالي'; M_LESSON='بعد هذا الدرس'; T_CONTINUE='^تابع'
-    M_LESSON3='الخطوة'
+    M_LESSON3='الخطوة'; M_LESSON_EX='مثال حقيقي'
     M_BILLS_BODY='الفاتورة تعود كل فترة'
     T_LESSONS='دروس'; T_LESSONS_MARK='دروس المال'
     M_TODAY='آمن للإنفاق'; M_BUDGET='سجّل مصروفًا'; M_GOALS='أهداف الادخار'
@@ -795,7 +799,7 @@ for loc in ${LOCALE:-en ar}; do
     T_ADDEXP='^Add an expense'; M_ADDEXP='How much'
     T_FORECAST='^Money forecast'; M_FORECAST='A simple guess'
     T_LESSON1='^Where does my money go'; M_LESSON='After this lesson'; T_CONTINUE='^Continue'
-    M_LESSON3='Step '
+    M_LESSON3='Step '; M_LESSON_EX='A real example'
     M_BILLS_BODY='A bill comes back every period'
     T_LESSONS='Lessons'; T_LESSONS_MARK='Money lessons'
     M_TODAY='Safe to spend'; M_BUDGET='Budget'; M_GOALS='Savings goals'
