@@ -62,7 +62,7 @@ void main() {
         ),
       ),
     );
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -600));
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -600));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('x29')), findsOneWidget);
     expect(tester.takeException(), isNull);
