@@ -507,9 +507,21 @@ for node in root.iter('node'):
     if (x2 - x1) < w * 0.6 or not (60 < y2 - y1 < 400):
         continue
     rows.add((y1, y2))
+# A row that runs past the bottom edge is clipped by the dump at the screen
+# edge, so its own height is gone. The rows that fit are measured instead and
+# the median stands in for it, or the edge keeps landing through the clipped
+# row's text - which is what happened to the last goal card.
 cut = [(a, b) for a, b in sorted(rows) if a < h < b]
+whole = [b - a for a, b in rows if b < h - 2 and (b - a) > 60]
 if not cut:
-    print('0'); raise SystemExit
+    clipped = [(a, b) for a, b in sorted(rows) if b >= h - 2 and a < h]
+    if not clipped or not whole:
+        print('0'); raise SystemExit
+    whole.sort()
+    med = whole[len(whole) // 2]
+    y1, _ = min(clipped)
+    print(max(0, min(y1 + med - h + 16, h // 3)))
+    raise SystemExit
 y1, y2 = min(cut)
 print(max(0, min(y2 - h + 16, h // 3)))
 PYGAP
