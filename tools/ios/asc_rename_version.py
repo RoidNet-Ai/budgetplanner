@@ -34,7 +34,7 @@ if v["attributes"].get("appStoreState") not in ("PREPARE_FOR_SUBMISSION", "DEVEL
     raise SystemExit("version not editable: " + str(v["attributes"].get("appStoreState")))
 call("PATCH", f"/v1/appStoreVersions/{v['id']}",
      {"data": {"type": "appStoreVersions", "id": v["id"],
-               "attributes": {"versionString": to, "releaseType": "MANUAL"}}})
+               "attributes": {"versionString": to, "releaseType": "AFTER_APPROVAL"}}})
 vers = call("GET", f"/v1/apps/{app}/appStoreVersions", **{"filter[platform]": "IOS", "limit": 50})["data"]
 for v in vers:
     print("AFTER", v["attributes"]["versionString"], v["attributes"].get("appStoreState"),

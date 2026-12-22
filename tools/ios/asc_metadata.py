@@ -124,7 +124,7 @@ def main():
                  {'data': {'type': 'ageRatingDeclarations', 'id': aid, 'attributes': attrs}})
     # version fields
     if MODE == 'apply':
-        attrs = {'releaseType': 'MANUAL'}
+        attrs = {'releaseType': 'AFTER_APPROVAL'}
         if not ver['attributes'].get('copyright'):
             attrs['copyright'] = COPYRIGHT
         print('COPYRIGHT_EXISTING', repr(ver['attributes'].get('copyright')))
