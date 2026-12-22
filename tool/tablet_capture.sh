@@ -491,11 +491,16 @@ scroll_gap() {
   # the screen: the renderer drops that bar. Measuring the edge against the
   # screen meant a row cut by the frame was never seen as cut, and every 7-inch
   # page that overflows shipped with its bottom row sliced.
-  navtop=$(adb shell dumpsys window 2>/dev/null | grep -m1 'ITYPE_NAVIGATION_BAR' \
-    | sed -n 's/.*frame=\[[0-9-]*, *\([0-9-]*\)\].*/\1/p')
-  if [ -n "$navtop" ] && [ "$navtop" -gt $((h / 2)) ]; then
-    echo "GAP: frame bottom is the navigation bar top at $navtop, not the screen at $h"
-    h=$navtop
+  # The renderer drops the system navigation bar, and this emulator's dumpsys
+  # carries no frame line for it, so the bar is taken from the density: it is
+  # 60dp tall at every size these captures run at, and the renderer's own bar
+  # finder reads 108px on a 288dpi capture, which is the same 60dp.
+  dpi=$(adb shell wm density 2>/dev/null | sed -n 's/.*: *\([0-9]*\).*/\1/p' | head -1)
+  [ -n "$dpi" ] || dpi=288
+  nav=$((60 * dpi / 160))
+  if [ "$nav" -gt 0 ] && [ "$nav" -lt $((h / 4)) ]; then
+    echo "GAP: frame bottom is $((h - nav)), the navigation bar starts there"
+    h=$((h - nav))
   fi
   while [ "$try" -lt 4 ]; do
     rm -f /tmp/ui_gap.xml
