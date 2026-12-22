@@ -214,7 +214,7 @@ def main():
 
     st, _ = call("PATCH", f"/v1/appStoreVersions/{ver['id']}", {"data": {
         "type": "appStoreVersions", "id": ver["id"],
-        "attributes": {"releaseType": "MANUAL"}}})
+        "attributes": {"releaseType": "AFTER_APPROVAL"}}})
     print("RELEASE_TYPE MANUAL", st)
     st, _ = call("PATCH", f"/v1/apps/{app}", {"data": {
         "type": "apps", "id": app,
