@@ -341,6 +341,33 @@ else:
     else:
         print('FIXTURES: no period key in plans; new rows will show no plan')
 
+# 'Spent today 0.00' on the first frame of a spending app reads as an empty
+# app, not a working one. One small expense dated today puts a real number
+# there without changing any total a reader can add up.
+import datetime
+today = datetime.date.today().isoformat()
+entries = get('entries') or []
+if not any((e.get('id') == 'today-coffee') for e in entries):
+    entries.append({'id': 'today-coffee', 'cat': 'food', 'cents': 1250,
+                    'date': today + 'T09:15:00.000'})
+put('entries', entries)
+
+# One goal leaves a tall page mostly empty and, under the filled layout, puts
+# the single card in the middle of nothing. Three goals are a person saving
+# for three things.
+goals = get('goals') or []
+have_goals = {g.get('id') for g in goals}
+for gid, en, ar, target, saved in (
+    ('family-trip', 'Family trip', 'رحلة العائلة', 300000, 185000),
+    ('laptop', 'New laptop', 'حاسوب جديد', 220000, 60000),
+    ('emergency', 'Emergency fund', 'صندوق الطوارئ', 500000, 210000),
+):
+    if gid in have_goals:
+        continue
+    goals.append({'id': gid, 'name': ar if loc == 'ar' else en,
+                  'target': target, 'saved': saved})
+put('goals', goals)
+
 debts = get('debts') or []
 ar_names = {'card': 'بطاقة ائتمان', 'phone-loan': 'قسط الهاتف'}
 en_names = {'card': 'Card', 'phone-loan': 'Phone instalment'}
@@ -363,7 +390,14 @@ put('debts', debts)
 # A frame may show the app in a state a paying user has: the payoff plan is a
 # Pro screen, and in the free state it is one card that says so. The store set
 # shows the plan itself.
-s = re.sub(r'(name="flutter\.is_premium"[^>]*value=")false(")', r'\1true\2', s)
+# The entitlement is a stored bool the app reads at start. If the key is not
+# there yet - a fresh install has never written it - the substitution finds
+# nothing and the build stays free, which is how a 'Pro' chip and a free-tier
+# sentence ended up printed on a store frame. Absent means insert it.
+if re.search(r'name="flutter\.is_premium"', s):
+    s = re.sub(r'(name="flutter\.is_premium"[^>]*value=")[^"]*(")', r'\1true\2', s)
+else:
+    s = s.replace('</map>', '<boolean name="flutter.is_premium" value="true" /></map>')
 open('/tmp/prefs2.xml', 'w', encoding='utf-8').write(s)
 print('FIXTURES bills', len(bills), 'debts', len(debts), 'locale', loc)
 PYFIX
@@ -381,7 +415,10 @@ PYFIX
       water=$(printf '%s' "$back" | grep -c 'water')
       carloan=$(printf '%s' "$back" | grep -c 'car-loan')
       echo "FIXTURES readback: water=$water car-loan=$carloan"
-      if [ "$water" -ge 1 ] && [ "$carloan" -ge 1 ]; then
+      local pro
+      pro=$(printf '%s' "$back" | grep -c 'is_premium" value="true')
+      echo "FIXTURES readback: pro=$pro"
+      if [ "$water" -ge 1 ] && [ "$carloan" -ge 1 ] && [ "$pro" -ge 1 ]; then
         echo "FIXTURES written on attempt $attempt"
         return 0
       fi
