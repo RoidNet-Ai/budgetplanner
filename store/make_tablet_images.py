@@ -392,10 +392,6 @@ def tablet_frame(lang, number, slug, inch):
         print(f"missing capture, frame skipped: {path}")
         return None
     im = M.load(path)
-    insets = bars_from_image(im)
-    if insets is not None:
-        print(f"bars {os.path.basename(path)}: top {insets[0]} bottom {insets[1]}")
-        return im.crop((0, insets[0], im.width, im.height - insets[1]))
     if os.path.exists(path + ".nobars") or os.path.exists(path[:-4] + ".nobars"):
         # The walk hides both system bars (immersive.full), so the capture is
         # the app from edge to edge: no clock, no navigation buttons, and no
@@ -403,14 +399,30 @@ def tablet_frame(lang, number, slug, inch):
         # app on two sets in a row, so when the marker is present, no crop.
         print(f"nobars {os.path.basename(path)}")
         return im
+    # Measured before guessed. The capture script ships a sidecar with the two
+    # bars' own frames as the device reported them, and this function used to
+    # consult a pixel heuristic first and the sidecar only if the heuristic
+    # came back empty. A guess placed ahead of a measurement is how the 7-inch
+    # goals frame lost a band off the bottom: the band was app content, and
+    # the frame came back with the fourth card's progress bar cut in half.
     measured = measured_insets(path, im)
     if measured is not None:
         top, nav = measured
-        print(f"insets {os.path.basename(path)}: top {top} bottom {nav}")
-    else:
-        nav = nav_bar_height(im)
-        top = top_crop(im, width)
-        print(f"guessed {os.path.basename(path)}: top {top} bottom {nav}")
+        if 0 <= top < im.height // 8 and 0 <= nav < im.height // 8:
+            print(f"insets {os.path.basename(path)}: top {top} bottom {nav}")
+            return im.crop((0, top, im.width, im.height - nav))
+        # A bar reported at more than an eighth of the screen is a parse that
+        # went wrong, not a bar: crop that and the frame loses app content the
+        # same way the heuristic did.
+        print(f"insets {os.path.basename(path)}: implausible "
+              f"top {top} bottom {nav}, falling back to the pixels")
+    insets = bars_from_image(im)
+    if insets is not None:
+        print(f"bars {os.path.basename(path)}: top {insets[0]} bottom {insets[1]}")
+        return im.crop((0, insets[0], im.width, im.height - insets[1]))
+    nav = nav_bar_height(im)
+    top = top_crop(im, width)
+    print(f"guessed {os.path.basename(path)}: top {top} bottom {nav}")
     return im.crop((0, top, im.width, im.height - nav))
 
 

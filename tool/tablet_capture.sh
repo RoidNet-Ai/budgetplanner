@@ -19,6 +19,18 @@ PKG=com.roidnet.budgetplanner
 OUT=${OUT:-build/tablet-shots}
 mkdir -p "$OUT"
 
+# How far to nudge the two screens whose bottom edge lands on a row of content.
+#
+# These are starting values, not computed ones. Where a frame's bottom edge
+# falls depends on what sits below it, and what sits below it is not in the
+# picture - which is how the 7-inch goals frame came back with the fourth
+# card's progress bar cut in half. So the loop is shoot, compose, look, and
+# these numbers are corrected by looking. Override them from the environment to
+# try another value without editing this file.
+NUDGE_BUDGET=${NUDGE_BUDGET:-140}      # budget list, both languages: one card pitch
+NUDGE_GOALS_EN=${NUDGE_GOALS_EN:-60}   # goals page, English
+NUDGE_GOALS_AR=${NUDGE_GOALS_AR:-140}  # goals page, Arabic
+
 # A capture that comes back empty is not a frame: the last shot of the English
 # job landed as a 0-byte file on three runs in a row. One retry, then a loud
 # failure, so a broken set never reaches the renderer looking like a set.
@@ -388,6 +400,80 @@ scroll_end() {
   sleep 1
 }
 
+# The page's own pixels, so a scroll can be proved to have moved it. This
+# emulator gives no scroll offset and the app exposes none; the capture is the
+# only witness, and a page that ignores a swipe returns the same bytes.
+#
+# An empty capture is not a signature: screencap returns 0 bytes on this
+# emulator often enough that the lane already retries it, and the md5 of
+# nothing is a stable value that would read as "the page did not move". EMPTY
+# says so instead, and the caller treats it as an answer it does not have.
+EMPTY_SIG=d41d8cd98f00b204e9800998ecf8427e
+screen_sig() {
+  local try=0 sig
+  while [ "$try" -lt 2 ]; do
+    sig=$(adb exec-out screencap -p 2>/dev/null | md5sum | cut -d' ' -f1)
+    if [ "$sig" != "$EMPTY_SIG" ]; then
+      echo "$sig"
+      return 0
+    fi
+    try=$((try + 1))
+    sleep 2
+  done
+  echo EMPTY
+}
+
+# Move the page once, by a chosen number of rows, and say whether it moved.
+#
+# A nudge, not scroll_end: the two frames that came back sliced (the budget
+# list under the app's own bottom bar, the goals page under the band the
+# composer takes off the bottom of every capture) need the edge to land in a
+# gap between cards, not at the end of the list. scroll_end moves the page as
+# far as it will go, which puts the last card's padding at the edge and the
+# card's own content inside the band.
+#
+# The swipe is slow on purpose. scroll_end's 250ms swipe is a fling, and a
+# fling still running when screencap fires is the empty-capture bug this lane
+# already documents; it also overshoots, which is the opposite of a nudge.
+scroll_rows() { # rows
+  local rows="${1:-140}" w x sig_before sig_after unknown=0
+  w=$(adb shell wm size | sed -n 's/.*size: *\([0-9]*\)x.*/\1/p' | head -1)
+  [ -n "$w" ] || w=1080
+  sig_before=$(screen_sig)
+  for x in $((w / 2)) $((w / 4)) $((w * 3 / 4)); do
+    adb shell input swipe "$x" 1300 "$x" $((1300 - rows)) 800 >/dev/null 2>&1 || true
+    sleep 1
+    sig_after=$(screen_sig)
+    if [ "$sig_before" = "EMPTY" ] || [ "$sig_after" = "EMPTY" ]; then
+      unknown=1
+      sig_before="$sig_after"
+      continue
+    fi
+    if [ "$sig_after" != "$sig_before" ]; then
+      echo "scroll_rows $rows: moved on a swipe at x=$x"
+      return 0
+    fi
+  done
+  if [ "$unknown" = "1" ]; then
+    echo "scroll_rows $rows: could not tell whether the page moved (empty capture); shot anyway, check the frame"
+    return 0
+  fi
+  echo "scroll_rows $rows: NOTHING MOVED - the page is at its end, or no swipe reached the scrollable"
+  return 1
+}
+
+# The goals page, which is the one screen that has to be nudged differently per
+# language: the Arabic page's fourth card sits lower, so the gap between cards
+# needs about 80 more rows of scroll to reach the edge.
+nudge_goals() { # locale
+  if [ "${1:-en}" = "ar" ]; then
+    scroll_rows "$NUDGE_GOALS_AR" || true
+  else
+    scroll_rows "$NUDGE_GOALS_EN" || true
+  fi
+  return 0
+}
+
 launch() {
   adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
   adb shell am start -S -W -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
@@ -569,13 +655,23 @@ screen() { # name locale size
                 tries=$((tries + 1))
               done
               if ui_has "$M_TODAY"; then echo "WRONG SCREEN for budget (still Today)"; return 1; fi
+              # The list runs under the app's own bottom navigation bar, and at
+              # the top of the list the bar's top edge crossed the
+              # "Subscriptions" title: the glyph tops above the edge and the
+              # rest behind the bar. One nudge, so the edge lands in the gap
+              # between two cards. The frame's content is the month header and
+              # "Left this period", which is why this is not scroll_end.
+              scroll_rows "$NUDGE_BUDGET" || true
               shot "${size}_${loc}_02_budget" ;;
     # The screen is checked before the list is scrolled, not after: the marker
     # for debts is the page heading, which the scroll takes off the top of an
     # 800dp page, so the check ran on the one screen where the title had just
     # been scrolled away and refused every English 10-inch debts frame.
+    # scroll_end did not move this page: the composed frame still shows the
+    # page's own subheading and its first card, and the bottom edge landed in
+    # the fourth card's progress bar. A nudge that proves it moved, instead.
     goals)    launch; tap_retry "$T_GOALS" && expect_screen "$M_GOALS" goals &&
-              scroll_end && shot "${size}_${loc}_03_goals" ;;
+              nudge_goals "$loc" && shot "${size}_${loc}_03_goals" ;;
     report)   launch; tap_retry "$T_REPORTS" && expect_screen "$M_REPORT" report &&
               shot "${size}_${loc}_04_report" ;;
     invoices) launch; tap_retry "$T_EXPENSES" && expect_screen "$M_EXPENSES" invoices &&
@@ -678,7 +774,7 @@ walk() { # locale size_name
 # a chunk refuses its first screen, which is how all sixteen jobs produced
 # nothing. Check the ones the walk depends on before spending a boot.
 for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end launch \
-          set_size hide_system_bars wait_for_app; do
+          screen_sig scroll_rows nudge_goals set_size hide_system_bars wait_for_app; do
   if ! declare -F "$fn" >/dev/null; then
     echo "missing function: $fn"
     exit 1
