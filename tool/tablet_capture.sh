@@ -581,7 +581,7 @@ ui_has() {
 # the Today page, captioned as bills. A screen is only captured if a line that
 # belongs to it is on screen.
 expect_screen() {
-  local marker="$1" name="$2" try=0
+  local marker="$1" name="$2" soft="${3:-hard}" try=0
   # The title is drawn after the page is up, and a dump taken in the gap has no
   # title in it. One dump and a skip dropped the bills frame from every set on
   # one run while the guard and the app's own string were both correct, and a
@@ -594,6 +594,15 @@ expect_screen() {
     try=$((try + 1))
     sleep 2
   done
+  if [ "$soft" = "soft" ]; then
+    # A fallback marker: the caller has a second line to try, so this one says
+    # it did not match and returns, and the chain decides. Without this the
+    # first marker of a two-marker screen ended the run before the second was
+    # read - the bills frame has a body line precisely because the Arabic app
+    # bar truncates its title.
+    echo "no '$marker' for $name after $((try * 2))s; trying the next marker"
+    return 1
+  fi
   echo "WRONG SCREEN for $name (no '$marker') after $((try * 2))s; failing the run"
   echo "  the frame is not skipped: a set missing a frame is not a set"
   exit 1
@@ -728,7 +737,7 @@ screen() { # name locale size
     # under it: the Arabic app bar truncates "الفواتير الشهرية" at 720dp, so the
     # title check refused every Arabic 7-inch bills frame on every run.
     bills)    launch; tap_retry "$T_BILLS" &&
-              { expect_screen "$T_BILLS_MARK" 06_bills ||
+              { expect_screen "$T_BILLS_MARK" 06_bills soft ||
                 expect_screen "$M_BILLS_BODY" 06_bills; } &&
               scroll_end && shot "${size}_${loc}_06_bills" ;;
     paydays)  launch; tap_retry "$T_PAYDAYS" && expect_screen "$M_PAYDAYS" paydays &&
@@ -792,7 +801,7 @@ screen() { # name locale size
               # first page carries: after the taps the page is a step, and the
               # marker that refused the frame was the one that belongs to the
               # page we had just left.
-              { expect_screen "$M_LESSON3" lesson3 || expect_screen "$M_LESSON" lesson3; } &&
+              { expect_screen "$M_LESSON3" lesson3 soft || expect_screen "$M_LESSON" lesson3; } &&
               shot "${size}_${loc}_14_lesson3" ;;
     diagbills) diag_bills ;;
     *) echo "unknown screen: $name"; return 1 ;;
