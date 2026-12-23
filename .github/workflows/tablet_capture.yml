@@ -93,7 +93,11 @@ jobs:
           # lessons - which shot two screens the composer does not use and skipped
           # the two it does, so every set composed six frames instead of eight and
           # the difference was deleted from the repo by the composer's clear step.
-          SCREENS: ${{ inputs.screens || 'today,budget,report,bills,invoices,calc,goals,lesson3' }}
+          # These are the WALK's screen names, not the composer's slugs: the walk
+          # dispatches on 'calculator' and writes 05_calc, so asking for 'calc'
+          # stops the chunk with 'unknown screen: calc'. lesson3 is the same in
+          # both vocabularies, which is what makes the mismatch easy to miss.
+          SCREENS: ${{ inputs.screens || 'today,budget,report,bills,invoices,calculator,goals,lesson3' }}
         with:
           api-level: 34
           target: default
