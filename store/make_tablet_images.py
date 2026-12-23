@@ -280,6 +280,12 @@ def measured_insets(path, im):
     if not os.path.exists(side):
         return None
     text = open(side, encoding="utf-8", errors="replace").read()
+    # Immersive mode hides both bars, and the capture script says so in the
+    # sidecar with zeroes. That is a measurement, not a missing one: return it
+    # rather than falling through to the pixel guess, which would look for a
+    # status bar in a picture that has none and take app content off the top.
+    if re.search(r"immersive=1\s+bars=0x0", text):
+        return (0, 0)
     # The device reports the display and the app's own window: the difference is
     # exactly what the two bars take, measured, not guessed. The colour guess at
     # the bottom over-shot by about twenty rows and took the app's own bottom

@@ -50,6 +50,15 @@ record_insets() { # name
   # behind `|| true`, so sixty-four 0-byte sidecars shipped looking like
   # success and the composer fell back to its pixel guess on every frame.
   if [ ! -s "$OUT/$1.insets" ]; then
+    # With immersive on there are no bars, so an empty dump is the answer rather
+    # than a failure: the composer is told zero, which is a measurement, instead
+    # of being left to guess. Without immersive it is still the query matching
+    # nothing, and that stops the run.
+    if [ "${IMMERSIVE:-0}" = "1" ]; then
+      echo "immersive=1 bars=0x0" > "$OUT/$1.insets"
+      echo "insets $1: none to measure, immersive mode is on (0 rows top, 0 bottom)"
+      return 0
+    fi
     echo "INSETS NOT MEASURED for $1: dumpsys reported no ITYPE_STATUS_BAR or"
     echo "ITYPE_NAVIGATION_BAR frame, so the sidecar is empty. This is the query"
     echo "matching nothing on this emulator, not a bar of zero rows. The composer"
@@ -402,6 +411,7 @@ hide_system_bars() {
     echo "  guess their height, which is how ten frames lost content. Stopping."
     exit 1
   fi
+  IMMERSIVE=1
   echo "immersive.full=* confirmed on the device"
 }
 
