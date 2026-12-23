@@ -62,18 +62,7 @@ jobs:
             sleep 12
             adb exec-out screencap -p > build/release-proof/release.png
             ls -l build/release-proof/
-            set +e
-            python3 tool/bar_probe.py build/release-proof/release.png
-            verdict=$?
-            set -e
-            if [ "$verdict" != "1" ]; then
-              echo "RELEASE BUILD HID THE SYSTEM BARS: the probe found no navigation"
-              echo "controls, so STORE_IMMERSIVE reached a release build. The gate in"
-              echo "lib/main.dart is broken. Do not ship."
-              exit 1
-            fi
-            echo "release build shows the bars, as it must: the immersive call is"
-            echo "capture-only."
+            bash tool/release_bars_check.sh build/release-proof/release.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -25,6 +25,7 @@ import zlib
 
 BAND_FRACTION = 0.135     # of the capture height, at the bottom
 DARK = 90                 # luma below this is a control, not a surface
+LIGHT = 205               # ... and above this, for a dark system bar
 MIN_SIDE = 0.018          # blob bbox side, as a fraction of capture width
 MAX_SIDE = 0.075
 MIN_FILL = 0.55           # a disc is ~0.79 filled, an outline icon is ~0.25
@@ -90,8 +91,15 @@ def read_png(path):
     return w, h, bytes(out), channels
 
 
-def blobs(w, h, px, channels, band):
-    """Connected dark components in the bottom band, as (x0, y0, x1, y1, area, dark)."""
+def blobs(w, h, px, channels, band, light=False):
+    """Connected components in the bottom band, as (x0, y0, x1, y1, area, fill).
+
+    Both polarities, because the bar follows the device theme: the capture
+    emulator draws a light taskbar with dark controls, and the same emulator
+    running a release build drew a BLACK bar with white controls. The first
+    version of this probe only looked for dark blobs, called that frame clean,
+    and would have passed a frame with the navigation buttons in it.
+    """
     y0 = h - band
     dark = bytearray(w * band)
     for y in range(band):
@@ -99,7 +107,8 @@ def blobs(w, h, px, channels, band):
         base = y * w
         for x in range(w):
             i = row + x * channels
-            if (px[i] * 299 + px[i + 1] * 587 + px[i + 2] * 114) // 1000 < DARK:
+            luma = (px[i] * 299 + px[i + 1] * 587 + px[i + 2] * 114) // 1000
+            if (luma > LIGHT) if light else (luma < DARK):
                 dark[base + x] = 1
     seen = bytearray(len(dark))
     found = []
@@ -143,7 +152,8 @@ def main(argv):
     right = int(w * (1 - RIGHT_FRACTION))
 
     controls = []
-    for (x0, y0, x1, y1, area, fill) in blobs(w, h, px, channels, band):
+    for (x0, y0, x1, y1, area, fill) in (blobs(w, h, px, channels, band, light=False)
+                                        + blobs(w, h, px, channels, band, light=True)):
         bw, bh = x1 - x0 + 1, y1 - y0 + 1
         if not (min_side <= bw <= max_side and min_side <= bh <= max_side):
             continue
@@ -166,6 +176,19 @@ def main(argv):
                       'navigation buttons are on screen, so the app never went immersive'
                       % (band, a[2], a[3], a[0], b[2], b[3], b[0], a[4], b[4]))
                 return 1
+    # A dark band across the whole bottom is the navigation bar itself, and the
+    # glyph test above cannot see it when the buttons are thin or the bar is
+    # drawn without them (the ten-inch expense frame carried a 1440x126 black
+    # band with 18px glyphs, under the size floor, and read as clean).
+    dark = [b for b in blobs(w, h, px, channels, band, light=False)
+            if b[0] <= w * 0.02 and b[2] >= w * 0.98
+            and h * 0.02 <= (b[3] - b[1] + 1) <= h * 0.12]
+    if dark:
+        b = max(dark, key=lambda b: b[4])
+        print('system-bar: a dark band across the whole bottom (%dx%d at y=%d, '
+              'fill %.2f) - the navigation bar is on screen, so the app never went '
+              'immersive' % (b[2] - b[0] + 1, b[3] - b[1] + 1, b[1], b[5]))
+        return 1
     print('clean')
     return 0
 
