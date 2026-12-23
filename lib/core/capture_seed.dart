@@ -174,6 +174,21 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
       targetCents: 600000,
       savedCents: 128000,
     ),
+    // Four goals took the page from 37% to 55% of a ten-inch frame; the page is
+    // a list of goal cards, so more goals is the honest way to fill it. Six is
+    // still ordinary for someone a month in.
+    SavingsGoal(
+      id: 'laptop',
+      name: captureLocale == 'ar' ? 'حاسوب جديد' : 'New laptop',
+      targetCents: 220000,
+      savedCents: 96000,
+    ),
+    SavingsGoal(
+      id: 'eid',
+      name: captureLocale == 'ar' ? 'العيد' : 'Eid',
+      targetCents: 80000,
+      savedCents: 52000,
+    ),
   ];
   await prefs.setString('goals', jsonEncode([for (final g in goals) g.toJson()]));
   final debts = [
