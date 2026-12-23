@@ -88,7 +88,12 @@ jobs:
         env:
           LOCALE: ${{ matrix.locale }}
           SIZE: ${{ matrix.size }}
-          SCREENS: ${{ inputs.screens || 'today,budget,report,bills,invoices,paydays,goals,lessons' }}
+          # The composer's eight, in its order: the screens the live listing shows.
+          # This default used to be today,budget,report,bills,invoices,paydays,goals,
+          # lessons - which shot two screens the composer does not use and skipped
+          # the two it does, so every set composed six frames instead of eight and
+          # the difference was deleted from the repo by the composer's clear step.
+          SCREENS: ${{ inputs.screens || 'today,budget,report,bills,invoices,calc,goals,lesson3' }}
         with:
           api-level: 34
           target: default
