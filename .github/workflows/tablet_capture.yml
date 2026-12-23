@@ -97,7 +97,11 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 600
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: mkdir -p build/tablet-shots && bash tool/tablet_capture.sh 2>&1 | tee build/tablet-shots/run.log
+          # The pipeline's exit status is tee's, not the capture script's, so a run
+          # that stopped at the first capture - "INSETS NOT MEASURED" - reported
+          # success and uploaded one frame as though it were a set. bash -o pipefail
+          # makes the left side's failure the step's failure.
+          script: mkdir -p build/tablet-shots && bash -o pipefail -c 'bash tool/tablet_capture.sh 2>&1 | tee build/tablet-shots/run.log'
 
       - uses: actions/upload-artifact@v4
         if: always()
