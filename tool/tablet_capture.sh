@@ -103,9 +103,15 @@ except Exception:
 pat = re.compile(sys.argv[1])
 best = None
 for node in root.iter('node'):
-    text = ((node.get('text') or '') + ' ' + (node.get('content-desc') or '')).strip()
+    # The two fields are matched SEPARATELY, not concatenated. A bottom-nav tab
+    # carries its label in content-desc with an empty text, and concatenating put
+    # a leading space in front of it - so '^Calculator' missed on four runs while
+    # the tab was on screen. bills, goals and invoices worked because their
+    # labels are in text; this one is not, and only that screen showed it.
+    text = node.get('text') or ''
+    desc = node.get('content-desc') or ''
     m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
-    if not (text and pat.search(text) and m):
+    if not (((text and pat.search(text)) or (desc and pat.search(desc))) and m):
         continue
     x = (int(m.group(1)) + int(m.group(3))) // 2
     y = (int(m.group(2)) + int(m.group(4))) // 2
@@ -144,9 +150,15 @@ for node in root.iter('node'):
 if not w:
     sys.exit(0)
 for node in root.iter('node'):
-    text = ((node.get('text') or '') + ' ' + (node.get('content-desc') or '')).strip()
+    # The two fields are matched SEPARATELY, not concatenated. A bottom-nav tab
+    # carries its label in content-desc with an empty text, and concatenating put
+    # a leading space in front of it - so '^Calculator' missed on four runs while
+    # the tab was on screen. bills, goals and invoices worked because their
+    # labels are in text; this one is not, and only that screen showed it.
+    text = node.get('text') or ''
+    desc = node.get('content-desc') or ''
     m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
-    if not (text and pat.search(text) and m):
+    if not (((text and pat.search(text)) or (desc and pat.search(desc))) and m):
         continue
     x1, y1, x2, y2 = (int(m.group(i)) for i in range(1, 5))
     cx = (x1 + x2) // 2
@@ -195,9 +207,15 @@ for node in root.iter('node'):
     if m:
         h = max(h, int(m.group(4)))
 for node in root.iter('node'):
-    text = ((node.get('text') or '') + ' ' + (node.get('content-desc') or '')).strip()
+    # The two fields are matched SEPARATELY, not concatenated. A bottom-nav tab
+    # carries its label in content-desc with an empty text, and concatenating put
+    # a leading space in front of it - so '^Calculator' missed on four runs while
+    # the tab was on screen. bills, goals and invoices worked because their
+    # labels are in text; this one is not, and only that screen showed it.
+    text = node.get('text') or ''
+    desc = node.get('content-desc') or ''
     m = re.match(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds') or '')
-    if not (text and pat.search(text) and m):
+    if not (((text and pat.search(text)) or (desc and pat.search(desc))) and m):
         continue
     x1, y1, x2, y2 = (int(m.group(i)) for i in range(1, 5))
     cy = (y1 + y2) // 2
