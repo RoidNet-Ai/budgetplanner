@@ -818,7 +818,13 @@ screen() { # name locale size
     groups)   launch; tap_retry "$T_BUDGET" && tap_retry "$T_GROUPS" &&
               expect_screen "$M_GROUPS" groups &&
               shot "${size}_${loc}_10_groups" ;;
+    # The expense sheet focuses its amount field, so the keyboard is up and the
+    # IME brings the navigation bar back with it: both ten-inch expense frames
+    # from run 51400664391 carried a 1440x126 black bar under the keypad, and the
+    # guard of the time only looked for dark controls on a light bar and passed
+    # them. Back closes the keyboard and leaves the sheet where it is.
     addexpense) launch; tap_retry "$T_ADDEXP" && expect_screen "$M_ADDEXP" addexpense &&
+              adb shell input keyevent 4 >/dev/null 2>&1; sleep 1
               shot "${size}_${loc}_11_addexpense" ;;
     forecastpro) set_pro; launch; tap_retry "$T_FORECAST" &&
               expect_screen "$M_FORECAST" forecast &&
