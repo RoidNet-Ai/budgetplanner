@@ -25,7 +25,11 @@ on:
     inputs:
       screens:
         description: 'Comma-separated screens to shoot'
-        default: 'today,budget,report,bills,invoices,paydays,goals,lessons'
+        # Must stay the composer's list. A manual dispatch with no input uses
+        # this default and never reaches the env fallback below, so the old list
+        # here (paydays, lessons, no calculator, no addexpense) shot a set the
+        # composer cannot compose - run 51421268617.
+        default: 'today,budget,report,bills,invoices,calculator,addexpense,goals,lesson3'
   # Dispatch by path 404s for a workflow that only exists on a branch, so the
   # lane also starts on a push that touches its own two files. Nothing else
   # reaches it.

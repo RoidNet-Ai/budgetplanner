@@ -146,12 +146,33 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
     ),
   ];
   await prefs.setString('bills', jsonEncode([for (final b in bills) b.toJson()]));
+  // Four goals, not one: the goals page measured 37% of a ten-inch frame and
+  // 47% of a seven-inch one, which is the empty space a reviewer names. A month
+  // in, a person has more than one thing saved for.
   final goals = [
     SavingsGoal(
       id: 'trip',
       name: captureLocale == 'ar' ? 'رحلة العائلة' : 'Family trip',
       targetCents: 300000,
       savedCents: 185000,
+    ),
+    SavingsGoal(
+      id: 'car',
+      name: captureLocale == 'ar' ? 'صيانة السيارة' : 'Car service',
+      targetCents: 120000,
+      savedCents: 74000,
+    ),
+    SavingsGoal(
+      id: 'school',
+      name: captureLocale == 'ar' ? 'رسوم المدرسة' : 'School fees',
+      targetCents: 450000,
+      savedCents: 210000,
+    ),
+    SavingsGoal(
+      id: 'emergency',
+      name: captureLocale == 'ar' ? 'طوارئ' : 'Emergency fund',
+      targetCents: 600000,
+      savedCents: 128000,
     ),
   ];
   await prefs.setString('goals', jsonEncode([for (final g in goals) g.toJson()]));
