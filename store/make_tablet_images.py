@@ -452,13 +452,38 @@ def main():
                 shots.append((hl, sub, cap))
             dst = f"{ROOT}/fastlane/metadata/android/{locale}/images/{folder}"
             os.makedirs(dst, exist_ok=True)
-            for old in glob.glob(os.path.join(dst, "*.png")):
-                os.remove(old)
+            # A compose may only ever add frames, or be told to remove them.
+            # This used to clear the destination and then write whatever it had,
+            # so a capture lane that shot fewer screens than the composer expects
+            # deleted the difference from the repo and printed a green line about
+            # the frames it did write. Ten committed frames went that way in one
+            # run - 22 composed against 32 on disk - and nothing failed.
+            existing = sorted(glob.glob(os.path.join(dst, "*.png")))
+            if len(shots) < len(existing) and os.environ.get("ALLOW_SHRINK") != "1":
+                raise SystemExit(
+                    f"REFUSED: {len(shots)} frames composed for {dst}, "
+                    f"{len(existing)} already committed there.\n"
+                    f"  A short set is not a set. Either the capture lane shot fewer "
+                    f"screens than this composer expects, or the frame list changed.\n"
+                    f"  Re-run with ALLOW_SHRINK=1 if the set is deliberately smaller.")
+            # Staging: nothing already on disk is touched until every frame of
+            # the new set has been written. A failure half way through leaves the
+            # committed art alone.
+            staging = dst + ".staging"
+            if os.path.isdir(staging):
+                for old in glob.glob(os.path.join(staging, "*.png")):
+                    os.remove(old)
+            os.makedirs(staging, exist_ok=True)
             for i, (hl, sub, scr) in enumerate(shots, 1):
                 im = shot(size[0], size[1], hl, sub, scr, lang, i)
-                path = f"{dst}/{i:02d}.png"
+                path = f"{staging}/{i:02d}.png"
                 im.save(path, "PNG")
                 print("wrote", path, im.size)
+            for old in existing:
+                os.remove(old)
+            for f in sorted(glob.glob(os.path.join(staging, "*.png"))):
+                os.replace(f, os.path.join(dst, os.path.basename(f)))
+            os.rmdir(staging)
 
 
 if __name__ == "__main__":

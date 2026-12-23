@@ -43,6 +43,19 @@ record_insets() { # name
   adb shell dumpsys window 2>/dev/null \
     | grep -E 'ITYPE_STATUS_BAR|ITYPE_NAVIGATION_BAR' | head -6 \
     > "$OUT/$1.insets" || true
+  # An empty sidecar is not "the bars are zero rows". It is "this emulator did
+  # not answer the question", and the two need different fixes: a zero-height
+  # bar is a device with no bar, an empty file is a query that matched nothing.
+  # The previous version piped the dump into the file and hid the difference
+  # behind `|| true`, so sixty-four 0-byte sidecars shipped looking like
+  # success and the composer fell back to its pixel guess on every frame.
+  if [ ! -s "$OUT/$1.insets" ]; then
+    echo "INSETS NOT MEASURED for $1: dumpsys reported no ITYPE_STATUS_BAR or"
+    echo "ITYPE_NAVIGATION_BAR frame, so the sidecar is empty. This is the query"
+    echo "matching nothing on this emulator, not a bar of zero rows. The composer"
+    echo "would fall back to its pixel guess for every frame, so the run stops here."
+    exit 1
+  fi
   echo "insets $(tr -d '\r' < "$OUT/$1.insets" | tr '\n' ' ' | cut -c1-160)"
 }
 
@@ -377,6 +390,19 @@ hide_system_bars() {
   adb shell settings put global policy_control immersive.full=* >/dev/null 2>&1 || true
   adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
   sleep 1
+  # Both writes end in `|| true`, and every capture in the last run still carried
+  # a 99-127 row status bar: the step was called, did nothing, and said nothing.
+  # Read the policy back. Immersive is the only way to have no bars to measure,
+  # and a bar that is hidden cannot be mis-measured - but only if it is hidden.
+  local pol
+  pol=$(adb shell settings get global policy_control 2>/dev/null | tr -d '\r')
+  if [ "$pol" != "immersive.full=*" ]; then
+    echo "IMMERSIVE NOT SET: policy_control reads '$pol' after writing 'immersive.full=*'."
+    echo "  The system bars will be in every capture and the composer will have to"
+    echo "  guess their height, which is how ten frames lost content. Stopping."
+    exit 1
+  fi
+  echo "immersive.full=* confirmed on the device"
 }
 
 # A list that the device edge cuts mid-row reads as a broken frame even when the
@@ -545,12 +571,22 @@ ui_has() {
 # the Today page, captioned as bills. A screen is only captured if a line that
 # belongs to it is on screen.
 expect_screen() {
-  local marker="$1" name="$2"
-  if ui_has "$marker"; then
-    return 0
-  fi
-  echo "WRONG SCREEN for $name (no '$marker'); frame skipped"
-  return 1
+  local marker="$1" name="$2" try=0
+  # The title is drawn after the page is up, and a dump taken in the gap has no
+  # title in it. One dump and a skip dropped the bills frame from every set on
+  # one run while the guard and the app's own string were both correct, and a
+  # set that is silently one frame short reads as complete. Wait for the marker,
+  # then fail the run rather than shipping the hole.
+  while [ "$try" -lt 8 ]; do
+    if ui_has "$marker"; then
+      return 0
+    fi
+    try=$((try + 1))
+    sleep 2
+  done
+  echo "WRONG SCREEN for $name (no '$marker') after $((try * 2))s; failing the run"
+  echo "  the frame is not skipped: a set missing a frame is not a set"
+  exit 1
 }
 
 
