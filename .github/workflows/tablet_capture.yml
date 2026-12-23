@@ -97,7 +97,11 @@ jobs:
           # dispatches on 'calculator' and writes 05_calc, so asking for 'calc'
           # stops the chunk with 'unknown screen: calc'. lesson3 is the same in
           # both vocabularies, which is what makes the mismatch easy to miss.
-          SCREENS: ${{ inputs.screens || 'today,budget,report,bills,invoices,calculator,goals,lesson3' }}
+          # addexpense is here for the 10-inch sets: the composer swaps slot 6 to
+          # the expense sheet at 10 inches (make_tablet_images.py:201), so a run
+          # without it composes seven frames for that size and the composer
+          # refuses - correctly - to replace eight committed ones with seven.
+          SCREENS: ${{ inputs.screens || 'today,budget,report,bills,invoices,calculator,addexpense,goals,lesson3' }}
         with:
           api-level: 34
           target: default
