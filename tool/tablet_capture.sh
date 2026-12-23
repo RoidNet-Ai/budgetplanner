@@ -251,7 +251,29 @@ tap() {
     [ -n "$coords" ] || sleep 2
     tries=$((tries + 1))
   done
-  if [ -z "$coords" ]; then echo "MISS $pat"; return 1; fi
+  if [ -z "$coords" ]; then
+    echo "MISS $pat"
+    # What the screen actually offered. A miss with no list costs a 40-minute
+    # run to explain - '^Calculator' missed on five runs while the tile on the
+    # page read '50/30/20 calculator', and nothing in the log said so.
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || true
+    python3 - <<'PYMISS' || true
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse('/tmp/ui.xml').getroot()
+except Exception:
+    raise SystemExit
+seen = []
+for n in root.iter('node'):
+    for k in ('text', 'content-desc'):
+        v = (n.get(k) or '').strip()
+        if v and v not in seen:
+            seen.append(v)
+print('  on screen: ' + ' | '.join(seen[:40]))
+PYMISS
+    return 1
+  fi
   # shellcheck disable=SC2086
   adb shell input tap $coords
   sleep 2
@@ -883,7 +905,7 @@ for loc in ${LOCALE:-en ar}; do
     M_TODAY='آمن للإنفاق'; M_BUDGET='سجّل مصروفًا'; M_GOALS='أهداف الادخار'
     M_REPORT='تقرير الشهر'; M_EXPENSES='مصاريفك'; M_PAYDAYS='الرواتب القادمة'
     M_DEBTS='ديون بفوائد'; T_SETTINGS='^الإعدادات'; M_SETTINGS='الإعدادات'
-    T_CALC='^الحاسبة'; M_CALC='50'
+    T_CALC='50/30/20'; M_CALC='50'   # see the English branch: the section label, not the title
   else
     T_TODAY='^Today'; T_BUDGET='^Budget'; T_EXPENSES='^Your expenses'
     T_GOALS='^Savings goals'; T_REPORTS='^Month report'; T_BILLS='^Bills'
@@ -898,7 +920,11 @@ for loc in ${LOCALE:-en ar}; do
     M_TODAY='Safe to spend'; M_BUDGET='Budget'; M_GOALS='Savings goals'
     M_REPORT='Month report'; M_EXPENSES='Your expenses'; M_PAYDAYS='Next paydays'
     M_DEBTS='Debts with interest'; T_SETTINGS='^Settings'; M_SETTINGS='Settings'
-    T_CALC='^Calculator'; M_CALC='50'
+    # The Today page's entry point is the SECTION label, '50/30/20 calculator',
+    # not the page title 'Calculator' - the title is the AppBar of the page it
+    # opens, so '^Calculator' could never match the thing that opens it. The
+    # numerals are the same in both languages.
+    T_CALC='50/30/20'; M_CALC='50'
   fi
   # Each language is its own build (the locale is a dart-define), so the data
   # has to be wiped between them or the first language keeps the seed.
