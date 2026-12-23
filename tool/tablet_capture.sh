@@ -79,6 +79,21 @@ shot() {
     adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
     if [ -s "$OUT/$name.png" ]; then
       echo "captured $name at $(adb shell wm size | sed 's/.*: //')"
+      # The picture decides, not dumpsys. On 2026-12-23 policy_control read back
+      # immersive.full=*, the app was force-stopped and relaunched, the log said
+      # "confirmed on the device" - and the taskbar and the navigation buttons
+      # were drawn in all 32 captures. The sidecar then recorded 0 rows, the
+      # composer cropped nothing, and every frame carried a launcher. So a frame
+      # with system controls in it fails here, before any sidecar is written:
+      # a wrong sidecar is a wrong compose, and a cropped frame loses real app
+      # content at 10 inches, which is worse than a missing frame.
+      if ! python3 tool/bar_probe.py "$OUT/$name.png"; then
+        echo "SYSTEM BAR IN $name: the capture carries the taskbar or the"
+        echo "navigation buttons, so the app is not immersive and this frame is"
+        echo "not a frame. No sidecar written, run stopped. Do not crop it: fix"
+        echo "immersive (STORE_IMMERSIVE in lib/main.dart) and shoot again."
+        exit 1
+      fi
       record_insets "$name"
       return 0
     fi

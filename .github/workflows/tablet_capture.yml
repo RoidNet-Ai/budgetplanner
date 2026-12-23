@@ -71,6 +71,7 @@ jobs:
         run: |
           flutter build apk --debug --target-platform android-x64 \
             --dart-define=CAPTURE_MODE=true \
+            --dart-define=STORE_IMMERSIVE=true \
             --dart-define=CAPTURE_LOCALE=${{ matrix.locale }}
           cp build/app/outputs/flutter-apk/app-debug.apk \
              "build/app/outputs/flutter-apk/app-${{ matrix.locale }}.apk"

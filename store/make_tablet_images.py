@@ -464,6 +464,11 @@ def main():
             # deleted the difference from the repo and printed a green line about
             # the frames it did write. Ten committed frames went that way in one
             # run - 22 composed against 32 on disk - and nothing failed.
+            # A note for whoever reads a green frame check next: check_frames.py's
+            # count assertion reads tools/set_config.py, and this repo has none, so
+            # on budgetplanner that assertion is vacuous - it prints 0 mismatches
+            # whatever the sets hold. The refusal below is the only guard on set
+            # size here.
             existing = sorted(glob.glob(os.path.join(dst, "*.png")))
             if len(shots) < len(existing) and os.environ.get("ALLOW_SHRINK") != "1":
                 raise SystemExit(
