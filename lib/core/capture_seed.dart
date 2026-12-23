@@ -189,6 +189,18 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
       targetCents: 80000,
       savedCents: 52000,
     ),
+    SavingsGoal(
+      id: 'bike',
+      name: captureLocale == 'ar' ? 'دراجة' : 'Bike',
+      targetCents: 90000,
+      savedCents: 31000,
+    ),
+    SavingsGoal(
+      id: 'gift',
+      name: captureLocale == 'ar' ? 'هدية' : 'Gift fund',
+      targetCents: 60000,
+      savedCents: 44000,
+    ),
   ];
   await prefs.setString('goals', jsonEncode([for (final g in goals) g.toJson()]));
   final debts = [

@@ -192,13 +192,18 @@ SLOTS = [
     (14, "lesson3", 8),
 ]
 
-# The goals page is honest at 720dp but dull: the fill fix moved the slack above
-# the action, and a third of the page is still empty, so a frame that is meant to
-# show the app working shows a page doing nothing. The 10-inch set takes the
-# expense sheet in that slot instead - a real modal over the real Today page. The
-# 7-inch keeps the goals page, where the cards fill the phone path.
+# The 10-inch set takes the expense sheet in the CALCULATOR's slot, not the goals
+# slot. Two measurements decided that, both on captures at the real widths:
+#   calculator: 45% of a ten-inch frame, 88-90% of a seven-inch one. The page is
+#     two panes of a few fields and a five-row table; on a phone that fills the
+#     screen, on a tablet it leaves the bottom half white.
+#   goals: 37% with one goal card, 55% with four, 74% with six, and the page is a
+#     grid of cards at tablet width - so the seed fills it, and eight goals is
+#     what a person a month in has.
+# So the calculator ships at seven inches where it fills, and the ten-inch set
+# swaps in the expense sheet - a real modal over the real Today page.
 SLOT_OVERRIDE = {
-    10: {6: (11, "addexpense")},
+    10: {5: (11, "addexpense")},
 }
 
 # The expense list carries the expense caption and the bills list keeps the bill
