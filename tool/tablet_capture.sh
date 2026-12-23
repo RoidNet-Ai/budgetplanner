@@ -28,8 +28,12 @@ mkdir -p "$OUT"
 # these numbers are corrected by looking. Override them from the environment to
 # try another value without editing this file.
 NUDGE_BUDGET=${NUDGE_BUDGET:-140}      # budget list, both languages: one card pitch
-NUDGE_GOALS_EN=${NUDGE_GOALS_EN:-60}   # goals page, English
-NUDGE_GOALS_AR=${NUDGE_GOALS_AR:-140}  # goals page, Arabic
+# Zero now, and the nudge is what sliced a line of text: it scrolled the page
+# so a card ended at the bottom edge, which pushed the intro line's top rows
+# under the app bar - a sliced line in the seven-inch goals frame. The page
+# fills on its own with the seeded goals, so there is nothing to nudge.
+NUDGE_GOALS_EN=${NUDGE_GOALS_EN:-0}    # goals page, English
+NUDGE_GOALS_AR=${NUDGE_GOALS_AR:-0}    # goals page, Arabic
 
 # A capture that comes back empty is not a frame: the last shot of the English
 # job landed as a 0-byte file on three runs in a row. One retry, then a loud

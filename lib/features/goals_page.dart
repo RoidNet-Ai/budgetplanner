@@ -276,7 +276,12 @@ class _GoalsPageState extends State<GoalsPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
-            Text(s.t('goals_intro'), style: theme.textTheme.bodyLarge),
+            // A Pro reader is never told that Pro opens more: it is their app,
+            // and a store frame may not carry tier language either.
+            Text(
+              s.t(Billing.isPro.value ? 'goals_intro_pro' : 'goals_intro'),
+              style: theme.textTheme.bodyLarge,
+            ),
             const SizedBox(height: 16),
             if (goals.isEmpty)
               Card(

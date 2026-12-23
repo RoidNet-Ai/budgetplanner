@@ -33,6 +33,11 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
   await prefs.setBool('paywallShown', true);
   await prefs.setBool('welcomePaywallShown', true);
   await prefs.setString('currency', captureLocale == 'ar' ? 'SAR' : 'USD');
+  // Pro, because a store frame may not offer a tier or draw its boundary:
+  // without this every frame carried a Pro chip on the forecast row, the
+  // goals page told the reader Pro opens more goals, and the lesson list
+  // marked eight of twelve rows. A subscriber's app is a real state.
+  await prefs.setBool('is_premium', true);
 
   const planned = <String, int>{
     'home': 120000,
