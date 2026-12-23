@@ -1,0 +1,16 @@
+name: Shot flag experiment
+
+# Experiment only, 23 December: run this app's check with the store-shot flags
+# set, to see whether the tests a flag hides can run in CI at all. The flags are
+# set in the reusable workflow's Test step, not here. Nothing is merged.
+
+on:
+  push:
+    branches: [experiment/shot-flags]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: RoidNet-Ai/roidnet-workflows/.github/workflows/flutter-check.yml@experiment/shot-flags
