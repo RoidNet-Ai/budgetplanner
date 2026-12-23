@@ -8,6 +8,7 @@ import 'daily_budget.dart';
 import 'debt.dart';
 import 'paydays.dart';
 import 'period.dart';
+import 'package:clock/clock.dart';
 
 /// On-device settings. Nothing leaves the phone.
 class Store {
@@ -174,7 +175,7 @@ class Store {
 
   PlanBook _migratedPlans() {
     final book = <String, int>{};
-    final now = DateTime.now();
+    final now = clock.now();
     final f = frame;
     final current = f.startOf(now);
     final starts = <DateTime>[];
@@ -328,7 +329,7 @@ class Store {
     final eras = _eras;
     final current = eras.last.schedule;
     if (current.cycle != v.cycle) {
-      await _saveEras([...eras, (schedule: v, since: DateTime.now())]);
+      await _saveEras([...eras, (schedule: v, since: clock.now())]);
     } else {
       await _saveEras([
         ...eras.take(eras.length - 1),
@@ -470,7 +471,7 @@ class Store {
   Map<String, Object?> exportBackup() => {
     'app': 'budgetplanner',
     'backupVersion': 1,
-    'exportedAt': DateTime.now().toIso8601String(),
+    'exportedAt': clock.now().toIso8601String(),
     'data': {
       for (final key in backupKeys)
         if (_p.get(key) != null) key: _p.get(key),

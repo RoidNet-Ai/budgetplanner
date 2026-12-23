@@ -8,6 +8,7 @@ import 'daily_budget.dart';
 import 'debt.dart';
 import 'period.dart';
 import 'store.dart';
+import 'package:clock/clock.dart';
 
 /// Capture builds only: a store frame may not open on a column of zeros.
 ///
@@ -52,7 +53,7 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
   ];
   await prefs.setString('categories', jsonEncode([for (final c in cats) c.toJson()]));
 
-  final now = DateTime.now();
+  final now = clock.now();
   Entry e(String id, String cat, int cents, int daysAgo) => Entry(
         id: id,
         categoryId: cat,

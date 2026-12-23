@@ -8,6 +8,7 @@ import '../core/period.dart';
 import '../core/layout.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
+import 'package:clock/clock.dart';
 
 /// The month report: spending by category with big bars, the biggest
 /// category, planned against actual, and a free CSV export. Export is
@@ -51,7 +52,7 @@ class ReportsPage extends StatelessWidget {
       categories: store.categories,
       entries: store.entries,
       paydayDay: store.paydayDay,
-      anyDay: DateTime.now(),
+      anyDay: clock.now(),
       plans: store.plans,
       frame: store.frame,
     );

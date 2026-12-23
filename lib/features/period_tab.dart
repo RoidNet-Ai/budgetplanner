@@ -11,6 +11,7 @@ import 'categories_page.dart';
 import 'date_label.dart';
 import 'expenses_page.dart';
 import 'paydays_page.dart';
+import 'package:clock/clock.dart';
 
 /// The budget page: one period, its categories and plans, and the way to
 /// record spending in it. Bills, goals, reports and debts each live on
@@ -36,7 +37,7 @@ class _PeriodTabState extends State<PeriodTab> {
   PeriodFrame get frame => widget.store.frame;
 
   /// The period on screen, moved by the arrows.
-  late DateTime cursor = DateTime.now();
+  late DateTime cursor = clock.now();
 
   S get s => widget.s;
 
@@ -106,7 +107,7 @@ class _PeriodTabState extends State<PeriodTab> {
   /// screen holds today, otherwise its first day, so a spend logged
   /// while reviewing an older period lands in that period.
   DateTime get entryDate {
-    final now = DateTime.now();
+    final now = clock.now();
     final today = DateTime(now.year, now.month, now.day);
     if (!today.isBefore(view.start) && today.isBefore(view.end)) return today;
     return view.start;
@@ -124,7 +125,7 @@ class _PeriodTabState extends State<PeriodTab> {
       entries = [
         ...entries,
         Entry(
-          id: 'e${DateTime.now().microsecondsSinceEpoch}',
+          id: 'e${clock.now().microsecondsSinceEpoch}',
           categoryId: result.categoryId,
           cents: result.cents,
           date: entryDate,
@@ -208,7 +209,7 @@ class _PeriodTabState extends State<PeriodTab> {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) =>
-            PaydaysPage(store: widget.store, s: s, today: DateTime.now()),
+            PaydaysPage(store: widget.store, s: s, today: clock.now()),
       ),
     );
     if (mounted) setState(() {});

@@ -7,6 +7,7 @@ import '../core/layout.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 import 'paywall_page.dart';
+import 'package:clock/clock.dart';
 
 /// Savings goals. One goal is free; more are Pro. A goal that already
 /// exists is never locked when Pro ends: it stays visible, editable and
@@ -113,7 +114,7 @@ class _GoalsPageState extends State<GoalsPage> {
     await _save([
       ...goals,
       SavingsGoal(
-        id: 'goal${DateTime.now().microsecondsSinceEpoch}',
+        id: 'goal${clock.now().microsecondsSinceEpoch}',
         name: label,
         targetCents: targetCents,
         savedCents: savedCents,

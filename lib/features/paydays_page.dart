@@ -6,6 +6,7 @@ import '../core/period.dart';
 import '../core/layout.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
+import 'package:clock/clock.dart';
 
 /// The next four paydays and what falls due before each one.
 ///
@@ -402,7 +403,7 @@ class _PaydaysPageState extends State<PaydaysPage> {
   }
 
   Future<void> chooseFourWeekly() async {
-    final now = DateTime.now();
+    final now = clock.now();
     final picked = await showDatePicker(
       context: context,
       initialDate: widget.store.paySchedule.anchor ?? now,

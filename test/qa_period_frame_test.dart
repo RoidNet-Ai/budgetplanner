@@ -20,6 +20,7 @@ import 'package:budgetplanner/core/strings.dart';
 import 'package:budgetplanner/features/paydays_page.dart';
 import 'package:budgetplanner/features/period_tab.dart';
 import 'package:budgetplanner/features/planner_tab.dart';
+import 'package:clock/clock.dart';
 
 // A fixed clock, not DateTime.now(): the frames carry dates, so a golden
 // recorded from the real clock is a picture of the day it was recorded and
@@ -29,6 +30,15 @@ import 'package:budgetplanner/features/planner_tab.dart';
 // payday rule changes, move this date so it stays mid-period: on a boundary the
 // frames change for a reason that looks like a bug.
 final _today = DateTime(2026, 12, 20, 12);
+
+/// Runs [body] with the app's clock pinned to [_today].
+///
+/// lib/ reads the date through package:clock, so the frames are a picture of
+/// 20 December 2026 rather than of the day the capture ran. Without this the
+/// period and today frames move every midnight, which is how budgetplanner's
+/// store art and its goldens came to disagree with each other.
+Future<void> _pinned(Future<void> Function() body) =>
+    withClock(Clock.fixed(_today), body);
 
 Future<void> _font(String family, List<String> paths) async {
   final loader = FontLoader(family);
@@ -47,7 +57,7 @@ void main() {
   testWidgets(
     'pay period frames',
     skip: Platform.environment['QA_SHOTS'] == null,
-    (tester) async {
+    (tester) => _pinned(() async {
       // Arabic coverage first, then a Latin font in the same family so digits
       // and punctuation are not left to a fallback that may not carry them.
       await _font('Roboto', [
@@ -213,13 +223,13 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();
       }
-    },
+    }),
   );
 
   testWidgets(
     'calculator frame in Arabic',
     skip: Platform.environment['QA_SHOTS'] == null,
-    (tester) async {
+    (tester) => _pinned(() async {
       const noto = '/usr/share/fonts/truetype/noto';
       await _font('Roboto', [
         '$noto/NotoSansArabic-Regular.ttf',
@@ -256,13 +266,13 @@ void main() {
         find.byType(PlannerTab),
         matchesGoldenFile('goldens/calc-390.png'),
       );
-    },
+    }),
   );
 
   testWidgets(
     'next paydays frame',
     skip: Platform.environment['QA_SHOTS'] == null,
-    (tester) async {
+    (tester) => _pinned(() async {
       const noto = '/usr/share/fonts/truetype/noto';
       await _font('Roboto', [
         '$noto/NotoSansArabic-Regular.ttf',
@@ -343,6 +353,6 @@ void main() {
         find.byType(PaydaysPage),
         matchesGoldenFile('goldens/paydays-390.png'),
       );
-    },
+    }),
   );
 }

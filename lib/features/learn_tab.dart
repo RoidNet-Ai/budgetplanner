@@ -20,6 +20,7 @@ import 'paywall_page.dart';
 import 'period_tab.dart';
 import 'planner_tab.dart';
 import 'reports_page.dart';
+import 'package:clock/clock.dart';
 
 const lessonCount = 12;
 
@@ -253,10 +254,10 @@ class _LessonPageState extends State<LessonPage> {
           context,
           s: s,
           categories: store.categories,
-          date: DateTime.now(),
+          date: clock.now(),
         );
         if (result != null) {
-          final now = DateTime.now();
+          final now = clock.now();
           await store.setEntries([
             ...store.entries,
             Entry(
@@ -288,7 +289,7 @@ class _LessonPageState extends State<LessonPage> {
       case 8:
         await push(GoalsPage(store: store, s: s));
       case 11:
-        await push(PaydaysPage(store: store, s: s, today: DateTime.now()));
+        await push(PaydaysPage(store: store, s: s, today: clock.now()));
       case 12:
         await push(DebtsPage(store: store, s: s));
       default:

@@ -8,6 +8,7 @@ import '../core/store.dart';
 import '../core/strings.dart';
 import 'add_expense.dart';
 import 'date_label.dart';
+import 'package:clock/clock.dart';
 
 enum ExpenseSort { newest, oldest, biggest, smallest }
 
@@ -83,10 +84,10 @@ class _ExpensesPageState extends State<ExpensesPage> {
       context,
       s: s,
       categories: store.categories,
-      date: DateTime.now(),
+      date: clock.now(),
     );
     if (result == null || !mounted) return;
-    final now = DateTime.now();
+    final now = clock.now();
     await store.setEntries([
       ...store.entries,
       Entry(

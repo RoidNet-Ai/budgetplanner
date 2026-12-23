@@ -5,6 +5,7 @@ import '../core/layout.dart';
 import '../core/period.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
+import 'package:clock/clock.dart';
 
 /// Groups (categories): add, rename, delete. Deleting a group moves its
 /// expenses to another group, so no expense is ever lost by a rename or
@@ -58,7 +59,7 @@ class _CategoriesPageState extends State<CategoriesPage> {
     await store.setCategories([
       ...store.categories,
       Category(
-        id: 'c${DateTime.now().microsecondsSinceEpoch}',
+        id: 'c${clock.now().microsecondsSinceEpoch}',
         nameEn: name,
         nameAr: name,
         plannedCents: 0,

@@ -17,6 +17,7 @@ import 'learn_tab.dart';
 import 'paydays_page.dart';
 import 'planner_tab.dart';
 import 'reports_page.dart';
+import 'package:clock/clock.dart';
 
 /// The daily home: one number (safe to spend today), what was spent
 /// today, the next bill, and one big action. Everything else is a
@@ -35,7 +36,7 @@ class _TodayPageState extends State<TodayPage> {
   Store get store => widget.store;
 
   DailyBudget get daily {
-    final now = DateTime.now();
+    final now = clock.now();
     final period = buildPeriod(
       categories: store.categories,
       entries: store.entries,
@@ -67,10 +68,10 @@ class _TodayPageState extends State<TodayPage> {
       context,
       s: s,
       categories: store.categories,
-      date: DateTime.now(),
+      date: clock.now(),
     );
     if (result == null || !mounted) return;
-    final now = DateTime.now();
+    final now = clock.now();
     await store.setEntries([
       ...store.entries,
       Entry(
@@ -267,7 +268,7 @@ class _TodayPageState extends State<TodayPage> {
           theme,
           Icons.calendar_month_outlined,
           s.t('section_paydays'),
-          () => _open(PaydaysPage(store: store, s: s, today: DateTime.now())),
+          () => _open(PaydaysPage(store: store, s: s, today: clock.now())),
           keyName: 'today-section-paydays',
         ),
         _section(

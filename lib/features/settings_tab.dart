@@ -18,6 +18,7 @@ import '../core/widgets/roidnet_settings_section.dart';
 import 'categories_page.dart';
 import 'expenses_page.dart';
 import 'paywall_page.dart';
+import 'package:clock/clock.dart';
 
 /// Settings: language, currency, Pro, backup/restore and the store's
 /// subscription page. Backup and restore are free, always: the budget
@@ -230,7 +231,7 @@ class SettingsTab extends StatelessWidget {
     if (all) {
       await store.resetAllData();
     } else {
-      final now = DateTime.now();
+      final now = clock.now();
       final start = store.frame.startOf(now);
       await store.resetPeriod(start, store.frame.next(start));
     }
