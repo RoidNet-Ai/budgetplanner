@@ -1,0 +1,82 @@
+name: Tablet capture (PR 58 branch)
+
+# This branch carries the fixed capture script - tool/tablet_capture.sh, with the
+# nudges, the measured .insets sidecar and the empty-capture retry - and a composer
+# that trusts the measurement before the pixel guess. main carries a different script
+# (tool/tablet_emulator_shots.py) and a composer without the sidecar, so the fixes on
+# this branch could not be run by anything: no workflow invoked them.
+#
+# Minimal on purpose. Build the two language APKs the script installs, boot one tablet
+# emulator, run the script once, keep what it wrote. It commits nothing and uploads
+# nothing to a store: the order on musa #5 is images for visual approval, and the
+# merge waits for that approval.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      # The registry throttles the runner range: without this the build dies on a 429
+      # from Maven Central before it reaches any code.
+      - name: Cache the Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+      - run: flutter pub get
+      # The script installs build/app/outputs/flutter-apk/app-en.apk and app-ar.apk,
+      # so both are built here and named the way it looks for them.
+      - name: Build both language APKs
+        run: |
+          set -e
+          for loc in en ar; do
+            flutter build apk --debug --target-platform android-x64 \
+              --dart-define=CAPTURE_MODE=true --dart-define=CAPTURE_LOCALE=$loc
+            cp build/app/outputs/flutter-apk/app-debug.apk "build/app/outputs/flutter-apk/app-$loc.apk"
+          done
+          ls -l build/app/outputs/flutter-apk/
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Tablet shots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: Nexus 10
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: bash tool/tablet_capture.sh
+      # The frames are the point, so they are kept even when the run fails: a partial
+      # set with a REFUSED or UNVERIFIED frame named in the log is what the review needs
+      # to see, and the script's own exit code is what says whether the set is complete.
+      - name: Keep the captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tablet-shots
+          path: build/tablet-shots
+          if-no-files-found: warn
