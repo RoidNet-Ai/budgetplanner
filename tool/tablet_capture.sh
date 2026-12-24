@@ -1029,6 +1029,57 @@ walk() { # locale size_name
   return $failed
 }
 
+
+# Does the app draw the tablet layout at the width the system reports? One screen,
+# three densities, and the dump's own scrollable node as the witness: in the rail
+# layout the body starts to the right of a 96dp rail (x about 172 at 288dpi), in the
+# phone layout it starts at x=0 and runs the full width. Run 51570645936's frames are
+# 1080x1920 at 288dpi - 600.0dp by arithmetic - and their scrollable starts at x=0,
+# so either the app sees a width just under 600 or the width is not the variable.
+# This settles which, without touching lib/.
+density_probe() { # locale
+  local loc="${1:-en}" dpi
+  T_TODAY='^Today'; M_TODAY='Safe to spend'
+  [ "$loc" = "ar" ] && { T_TODAY='^اليوم'; M_TODAY='آمن للإنفاق'; }
+  for dpi in 287 288 290; do
+    if ! set_size 1080 1920 "$dpi"; then
+      echo "PROBE dpi=$dpi: set_size refused, skipping"
+      continue
+    fi
+    echo "PROBE dpi=$dpi: wm size -> $(adb shell wm size | tr -d '\r' | tr '\n' ' ')"
+    echo "PROBE dpi=$dpi: wm density -> $(adb shell wm density | tr -d '\r' | tr '\n' ' ')"
+    launch || true
+    tap_retry "$T_TODAY" || true
+    expect_screen "$M_TODAY" today || echo "PROBE dpi=$dpi: could not reach the Today screen"
+    ui_dump_retry /tmp/probe.xml || true
+    python3 - "$dpi" <<'PYPROBE'
+import re, sys
+dpi = sys.argv[1]
+try:
+    txt = open('/tmp/probe.xml').read()
+except Exception as exc:
+    print('PROBE dpi=%s: no dump (%s)' % (dpi, exc)); raise SystemExit
+B = re.compile(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"')
+best = None
+for m in re.finditer(r'<node[^>]*scrollable="true"[^>]*>', txt):
+    b = B.search(m.group(0))
+    if b:
+        x1, y1, x2, y2 = map(int, b.groups())
+        if best is None or (y2 - y1) > (best[3] - best[1]):
+            best = (x1, y1, x2, y2)
+if not best:
+    print('PROBE dpi=%s: no scrollable node in the dump' % dpi); raise SystemExit
+x1, y1, x2, y2 = best
+dp = round(x2 / (int(dpi) / 160.0), 1)
+print('PROBE dpi=%s: scrollable [%d,%d][%d,%d] width %dpx = %.1fdp, body starts at x=%d -> %s'
+      % (dpi, x1, y1, x2, y2, x2, dp, x1,
+         'TABLET (rail drawn)' if x1 > 40 else 'PHONE layout (no rail)'))
+PYPROBE
+  done
+  adb shell wm size reset >/dev/null 2>&1 || true
+  adb shell wm density reset >/dev/null 2>&1 || true
+}
+
 # A function that an edit removed is not caught by bash -n and only shows up when
 # a chunk refuses its first screen, which is how all sixteen jobs produced
 # nothing. Check the ones the walk depends on before spending a boot.
@@ -1050,6 +1101,11 @@ if ! python3 tool/bar_slice_check.py --selftest; then
   echo "bar_slice_check cannot run on this machine, so no frame this lane shoots"
   echo "can be called clean. The run stops here rather than at the last frame."
   exit 1
+fi
+
+if [ "${DENSITY_PROBE:-0}" = "1" ]; then
+  density_probe "${LOCALE:-en}"
+  exit 0
 fi
 
 rc=0
