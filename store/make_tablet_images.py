@@ -93,6 +93,37 @@ def device(canvas, screen, cx, top, width):
     return outer_h
 
 
+def tablet_frame(lang, number, slug, inch):
+    """The cropped capture, then trimmed until its last row is background.
+
+    Two instruments failed on this app's bottom edge: the pixels see a card's
+    shadow and not the card, and the accessibility tree does not describe a card
+    at all. So the property is made true instead of judged - the device image
+    ends in a gap - and the trim is bounded, recorded and witnessed, because a
+    crop rule that can quietly eat a card is worse than no rule.
+    """
+    im = _tablet_frame_raw(lang, number, slug, inch)
+    if im is None:
+        return None
+    width = "seven" if inch == 7 else "ten"
+    key = (width, lang, slug)
+    ceiling = int(im.height * TRIM_CEILING)
+    trim = trim_to_background(im, ceiling)
+    if trim is None:
+        print(f"TRIM REFUSED {width}/{lang}/{slug}: the bottom is solid content for "
+              f"more than {ceiling} rows, so the offset is wrong and the crop must not "
+              f"fix it")
+        PROBLEMS.append(f"{slug} ({width}/{lang}): no background row within {ceiling} "
+                        f"rows of the bottom - the offset is wrong, not the crop")
+        return None
+    if trim:
+        print(f"trim {width}/{lang}/{slug}: {trim} rows off the bottom so the frame "
+              f"ends in a gap")
+        im = im.crop((0, 0, im.width, im.height - trim))
+    TRIMMED[key] = trim
+    return im
+
+
 def full_bleed(W, H, screen, idx):
     """The device alone on the canvas, with one small margin.
 
@@ -472,7 +503,57 @@ def dir_report(path):
             % (os.path.abspath(folder), len(pngs), shown))
 
 
-def tablet_frame(lang, number, slug, inch):
+TRIMMED = {}          # (width, lang, slug) -> rows taken off the bottom
+TRIM_CEILING = 0.05   # of the device height; beyond this the offset is wrong
+
+
+def page_background(im):
+    """The frame's own background colour, as its modal colour."""
+    small = im.convert("RGB").resize((80, 80))
+    counts = {}
+    for px in small.getdata():
+        counts[px] = counts.get(px, 0) + 1
+    return max(counts, key=counts.get)
+
+
+def trim_to_background(im, ceiling_px):
+    """Rows to drop from the bottom so the last visible row is page background.
+
+    The device edge must not slice anything. Pixels cannot tell a sliver from a
+    fold on this app - its cards are drawn as shadows whose fill is the page
+    background, and the accessibility tree does not describe a card at all - so
+    the property is made true by construction instead: end the device in a gap.
+    Bounded, because a screen whose bottom is solid content for a hundred rows is
+    telling you the offset is wrong, not that the crop should eat a card.
+    """
+    bg = page_background(im)
+    px = im.load()
+    w, h = im.size
+    step = max(1, w // 200)
+    for k in range(0, ceiling_px + 1):
+        y = h - 1 - k
+        if y <= 0:
+            return k
+        # Every pixel, and not one outlier allowed. A sampled 95% rule called a
+        # card's rounded corner background: the arc is forty pixels wide in a
+        # 2560-wide row and the sampler stepped over it. The corner is exactly
+        # the thing this rule exists to remove, so it is the thing the test must
+        # not step past.
+        clean = True
+        # The rail's vertical divider runs the full height at x~194, so no row is
+        # ever wholly background if it is counted. The row test is over the
+        # content area, right of the rail; the rail is 97dp of the width.
+        for x in range(int(w * 0.10), w):
+            r, g, b = px[x, y][:3]
+            if not (abs(r - bg[0]) <= 6 and abs(g - bg[1]) <= 6 and abs(b - bg[2]) <= 6):
+                clean = False
+                break
+        if clean:
+            return k
+    return None
+
+
+def _tablet_frame_raw(lang, number, slug, inch):
     """The capture, shot at that tablet's own width, with the system bars off."""
     width = "seven" if inch == 7 else "ten"
     root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
@@ -616,6 +697,17 @@ def main():
                 path = f"{staging}/{i:02d}.png"
                 im.save(path, "PNG")
                 print("wrote", path, im.size)
+            # How much came off each device image, written next to the frames: a
+            # crop rule that cannot be inspected is a crop rule that hides
+            # things. One line per frame that was trimmed.
+            width = "seven" if inch == 7 else "ten"
+            trims = ["%s %d" % (slug, rows)
+                     for (w_, l_, slug), rows in sorted(TRIMMED.items())
+                     if w_ == width and l_ == lang and rows]
+            with open(os.path.join(staging, "_trim.txt"), "w", encoding="utf-8") as fh:
+                fh.write("# bottom trim in rows, per frame; the device image is shorter "
+                         "than its capture by this much\n")
+                fh.write("\n".join(trims) + ("\n" if trims else ""))
             # Every frame checked for the black band before anything on disk is
             # touched. The band is the status bar's space, it sits just inside
             # the phone's top edge, and it is the same colour as the bezel - so
@@ -698,6 +790,12 @@ def main():
     # per capture the composer read, so a screen that was never captured has no
     # row, and no row can be borrowed from another screen. A capture the set
     # does not ship is a row with "no", not a footnote.
+    if TRIMMED:
+        print("")
+        print("bottom trims - rows taken off each device image so it ends in a gap")
+        for (width, lang, slug), rows in sorted(TRIMMED.items()):
+            print("  %-5s %-4s %-12s %d rows" % (width, lang, slug, rows))
+
     print("")
     print("fill table - one row per capture read, measured before any crop")
     print("  set   lang  capture                        fill  shipped")
