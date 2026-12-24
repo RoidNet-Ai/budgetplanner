@@ -1171,6 +1171,12 @@ fi
 # repos in this estate mostly float on stable. One line per run puts the
 # revision next to the size and density, so a later diff can be attributed to
 # the app or to the machine instead of argued about.
+# Which tree this actually ran from. Twice in one hour a claim about this
+# branch was written from a checkout that was on main, and both times it was
+# plausible and wrong. A rule about it does not stop that; a line in the log
+# does, because every report then carries the commit it was written against.
+echo "tree: branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown) head=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+
 echo "engine: $(flutter --version 2>/dev/null | head -1 | tr -d '\r') | engineHash=$(flutter --version --machine 2>/dev/null | tr -d '\r\n' | sed -n 's/.*"engineHash": *"\([^"]*\)".*/\1/p' | head -1)"
 
 if [ "${DENSITY_PROBE:-0}" = "1" ]; then
