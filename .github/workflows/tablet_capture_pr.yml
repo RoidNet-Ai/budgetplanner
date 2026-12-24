@@ -23,6 +23,19 @@ on:
         description: 'Shoot one screen at 287/288/290 dpi and report whether the rail is drawn'
         type: boolean
         default: false
+      # One device profile per set, because the lane no longer overrides the
+      # size. The override was not reaching the app: 1080x1920 at 288dpi is
+      # 600.0dp, the breakpoint is >= 600, and the frames still drew the phone
+      # layout - 1080px at the panel's own 320dpi is 540dp. A profile whose own
+      # width is the width the set claims is the only frame that can carry it.
+      profile:
+        description: 'AVD profile: Nexus 10 (800dp, ten-inch set) or Nexus 7 (601dp, seven-inch set)'
+        type: string
+        default: 'Nexus 10'
+      set:
+        description: 'Which set this run produces: ten or seven'
+        type: string
+        default: 'ten'
 
 permissions:
   contents: read
@@ -84,10 +97,10 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
-          profile: Nexus 10
+          profile: ${{ inputs.profile || 'Nexus 10' }}
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: DENSITY_PROBE=${{ inputs.density_probe && '1' || '0' }} bash tool/tablet_capture.sh
+          script: SIZE=${{ inputs.set || 'ten' }} DENSITY_PROBE=${{ inputs.density_probe && '1' || '0' }} bash tool/tablet_capture.sh
       # The frames are the point, so they are kept even when the run fails: a partial
       # set with a REFUSED or UNVERIFIED frame named in the log is what the review needs
       # to see, and the script's own exit code is what says whether the set is complete.

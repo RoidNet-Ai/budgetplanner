@@ -1103,12 +1103,52 @@ PYPROBE
   adb shell wm density reset >/dev/null 2>&1 || true
 }
 
+# No override: the panel's own size and density, read back, refused unless the
+# width it reports is in the band this set is for.
+#
+# The overrides are what broke the 7-inch set. 1080x1920 at 288dpi is 600.0dp by
+# arithmetic and the app's breakpoint is >= 600, yet the frames came back in the
+# phone layout with the body at x=0 - so the app was not seeing the density it
+# was told (1080px at the panel's own 320dpi is 540dp). A width the app never
+# saw is a claim about a layout the app never ran, which is the one error this
+# lane exists to prevent. So it stops overriding and uses a device profile whose
+# own width is the width it wants: Nexus 10 is 800x1280dp and takes the ten-inch
+# slot, Nexus 7 is 601dp and takes the seven-inch one.
+set_size_physical() { # min_dp max_dp label
+  local min="$1" max="$2" label="$3" w h dpi short_px short_dp
+  adb shell wm size reset >/dev/null 2>&1 || true
+  adb shell wm density reset >/dev/null 2>&1 || true
+  # The frames are portrait, so the panel is held portrait and the width is its
+  # short side. Left to itself a 1280dp panel can land landscape and put the
+  # two-pane layout into the seven-inch slot.
+  adb shell settings put system accelerometer_rotation 0 >/dev/null 2>&1 || true
+  adb shell settings put system user_rotation 0 >/dev/null 2>&1 || true
+  sleep 3
+  w=$(adb shell wm size | sed -n 's/Physical size: *\([0-9]*\)x\([0-9]*\).*/\1/p' | head -1)
+  h=$(adb shell wm size | sed -n 's/Physical size: *\([0-9]*\)x\([0-9]*\).*/\2/p' | head -1)
+  dpi=$(adb shell wm density | sed -n 's/Physical density: *\([0-9]*\).*/\1/p' | head -1)
+  echo "device ${w:-none}x${h:-none} at ${dpi:-none}dpi, no override"
+  if [ -z "${w:-}" ] || [ -z "${h:-}" ] || [ -z "${dpi:-}" ] || [ "${dpi:-0}" = "0" ]; then
+    echo "cannot read the device's own size and density, so no frame may claim a width"
+    return 1
+  fi
+  short_px=$(( w < h ? w : h ))
+  short_dp=$(( short_px * 160 / dpi ))
+  echo "short side ${short_px}px at ${dpi}dpi = ${short_dp}dp (the ${label} set wants ${min}-${max}dp)"
+  if [ "$short_dp" -lt "$min" ] || [ "$short_dp" -gt "$max" ]; then
+    echo "REFUSED: this device is ${short_dp}dp wide and the ${label} set needs ${min}-${max}dp."
+    echo "A frame in the ${label} folder shot at ${short_dp}dp is a claim about a layout the app never ran."
+    return 1
+  fi
+  return 0
+}
+
 # A function that an edit removed is not caught by bash -n and only shows up when
 # a chunk refuses its first screen, which is how all sixteen jobs produced
 # nothing. Check the ones the walk depends on before spending a boot.
 for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end launch \
           screen_sig scroll_rows nudge_goals nudge_clean bar_slice nav_slice ui_dump_retry \
-          set_size \
+          set_size set_size_physical \
           hide_system_bars wait_for_app; do
   if ! declare -F "$fn" >/dev/null; then
     echo "missing function: $fn"
@@ -1197,10 +1237,10 @@ for loc in ${LOCALE:-en ar}; do
   hide_system_bars
   # The size goes on before the app is ever started, so the app builds at the
   # width the frame claims and nothing has to survive a resize mid-session.
-  case "${SIZE:-both}" in
-    seven) set_size 1080 1920 288 || exit 1 ;;
-    ten)   set_size 1440 2560 288 || exit 1 ;;
-    *)     set_size 1080 1920 288 || exit 1 ;;
+  case "${SIZE:-ten}" in
+    seven) set_size_physical 600 719 seven || exit 1 ;;
+    ten)   set_size_physical 720 4000 ten || exit 1 ;;
+    *)     echo "SIZE must be seven or ten, not '${SIZE}'"; exit 1 ;;
   esac
   # The seed writes the app's first month; these two pages need the rest of it.
   launch
@@ -1212,10 +1252,10 @@ for loc in ${LOCALE:-en ar}; do
   # last frame of the second width on four runs: the emulator stopped answering
   # screencap about six minutes into the second pass. SIZE=seven or SIZE=ten
   # runs one width; without it, both, for a local run.
-  case "${SIZE:-both}" in
+  case "${SIZE:-ten}" in
     seven) walk "$loc" seven || rc=1 ;;
     ten)   walk "$loc" ten || rc=1 ;;
-    *)     walk "$loc" seven || rc=1 ;;
+    *)     echo "SIZE must be seven or ten, not '${SIZE}'"; exit 1 ;;
   esac
 done
 
