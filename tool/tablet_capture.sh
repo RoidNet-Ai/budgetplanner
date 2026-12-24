@@ -529,6 +529,7 @@ wait_for_app() {
     sleep 1
   done
   echo "focus never reached"
+  return 1
 }
 
 # Reads the override back and refuses to shoot until the app really reports a
@@ -792,12 +793,36 @@ nudge_goals() { # locale
   return 0
 }
 
+# A launch that never took focus killed two of four runs on 2026-12-24, each at
+# screen one and each costing half an hour of a saturated runner. The failure is
+# the launcher, not the frame: nothing in the offset loop has been entered when
+# it happens, so a retry here cannot hide a frame problem. Three attempts, and if
+# the third fails the run dies with the evidence that tells a broken launch from a
+# slow fleet - the focus line, the window list and the package's own logcat -
+# instead of the bare "focus never reached" that said nothing either way.
 launch() {
-  adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-  adb shell am start -S -W -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
-  sleep 8
-  wait_for_app
-  sleep 3
+  local attempt=1 focus
+  while [ "$attempt" -le 3 ]; do
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    adb shell am start -S -W -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+    sleep 8
+    if wait_for_app; then
+      if [ "$attempt" -gt 1 ]; then echo "launch: focused on attempt $attempt"; fi
+      sleep 3
+      return 0
+    fi
+    focus=$(adb shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | tr -d '\r')
+    echo "launch: attempt $attempt of 3 did not focus $PKG (${focus:-no focus line in the dump})"
+    attempt=$((attempt + 1))
+    sleep 4
+  done
+  echo "LAUNCH FAILED: three attempts and the app never took focus."
+  echo "  last focus line: $(adb shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | tr -d '\r')"
+  echo "  windows naming the package:"
+  adb shell dumpsys window windows 2>/dev/null | grep -E "Window #|$PKG" | head -20 | sed 's/^/    /' || true
+  echo "  the package's last 40 logcat lines:"
+  adb logcat -d -t 600 2>/dev/null | grep -iE "$PKG|AndroidRuntime|FATAL" | tail -40 | sed 's/^/    /' || true
+  exit 1
 }
 
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1 || true
