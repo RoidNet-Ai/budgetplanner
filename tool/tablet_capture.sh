@@ -988,6 +988,16 @@ for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end launch \
   fi
 done
 
+# The check that decides whether a frame is cut has to be able to run. Its first
+# version asked PIL for the frame's pixels, the runner has none, the import
+# failed inside a try, and it said nothing about any frame while the run went
+# green. So the witnesses prove themselves before an emulator is booted.
+if ! python3 tool/bar_slice_check.py --selftest; then
+  echo "bar_slice_check cannot run on this machine, so no frame this lane shoots"
+  echo "can be called clean. The run stops here rather than at the last frame."
+  exit 1
+fi
+
 rc=0
 for loc in ${LOCALE:-en ar}; do
   # The rail sits on the right in Arabic and on the left in English, so the
