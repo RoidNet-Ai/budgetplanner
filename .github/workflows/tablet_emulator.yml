@@ -37,8 +37,37 @@ jobs:
           flutter-version: 3.50.3
           cache: true
       - run: flutter pub get
+      # A Gradle resolve that hits a registry throttle reports exactly like a code
+      # failure. The Arabic leg of run 51541552323 went red on five 429s from Maven
+      # Central and never reached this app's code, and nothing in the log said so in
+      # words a reader would act on. Retry the network failures with backoff, and
+      # name which kind of failure this was when it finally gives up.
       - name: Build capture APK (seeded, ads off, this language)
-        run: flutter build apk --debug --target-platform android-x64 --dart-define=CAPTURE_MODE=true --dart-define=CAPTURE_LOCALE=${{ matrix.locale }}
+        run: |
+          set -o pipefail
+          attempt=1
+          max=3
+          while true; do
+            log="/tmp/gradle-$attempt.log"
+            if flutter build apk --debug --target-platform android-x64 \
+                 --dart-define=CAPTURE_MODE=true \
+                 --dart-define=CAPTURE_LOCALE=${{ matrix.locale }} 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            if grep -qE 'status code 429|status code 5[0-9][0-9]|Could not GET|Could not resolve all artifacts|threw an error while downloading|Connection reset|Read timed out|UnknownHost' "$log"; then
+              if [ "$attempt" -ge "$max" ]; then
+                echo "::error::the build failed after $attempt attempts while resolving dependencies from the network - a registry refused or was unreachable, not this app's code. The lines that say so:"
+                grep -E 'status code|Could not GET|Could not resolve' "$log" | tail -5
+                exit 1
+              fi
+              echo "attempt $attempt hit the network, not the code - retrying in $((attempt * 20))s"
+              sleep $((attempt * 20))
+              attempt=$((attempt + 1))
+              continue
+            fi
+            echo "::error::the build failed on this app's own code - there is no registry error in the log, so a retry would fail the same way"
+            exit 1
+          done
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
