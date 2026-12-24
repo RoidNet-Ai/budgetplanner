@@ -804,7 +804,7 @@ launch() {
   local attempt=1 focus
   while [ "$attempt" -le 3 ]; do
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-    adb shell am start -S -W -n "$PKG/.MainActivity" >/dev/null 2>&1 || true
+    start_out=$(adb shell am start -S -W -n "$PKG/.MainActivity" 2>&1 | tr -d '\r' | grep -E 'Status|Error|Activity' | head -2 | tr '\n' ' ')
     sleep 8
     if wait_for_app; then
       if [ "$attempt" -gt 1 ]; then echo "launch: focused on attempt $attempt"; fi
@@ -813,11 +813,13 @@ launch() {
     fi
     focus=$(adb shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | tr -d '\r')
     echo "launch: attempt $attempt of 3 did not focus $PKG (${focus:-no focus line in the dump})"
+    echo "  am start said: ${start_out:-nothing}"
     attempt=$((attempt + 1))
     sleep 4
   done
   echo "LAUNCH FAILED: three attempts and the app never took focus."
   echo "  last focus line: $(adb shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | tr -d '\r')"
+  echo "  am start said: ${start_out:-nothing}"
   echo "  windows naming the package:"
   adb shell dumpsys window windows 2>/dev/null | grep -E "Window #|$PKG" | head -20 | sed 's/^/    /' || true
   echo "  the package's last 40 logcat lines:"

@@ -269,6 +269,17 @@ def bar_bottom(nodes, h, colours, dpi=DEFAULT_DPI):
         band = status_band(colours)
         if band >= 20:
             return band + int(round(APPBAR_DP * dpi / 160.0)), 'geometry'
+    # The app bar's own node: full width, starting at the top of the screen, and
+    # short. Its bottom edge is the bar's bottom by construction, which the band
+    # witness is not - on the lesson page the first full-width colour below the
+    # bar is the reading progress track 24 rows further down, and measuring there
+    # put the bar's edge on the track and then read the track as a cut line.
+    maxw = max([n['x2'] - n['x1'] for n in nodes] or [0])
+    bars = [n for n in nodes
+            if n['y1'] <= 2 and maxw and (n['x2'] - n['x1']) >= maxw * 0.95
+            and 0 < (n['y2'] - n['y1']) <= int(h * 0.20)]
+    if bars:
+        return max(bars, key=lambda n: n['y2'])['y2'], 'bar-node'
     row = band_bottom(colours, h)
     if row:
         return row, 'band'
