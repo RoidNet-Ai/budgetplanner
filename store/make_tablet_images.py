@@ -108,25 +108,24 @@ def tablet_frame(lang, number, slug, inch):
     width = "seven" if inch == 7 else "ten"
     key = (width, lang, slug)
     ceiling = int(im.height * TRIM_CEILING)
-    trim = trim_to_background(im, ceiling)
-    if trim is None:
-        # The same rule the walk applies, asked of the dump: a footer that ends
-        # where the screen ends is the app's own chrome, whole, and no trim is
-        # owed for it. Only a node inside the scrollable touching the edge is a
-        # fold. Without this, report and goals were refused for ink that was a
-        # complete Export CSV button and a complete row of cards.
-        try:
-            from trim_rows import content_edge, cut_at_edge
-            _root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
-            _dump = f"{_root}/{width}_{lang}_{number:02d}_{slug}.ui.xml"
-            _edge = content_edge(_dump) if os.path.exists(_dump) else None
-            if _edge and cut_at_edge(_dump, _edge) is False:
-                print(f"fixed chrome {width}/{lang}/{slug}: nothing inside the scrollable "
-                      f"touches the bottom edge, so the ink there is the app's own "
-                      f"footer ending whole and the frame needs no trim")
-                trim = 0
-        except ImportError:
-            pass
+    _root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
+    _dump = f"{_root}/{width}_{lang}_{number:02d}_{slug}.ui.xml"
+    verdict, trim, why = bottom_verdict(im, _dump)
+    if verdict == 'cut':
+        print(f"BOTTOM CUT {width}/{lang}/{slug}: {why}. The frame is not in the set: "
+              f"the content runs past the device edge, so no crop is honest - shoot it "
+              f"again with the page scrolled to its end")
+        PROBLEMS.append(f"{slug} ({width}/{lang}): content runs past the device edge")
+        return None
+    if verdict == 'unknown':
+        print(f"BOTTOM UNKNOWN {width}/{lang}/{slug}: {why}. Refused rather than guessed")
+        PROBLEMS.append(f"{slug} ({width}/{lang}): {why}")
+        return None
+    if verdict == 'flush':
+        print(f"bottom flush {width}/{lang}/{slug}: {why}, whole, no trim")
+        trim = 0
+    else:
+        print(f"bottom trim {width}/{lang}/{slug}: {trim} rows to a {why}")
     if trim is None:
         print(f"TRIM REFUSED {width}/{lang}/{slug}: the bottom is solid content for "
               f"more than {ceiling} rows, so the offset is wrong and the crop must not "
@@ -155,6 +154,102 @@ def tablet_frame(lang, number, slug, inch):
         print(f"edge ink {width}/{lang}/{slug}: could not be measured ({_exc})")
     TRIMMED[key] = trim
     return im
+
+
+def _tablet_frame_raw(lang, number, slug, inch):
+    """The capture with its bars off, plus where the crop landed.
+
+    The bottom rule needs the device image and the dump in the same coordinates:
+    the dump reports rows of the capture, the picture is the capture minus its
+    two bars. Recording the crop on the image keeps that mapping in one place
+    instead of recomputing it in the rule.
+    """
+    im = _tablet_frame_cropped(lang, number, slug, inch)
+    if im is None:
+        return None
+    width = "seven" if inch == 7 else "ten"
+    root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
+    cap = f"{root}/{width}_{lang}_{number:02d}_{slug}.png"
+    try:
+        full = M.load(cap)
+        bars = bars_from_image(full)
+        im.info['capture_height'] = full.height
+        if bars:
+            im.info['crop_top'], im.info['crop_nav'] = bars
+        else:
+            im.info['crop_top'] = full.height - im.height - nav_bar_height(full)
+            im.info['crop_nav'] = nav_bar_height(full)
+    except Exception:                                          # noqa: BLE001
+        pass
+    return im
+
+
+def bottom_verdict(im, dump):
+    """What the device image's bottom edge is: trim, flush, cut, or unknown.
+
+    One rule, asked of the picture first and the dump second, because the two
+    answer different halves of the same question.
+
+    A background row inside the content area means the frame ends on a card that
+    the composer cropped into: trim up to that row. bills 81, goals 150, budget
+    81, invoices 42 are real numbers and none of them needed a ceiling.
+
+    No background row inside the content area means the content itself runs to
+    the device edge, and no crop can fix that. Then the dump decides: a node
+    whose bounds end at the device edge is whole and flush - Arabic today and
+    Arabic budget - and the frame is fine. Nothing ending there, with content
+    still running past it, is a cut: the expense sheet is the case, the capture
+    stopped mid-sheet, and the frame has to be shot again with the sheet scrolled
+    to its end, not trimmed.
+
+    The bound on the trim is structural, not a percentage: the search stops at
+    the top of the content area (the scrollable's top, or the first text below
+    the bar), so a trim can never eat the app bar on its way to a background row
+    - which is how the unbounded version turned four frames into 1280-row crops.
+    """
+    w, h = im.size
+    top = im.info.get('crop_top', 0)
+    nav = im.info.get('crop_nav', 0)
+    cap_h = im.info.get('capture_height')
+    stop = 0
+    edge = None
+    if dump and os.path.exists(dump):
+        txt = open(dump, encoding='utf-8', errors='replace').read()
+        rows = []
+        for m in re.finditer(r'<node[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"[^>]*>', txt):
+            y1, y2 = int(m.group(2)), int(m.group(4))
+            scrollable = 'scrollable="true"' in m.group(0)
+            rows.append((y1, y2, scrollable))
+        starts = [y1 for y1, _y2, sc in rows if sc and y1 > 0]
+        if not starts:
+            starts = [y1 for y1, _y2, _sc in rows if y1 > int(h * 0.12)]
+        if starts:
+            stop = max(0, min(starts) - top)
+        if cap_h:
+            edge = cap_h - nav
+    # One implementation of "where is the background row": the same function the
+    # canvas trim uses. A hand-rolled copy of it here found a background row five
+    # rows up on the Today page where the real rule finds it at twenty-seven,
+    # because a sampled test accepts a card's rounded corner as background.
+    found = trim_to_background(im, max(1, h - stop) - 1)
+    if found is not None:
+        return ('trim', found, 'background row %d rows up' % found)
+    if edge is None or not dump or not os.path.exists(dump):
+        return ('unknown', 0, 'no dump to ask whether the bottom node ends at the edge')
+    # A node that ENDS at the device edge is whole and flush only if it carries
+    # content. Every page in this app has container views that end at the edge -
+    # the taskbar's own frame - so a bounds-only test calls every frame flush,
+    # the expense sheet included, and the sheet is the one that is genuinely cut.
+    flush = []
+    for m in re.finditer(r'<node[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"[^>]*>', txt):
+        tag = m.group(0)
+        y1, y2 = int(m.group(2)), int(m.group(4))
+        has_text = re.search(r'(text|content-desc)="[^"]+"', tag) is not None
+        if has_text and y1 < edge <= y2 + 2 and y2 <= edge + 2:
+            flush.append(y2)
+    if flush:
+        return ('flush', 0, 'a node ends at the device edge (row %d)' % edge)
+    return ('cut', 0, 'nothing ends at the device edge (row %d) and the content runs past it' % edge)
 
 
 def full_bleed(W, H, screen, idx):
@@ -538,7 +633,12 @@ def dir_report(path):
 
 
 TRIMMED = {}          # (width, lang, slug) -> rows taken off the bottom
-TRIM_CEILING = 0.05   # of the device height; beyond this the offset is wrong
+# The trim is defined by the picture: the device image's last row must be the
+# page background. The 5% ceiling was a proxy for "the offset is wrong" and it
+# refused four frames on 24 December whose content simply ends in cards - bills
+# needs 81 rows, goals 150 - while the walk called the same frames clean at trim 0.
+# The only refusal left is the honest one: no background row anywhere in the frame.
+TRIM_CEILING = 1.0   # of the device height; the whole frame is searched
 
 
 def page_background(im):
@@ -587,7 +687,7 @@ def trim_to_background(im, ceiling_px):
     return None
 
 
-def _tablet_frame_raw(lang, number, slug, inch):
+def _tablet_frame_cropped(lang, number, slug, inch):
     """The capture, shot at that tablet's own width, with the system bars off."""
     width = "seven" if inch == 7 else "ten"
     root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"

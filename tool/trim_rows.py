@@ -10,7 +10,7 @@ bought with a lost headline is not a clean frame.
 One rule, one implementation, two callers. Prints the row count, or OVER when the
 ceiling would be exceeded.
 
-    trim_rows.py --frame f.png [--ceiling-pct 5]
+    trim_rows.py --frame f.png [--ceiling-pct 100]
     trim_rows.py --selftest
 """
 import argparse
@@ -115,10 +115,26 @@ def cut_at_edge(dump, edge):
     return bool(hit)
 
 
-def trim_rows(path, ceiling_pct=5.0, bottom=None, dump=None):
+def trim_rows(path, ceiling_pct=100.0, bottom=None, dump=None):
     bg = modal_colour(path)
     w, h, lines, ch = png_top(path, 10 ** 9)
     ceiling = int(h * ceiling_pct / 100.0)
+    # The trim may cut content, never the app bar: the search stops at the top of
+    # the content area. Without that bound a page whose content runs to the device
+    # edge - Arabic today, the expense sheet - found "background" in the app bar
+    # 1300 rows up and reported it as a trim.
+    if dump and os.path.exists(dump):
+        try:
+            txt = open(dump, encoding='utf-8', errors='replace').read()
+            rows = [(int(m.group(2)), 'scrollable="true"' in m.group(0))
+                    for m in re.finditer(r'<node[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"[^>]*>', txt)]
+            starts = [y for y, sc in rows if sc and y > 0]
+            if not starts:
+                starts = [y for y, _sc in rows if y > int(h * 0.12)]
+            if starts:
+                ceiling = max(1, (bottom or h) - min(starts))
+        except Exception:                                      # noqa: BLE001
+            pass
     x0 = int(w * RAIL_SKIP)
     last = (bottom - 1) if bottom else (len(lines) - 1)
     for k in range(0, ceiling + 1):
@@ -133,13 +149,12 @@ def trim_rows(path, ceiling_pct=5.0, bottom=None, dump=None):
                     and abs(line[i + 2] - bg[2]) <= TOL):
                 clean = False
                 break
-        if clean:
+        if clean and k < ceiling:
             return k
-    # Nothing inside the scrollable touches the edge: whatever ink is there is
-    # the app's own footer ending where the screen ends, whole, so the frame
-    # owes no trim at all. Only a cut node inside the scrollable is a fold.
-    if dump and bottom and cut_at_edge(dump, bottom) is False:
-        return 0
+    # The picture decides: if the last row above the content edge is not the page
+    # background, the frame ends on ink and the trim runs further. A node-tree
+    # exemption used to return 0 here for frames whose content ends in cards, and
+    # on 24 December that shipped four cut frames the eye found in a minute.
     return None
 
 
@@ -198,7 +213,7 @@ def selftest():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--frame')
-    ap.add_argument('--ceiling-pct', type=float, default=5.0)
+    ap.add_argument('--ceiling-pct', type=float, default=100.0)
     ap.add_argument('--dump', default=None)
     ap.add_argument('--selftest', action='store_true')
     a = ap.parse_args()
