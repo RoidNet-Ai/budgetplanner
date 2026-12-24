@@ -26,6 +26,7 @@ import glob
 import re
 import os
 import sys
+from collections import Counter
 
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -412,6 +413,55 @@ def bars_from_image(im):
     return (top, bottom)
 
 
+FILL_ROWS = []      # (inch, lang, capture, fill %, shipped or why not)
+SHIPPED = set()     # (inch, lang, slug) that actually went into a set
+
+
+def fill_pct(im):
+    """How far down the frame the page reaches, as a share of its height.
+
+    Measured on the capture, before the composer crops anything, so the number
+    describes what the app drew rather than what the frame was cut to. The
+    background is the commonest colour down the middle of the picture; a row
+    carries ink when any sample differs from it by more than 24 on a channel.
+    Sampling every few columns is enough for a page: a row of glyphs has many.
+
+    This exists because the table was assembled by hand and carried a row
+    nobody measured - the expense frame went into a report with the goals
+    page's numbers beside it, and four other rows drifted half a point on a
+    fresh pass. A number a program writes on the pass that measures it cannot
+    be borrowed from another screen.
+    """
+    px = im.load()
+    w, h = im.size
+    step = max(1, w // 200)
+    mid = Counter()
+    for y in range(0, h, max(1, h // 80)):
+        for x in range(int(w * 0.35), int(w * 0.65), step):
+            mid[px[x, y][:3]] += 1
+    if not mid:
+        return 0.0
+    bg = mid.most_common(1)[0][0]
+    need = max(2, int((w // step) * 0.004))
+    last = None
+    for y in range(h):
+        ink = 0
+        for x in range(0, w, step):
+            c = px[x, y]
+            if (abs(c[0] - bg[0]) > 24 or abs(c[1] - bg[1]) > 24
+                    or abs(c[2] - bg[2]) > 24):
+                ink += 1
+                if ink > need:
+                    break
+        if ink > need:
+            last = y
+    return 0.0 if last is None else (last + 1) / h * 100.0
+
+
+def record_fill(inch, lang, path, im):
+    FILL_ROWS.append((inch, lang, os.path.basename(path), fill_pct(im)))
+
+
 def tablet_frame(lang, number, slug, inch):
     """The capture, shot at that tablet's own width, with the system bars off."""
     width = "seven" if inch == 7 else "ten"
@@ -424,6 +474,7 @@ def tablet_frame(lang, number, slug, inch):
         print(f"missing capture, frame skipped: {path}")
         return None
     im = M.load(path)
+    record_fill("seven" if inch == 7 else "ten", lang, path, im)
     if os.path.exists(path + ".nobars") or os.path.exists(path[:-4] + ".nobars"):
         # The walk hides both system bars (immersive.full), so the capture is
         # the app from edge to edge: no clock, no navigation buttons, and no
@@ -488,6 +539,7 @@ def main():
                     continue
                 seen.append((slug, h))
                 shots.append((hl, sub, cap))
+                SHIPPED.add(("seven" if inch == 7 else "ten", lang, slug))
             dst = f"{ROOT}/fastlane/metadata/android/{locale}/images/{folder}"
             os.makedirs(dst, exist_ok=True)
             # A compose may only ever add frames, or be told to remove them.
@@ -556,6 +608,40 @@ def main():
                 os.replace(f, os.path.join(dst, os.path.basename(f)))
             os.rmdir(staging)
 
+
+    # A capture this set does not ship is still a capture worth a row: the
+    # calculator at ten inches is the whole reason the expense sheet takes its
+    # slot, and its 44.7 belongs in the table with "no" beside it rather than
+    # in a sentence someone has to take on trust. So every capture in the
+    # directory is measured, and the ones no set read are measured here.
+    root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
+    measured = {r[2] for r in FILL_ROWS}
+    for path in sorted(glob.glob(os.path.join(root, "*.png"))):
+        name = os.path.basename(path)
+        m = re.match(r"(seven|ten)_(en|ar)_\d+_(.+)\.png$", name)
+        if not m or name in measured:
+            continue
+        try:
+            im = M.load(path)
+        except Exception as exc:                      # noqa: BLE001
+            print("fill: could not read %s (%s) - row left out, not zeroed"
+                  % (name, exc))
+            continue
+        FILL_ROWS.append((m.group(1), m.group(2), name, fill_pct(im)))
+
+    # The fill table, written by the pass that measured every capture: one row
+    # per capture the composer read, so a screen that was never captured has no
+    # row, and no row can be borrowed from another screen. A capture the set
+    # does not ship is a row with "no", not a footnote.
+    print("")
+    print("fill table - one row per capture read, measured before any crop")
+    print("  set   lang  capture                        fill  shipped")
+    for inch, lang, name, pct in sorted(FILL_ROWS):
+        m = re.match(r"(seven|ten)_(en|ar)_\d+_(.+)\.png$", name)
+        slug = m.group(3) if m else "?"
+        print("  %-5s %-4s  %-28s %5.1f  %s"
+              % (inch, lang, name, pct,
+                 "yes" if (inch, lang, slug) in SHIPPED else "no"))
 
 if __name__ == "__main__":
     main()
