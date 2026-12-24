@@ -112,7 +112,14 @@ jobs:
           arch: x86_64
           profile: ${{ inputs.profile || 'Nexus 10' }}
           disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          # The seven-inch device is the panel AND the density: 1280x1920 at 320dpi is
+          # 640dp on the short side with 1280 native pixels and a devicePixelRatio of
+          # exactly 2.0. The Nexus 7 profile alone is 800x1280 at 213dpi - 601dp on the
+          # boundary and an 800px capture that would be a 1.35x upscale on a 1080 canvas.
+          # -dpi-device is the density the app reads as its own, which wm density after
+          # boot is not: that override is what silently made every frame of the last set
+          # a phone layout in a tablet window.
+          emulator-options: "-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect${{ inputs.set == 'seven' && ' -skin 1280x1920 -dpi-device 320' || '' }}"
           script: SIZE=${{ inputs.set || 'ten' }} DENSITY_PROBE=${{ inputs.density_probe && '1' || '0' }} bash tool/tablet_capture.sh
       # The frames are the point, so they are kept even when the run fails: a partial
       # set with a REFUSED or UNVERIFIED frame named in the log is what the review needs

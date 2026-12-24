@@ -1312,13 +1312,40 @@ fi
 # repos in this estate mostly float on stable. One line per run puts the
 # revision next to the size and density, so a later diff can be attributed to
 # the app or to the machine instead of argued about.
-# Which tree this actually ran from. Twice in one hour a claim about this
-# branch was written from a checkout that was on main, and both times it was
-# plausible and wrong. A rule about it does not stop that; a line in the log
-# does, because every report then carries the commit it was written against.
-echo "tree: branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown) head=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
+#
+# The first version read it from `flutter --version --machine` and printed
+# engineHash= on every run: that field is not where it looked on 3.50.3, so the
+# line existed to attribute a diff and attributed nothing. An always-empty field
+# is a green tick over a step that never ran. It now reads the toolchain's own
+# files, and says so when they carry nothing, because "not recorded" is a fact
+# and a blank is not.
+engine_revision() {
+  local root="${FLUTTER_ROOT:-}" hash=""
+  if [ -z "$root" ] && command -v flutter >/dev/null 2>&1; then
+    root=$(cd "$(dirname "$(command -v flutter)")/.." && pwd)
+  fi
+  if [ -n "$root" ] && [ -r "$root/bin/cache/flutter.version.json" ]; then
+    hash=$(python3 - "$root/bin/cache/flutter.version.json" <<'PYJ'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1], encoding="utf-8"))
+except Exception:
+    raise SystemExit
+for key in ("engineCommit", "engineRevision", "engineContentHash", "engine"):
+    val = d.get(key)
+    if isinstance(val, str) and val:
+        print(val)
+        break
+PYJ
+)
+  fi
+  if [ -z "$hash" ] && [ -n "$root" ] && [ -r "$root/bin/internal/engine.version" ]; then
+    hash=$(head -1 "$root/bin/internal/engine.version" | tr -d '\r\n')
+  fi
+  echo "${hash:-not recorded by this toolchain}"
+}
 
-echo "engine: $(flutter --version 2>/dev/null | head -1 | tr -d '\r') | engineHash=$(flutter --version --machine 2>/dev/null | tr -d '\r\n' | sed -n 's/.*"engineHash": *"\([^"]*\)".*/\1/p' | head -1)"
+echo "engine: $(flutter --version 2>/dev/null | head -1 | tr -d '\r') | engineRevision=$(engine_revision)"
 
 if [ "${DENSITY_PROBE:-0}" = "1" ]; then
   density_probe "${LOCALE:-en}"
