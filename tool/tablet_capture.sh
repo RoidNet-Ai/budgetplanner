@@ -825,6 +825,15 @@ nudge_goals() { # locale
   else
     scroll_rows "$NUDGE_GOALS_EN" || true
   fi
+  # A slow swipe that starts on the Add money button is a tap, and the sheet it
+  # opens covers the page: the English goals frame of 24 December was a picture of
+  # that sheet. Check after the nudge and back out rather than shoot it.
+  adb shell uiautomator dump /sdcard/ui_nudge.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui_nudge.xml /tmp/ui_nudge.xml >/dev/null 2>&1 || true
+  if [ -s /tmp/ui_nudge.xml ] && grep -q 'content-desc="Scrim"' /tmp/ui_nudge.xml; then
+    echo "nudge_goals: the swipe opened a sheet; closing it and shooting the page"
+    back
+  fi
   return 0
 }
 
@@ -874,6 +883,11 @@ PYAMT
 }
 
 launch() {
+  # The route marker belongs to the screen that set it. Without this reset the
+  # budget frame was refused on 25 December with "WRONG ROUTE ... 'Safe to spend'
+  # is no longer on the page" - that marker was today's, and budget proves itself
+  # by the Today page being gone rather than by a marker of its own.
+  MARK_OK=""
   local attempt=1 focus
   while [ "$attempt" -le 3 ]; do
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
