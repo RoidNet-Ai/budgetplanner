@@ -40,16 +40,21 @@ import edge_slice_check  # noqa: E402  - the lane's edge witness
 ROOT = M.ROOT
 PLAY_LOCALE = {"en": "en-US", "ar": "ar"}
 
-# Play asks for 9:16 portrait, at least 1080 px on the short side.
+# Two device classes, two canvases, each the shape of the device it shows.
+#
+# Play's large-screen rule is 16:9 landscape or 9:16 portrait, with every side
+# between 1,080 and 7,680 px (checked against the Play Console help page on
+# 2026-12-24, "Add preview assets": "Upload screenshots between 1,080 and
+# 7,680px", "Use a 16:9 aspect ratio for landscape and a 9:16 aspect ratio for
+# portrait", minimum four for tablets and Chromebooks).
+#
+# The 7-inch device is 800x1280, so its canvas is 9:16 portrait at 1080x1920.
+# The 10-inch device is 2560x1600 - 16:10 - and a 9:16 canvas would leave more
+# than half its height empty and read as a phone layout with padding. So the ten
+# set is 2560x1440 landscape, which holds a 16:10 device almost exactly. Both
+# clear the 1,080 px minimum on the short side; the seven set sits exactly on it.
 SEVEN = (1080, 1920)
-TEN = (1440, 2560)
-
-# today, budget, goals, report, expenses, bills, paydays, debts. The phone
-# set's order with the calculator swapped for the bills list: the calculator is
-# a learning tool that leaves the lower half of a tablet screen empty, which is
-# the defect the review named twice.
-PICKS = [0, 1, 2, 3, 4, 5, 6, 7]
-
+TEN = (2560, 1440)
 
 def _arabic(line):
     return any("\u0600" <= ch <= "\u06ff" for ch in line)
