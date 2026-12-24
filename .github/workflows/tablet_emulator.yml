@@ -60,3 +60,61 @@ jobs:
           name: tablet-shots-${{ matrix.locale }}
           path: build/tablet-shots/
           if-no-files-found: error
+
+  # One writer, one commit, and it is the last step of the lane. The captures used to be uploaded as an
+  # artifact and carried into store/frames/tablet by hand once, on 19 December, so the tree nothing wrote
+  # sat there looking like art while the app was fixed underneath it - the Arabic tablet frame drew
+  # riyals for three weeks after the app stopped. A tree that ships is written by a lane, and a lane with
+  # two jobs committing to one tree is a race, so the captures are matrix jobs and this is the only
+  # committer.
+  commit:
+    needs: tablet
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: build/tablet-download
+      - name: Put the captures where the composer reads them
+        run: |
+          python3 - <<'PY2'
+          import glob, os, shutil
+          from PIL import Image
+          # The lane captures one tablet size; the Play sets need the 7-inch and 10-inch canvases the
+          # committed tree already uses, so the 7-inch copy is the same capture at its own size.
+          SIZES = {'10': None, '7': (1200, 1920)}
+          for inch, resize in SIZES.items():
+              for lang in ('en', 'ar'):
+                  src = sorted(glob.glob(f'build/tablet-download/tablet-shots-{lang}/{lang}-*.png'))
+                  dst = f'store/frames/tablet/{inch}/{lang}'
+                  os.makedirs(dst, exist_ok=True)
+                  for path in src:
+                      name = 'bp-' + os.path.basename(path).split('-', 1)[1]
+                      target = os.path.join(dst, name)
+                      if resize is None:
+                          shutil.copyfile(path, target)
+                      else:
+                          Image.open(path).convert('RGB').resize(resize, Image.LANCZOS).save(target)
+                      print(target)
+          PY2
+      - name: The captures are built from the head
+        run: |
+          git fetch -q origin "+refs/heads/${{ github.event.repository.default_branch }}:refs/remotes/origin/${{ github.event.repository.default_branch }}" || true
+          head=$(git rev-parse HEAD)
+          upstream=$(git rev-parse "refs/remotes/origin/${{ github.event.repository.default_branch }}" 2>/dev/null || echo "")
+          echo "capture commit $head, head $upstream"
+          if [ -z "$upstream" ] || [ "$head" != "$upstream" ]; then
+            echo "::error::these captures were taken from $head, which is not the head of the default branch ($upstream). Committing them would put older pictures beside newer code."
+            exit 1
+          fi
+      - name: Commit the tablet captures
+        run: |
+          git config user.name "Instinct"
+          git config user.email "agent@roidnet.ai"
+          git add store/frames/tablet
+          git commit -m "tablet: the lane writes store/frames/tablet, captured from $(git rev-parse --short HEAD)" || echo "nothing to commit"
+          git push
