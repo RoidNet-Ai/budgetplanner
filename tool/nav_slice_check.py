@@ -161,10 +161,89 @@ def content_edge(dump):
     return best, 'scrollable'
 
 
+def modal_edge(dump):
+    """The bottom of the topmost dialog, when the screen has one.
+
+    addexpense is a modal over the Today page: there is no scrollable node, so
+    the content edge is the dialog's own bottom. Without this the witness has
+    nothing to read and reports unverified - honest, but useless for a slot that
+    is in the set.
+    """
+    if not dump or not os.path.exists(dump):
+        return None
+    try:
+        txt = open(dump, encoding='utf-8', errors='replace').read()
+    except OSError:
+        return None
+    best = None
+    for m in re.finditer(r'<node[^>]*class="[^"]*(Dialog|BottomSheet|Modal)[^"]*"[^>]*>', txt):
+        b = BOUNDS.search(m.group(0))
+        if not b:
+            continue
+        y2 = int(b.group(4))
+        best = y2 if best is None else max(best, y2)
+    if best:
+        return best
+    # Flutter draws its own dialogs, so there is no android Dialog class to find:
+    # addexpense's tree is FrameLayout, LinearLayout, View, EditText, Button. What
+    # it does have is the app's own window, which is the largest node under the
+    # root - [0,0][2560,1480] on the ten-inch frames, with the taskbar's own
+    # [0,1480][2560,1600] view beside it. That bottom is the edge to test.
+    nodes = []
+    for m in re.finditer(r'<node[^>]*>', txt):
+        b = BOUNDS.search(m.group(0))
+        if not b:
+            continue
+        x1, y1, x2, y2 = map(int, b.groups())
+        nodes.append(((x2 - x1) * (y2 - y1), y2))
+    nodes.sort(reverse=True)
+    if len(nodes) > 1:
+        return nodes[1][1]
+    return None
+
+
+def node_cut(dump, edge):
+    """A node that crosses `edge` with less than a quarter of itself visible.
+
+    Used where the tree does describe the thing being cut - a dialog's own
+    controls - and not as a general bottom rule, because this app's cards are
+    not nodes at all.
+    """
+    if not dump or not os.path.exists(dump):
+        return None
+    try:
+        txt = open(dump, encoding='utf-8', errors='replace').read()
+    except OSError:
+        return None
+    worst = None
+    for m in re.finditer(r'<node[^>]*>', txt):
+        node = m.group(0)
+        b = BOUNDS.search(node)
+        if not b:
+            continue
+        x1, y1, x2, y2 = map(int, b.groups())
+        if not (y1 < edge < y2) or (y2 - y1) < 8 or (x2 - x1) < 8:
+            continue
+        frac = (edge - y1) / (y2 - y1)
+        if frac < 0.25 and (worst is None or frac < worst['fraction']):
+            t = re.search(r'text="([^"]*)"', node)
+            worst = {'top': y1, 'bottom': y2, 'fraction': round(frac, 3),
+                     'text': (t.group(1) if t else '')[:40]}
+    return worst
+
+
 def measure(frame, taskbar_top, density, dump=None):
     if not frame or not os.path.exists(frame):
         return {'code': 2, 'why': 'no frame at %s' % frame}
     row, why = content_edge(dump)
+    if not row:
+        row = modal_edge(dump)
+        why = 'dialog' if row else why
+        if row:
+            cut = node_cut(dump, row)
+            if cut:
+                return {'code': 1, 'edge': 'dialog edge', 'row': row, 'node': cut}
+            return {'code': 0, 'row': row, 'witness': 'dialog'}
     if row:
         ink, widest = ink_above(frame, row)
         if ink is None:
@@ -210,6 +289,12 @@ def report(name, r):
     elif r['code'] == 0:
         print('bottom %s: clean (no ink in the %d rows above the content edge at %d, '
               'found by %s)' % (name, INK_ROWS, r['row'], r.get('witness', '?')))
+    elif 'node' in r:
+        nd = r['node']
+        print('CUT %s: a node straddles the %s at row %d - "%s" is %d px tall and only '
+              '%.0f%% of it is visible, a sliver not a fold'
+              % (name, r['edge'], r['row'], nd['text'] or '(no text)',
+                 nd['bottom'] - nd['top'], nd['fraction'] * 100))
     elif 'shape' in r:
         sh = r['shape']
         print('CUT %s: a shape straddles the %s at row %d - first non-background '
