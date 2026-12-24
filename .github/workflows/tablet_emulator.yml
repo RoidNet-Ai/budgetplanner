@@ -134,6 +134,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: build/tablet-download
+      # The composer resizes with Pillow, and this job is a fresh runner: the
+      # capture jobs installed their packages in their own jobs. Run 51550844489's
+      # commit job died here with ModuleNotFoundError: No module named 'PIL'.
+      - name: Pillow
+        run: python3 -m pip install --quiet --disable-pip-version-check pillow
       - name: Put the captures where the composer reads them
         run: |
           python3 - <<'PY2'
