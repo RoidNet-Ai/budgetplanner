@@ -112,6 +112,38 @@ PYBARS
   echo "insets $(tr -d '\r' < "$OUT/$1.insets" | tr '\n' ' ' | cut -c1-160)"
 }
 
+# What this capture is, in its own file. The composer compares the slug with the
+# slot it is filling and the width class with the folder it was found in, so a
+# frame that is the wrong screen, or the right screen at the wrong width, fails
+# by name instead of shipping. A capture with no provenance line is one the
+# composer cannot vouch for, and it refuses that too.
+record_meta() { # name
+  local name="$1" siz lang num slug pw ph dpi dp cls title
+  IFS=_ read -r siz lang num slug <<<"$name"
+  [ -n "${slug:-}" ] || slug="$num"
+  read -r pw ph < <(python3 - "$OUT/$name.png" <<'PYPNG'
+import struct, sys
+with open(sys.argv[1], 'rb') as fh:
+    head = fh.read(33)
+w, h = struct.unpack('>II', head[16:24])
+print(w, h)
+PYPNG
+)
+  dpi=$(adb shell wm density | sed -n 's/Physical density: *\([0-9]*\).*/\1/p' | head -1)
+  title="${MARK_OK:-unverified}"
+  if [ -z "${pw:-}" ] || [ -z "${ph:-}" ] || [ -z "${dpi:-}" ] || [ "${dpi:-0}" = "0" ]; then
+    echo "META NOT WRITTEN for $name: no frame size or no density, so the capture"
+    echo "cannot say what it is. A frame with no provenance is not in the set."
+    return 1
+  fi
+  dp=$(( pw * 160 / dpi ))
+  case "$siz" in seven|ten) cls="$siz" ;; *) cls="unknown" ;; esac
+  {
+    echo "slug=$slug title=$title size=${pw}x${ph} density=$dpi dp=$dp width_class=$cls verified_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  } >> "$OUT/$name.insets"
+  echo "meta $name: slug=$slug title=$title ${pw}x${ph} ${dpi}dpi = ${dp}dp $cls"
+}
+
 # A frame with a line of text cut through by the app bar's bottom edge is not a
 # frame. Measured on 2026-12-24: the status bar's hidden space is 102 rows at 7
 # inches and 137 at 10, the app bar under it is 56dp and ends at row 203 or 238,
@@ -216,6 +248,7 @@ shot() {
         exit 1
       fi
       record_insets "$name"
+      record_meta "$name"
       bar_slice "$name"; local brc=$?
       if [ "$brc" -eq 1 ]; then
         rm -f "$OUT/$name.png" "$OUT/$name.insets"
@@ -804,6 +837,9 @@ expect_screen() {
   # then fail the run rather than shipping the hole.
   while [ "$try" -lt 8 ]; do
     if ui_has "$marker"; then
+      # The marker this screen was recognised by, kept for the capture's own
+      # provenance line: the composer compares it with the slot it is filling.
+      MARK_OK="$marker"
       return 0
     fi
     try=$((try + 1))
@@ -1246,7 +1282,7 @@ PYW
 # nothing. Check the ones the walk depends on before spending a boot.
 for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end launch \
           screen_sig scroll_rows nudge_goals nudge_clean bar_slice nav_slice ui_dump_retry \
-          set_size set_size_physical slots_for verify_width \
+          set_size set_size_physical slots_for verify_width record_meta \
           hide_system_bars wait_for_app; do
   if ! declare -F "$fn" >/dev/null; then
     echo "missing function: $fn"

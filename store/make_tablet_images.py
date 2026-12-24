@@ -468,16 +468,78 @@ def record_fill(inch, lang, path, im):
     FILL_ROWS.append((inch, lang, os.path.basename(path), fill_pct(im)))
 
 
+# Everything that stops this set from being complete or true. Collected rather
+# than raised so one compose names all of it, and then refused: a missing
+# capture used to be skipped with a printed line and the run went green over a
+# set that was short.
+PROBLEMS = []
+
+
+def capture_meta(path):
+    """The provenance line the capture wrote next to the frame.
+
+    slug, the title marker the walk verified, the pixel size, the density, the
+    width in dp and the width class. A frame whose provenance is absent or does
+    not match the slot it is filling is not a frame this set can ship.
+    """
+    side = path + ".insets"
+    if not os.path.exists(side) and os.path.exists(path[:-4] + ".insets"):
+        side = path[:-4] + ".insets"
+    if not os.path.exists(side):
+        return None
+    try:
+        for line in open(side, encoding="utf-8", errors="replace"):
+            if line.startswith("meta "):
+                return dict(kv.split("=", 1) for kv in line.split()[1:] if "=" in kv)
+    except OSError:
+        return None
+    return None
+
+
+def dir_report(path):
+    """What is actually in the directory the capture was expected in."""
+    folder = os.path.dirname(path)
+    pngs = sorted(os.path.basename(p) for p in glob.glob(os.path.join(folder, "*.png")))
+    if not pngs:
+        return ("the capture tree is empty - %s holds no .png at all, so nothing "
+                "for this set was shot" % os.path.abspath(folder))
+    shown = ", ".join(pngs[:8]) + (" ..." if len(pngs) > 8 else "")
+    return ("%s holds %d png file(s): %s"
+            % (os.path.abspath(folder), len(pngs), shown))
+
+
 def tablet_frame(lang, number, slug, inch):
     """The capture, shot at that tablet's own width, with the system bars off."""
     width = "seven" if inch == 7 else "ten"
     root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
     path = f"{root}/{width}_{lang}_{number:02d}_{slug}.png"
     if not os.path.exists(path) or os.path.getsize(path) == 0:
-        # A capture the emulator never produced is named and skipped, not
-        # replaced by one from another width or another run: the set ships one
-        # frame short in that folder rather than one frame untrue.
-        print(f"missing capture, frame skipped: {path}")
+        # A capture the emulator never produced is named and REFUSED, not
+        # skipped: a set that ships one frame short is not a smaller set, it is
+        # a wrong one, and the run that produced it should have failed here.
+        print(f"missing capture, compose refused: {os.path.abspath(path)}")
+        print(f"  {dir_report(path)}")
+        PROBLEMS.append(f"{slug} ({width}/{lang}): missing {os.path.abspath(path)}")
+        return None
+    # The frame has to say what it is before it can fill a slot.
+    meta = capture_meta(path)
+    bad = False
+    if meta is None:
+        print(f"no provenance, compose refused: {os.path.basename(path)} has no meta line")
+        PROBLEMS.append(f"{slug} ({width}/{lang}): {os.path.basename(path)} carries no provenance line")
+        bad = True
+    else:
+        if meta.get("slug") and meta["slug"] != slug:
+            print(f"WRONG SCREEN, compose refused: {os.path.basename(path)} says slug={meta['slug']}, the slot wants {slug}")
+            PROBLEMS.append(f"{slug} ({width}/{lang}): {os.path.basename(path)} says slug={meta['slug']}")
+            bad = True
+        if meta.get("width_class") and meta["width_class"] != width:
+            print(f"WRONG WIDTH, compose refused: {os.path.basename(path)} was shot at {meta['width_class']}, the folder is {width}")
+            PROBLEMS.append(f"{slug} ({width}/{lang}): {os.path.basename(path)} was shot at {meta.get('width_class')}")
+            bad = True
+    if bad:
+        # Not placed, not merely reported: a frame that is the wrong screen must
+        # not be pasted into the slot and then argued about at the end of a run.
         return None
     im = M.load(path)
     record_fill("seven" if inch == 7 else "ten", lang, path, im)
@@ -685,6 +747,17 @@ def main():
         print("  %-5s %-4s  %-28s %5.1f  %s"
               % (inch, lang, name, pct,
                  "yes" if (inch, lang, slug) in SHIPPED else "no"))
+
+    # The compose is only a compose if every slot was filled with the screen it
+    # asked for. Named problems, then a non-zero exit: a green compose over a
+    # short set is the same defect as an upload step that warns.
+    if PROBLEMS:
+        print("")
+        print("COMPOSE REFUSED - %d problem(s):" % len(PROBLEMS))
+        for problem in PROBLEMS:
+            print("  " + problem)
+        sys.exit(1)
+
 
 if __name__ == "__main__":
     main()
