@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' hide Store;
 
+import 'ads/ad_config.dart';
 import 'config/iap_config.dart';
 import 'store.dart';
 
@@ -49,6 +50,15 @@ class Billing {
   /// [start] is always configured. Production callers never pass it.
   static Future<void> start(Store store, {String? keyOverride}) async {
     isPro.value = store.cachedPro;
+    // A capture build has no store connection and must not have one: the SDK
+    // answers "no active entitlement" for a device that never bought anything
+    // and _apply then writes that answer back over the seeded entitlement, so
+    // the frames came back in the free state with the upsell line and the Pro
+    // chips on them. The cached entitlement is the whole truth for a capture.
+    if (AdConfig.captureMode) {
+      debugPrint('Billing: capture build, pro=${isPro.value} from cache');
+      return;
+    }
     final key =
         keyOverride ??
         (defaultTargetPlatform == TargetPlatform.iOS
