@@ -33,6 +33,9 @@ from PIL import Image, ImageDraw, ImageFilter
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import make_store_images as M  # noqa: E402
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import edge_slice_check  # noqa: E402  - the lane's edge witness
+
 ROOT = M.ROOT
 PLAY_LOCALE = {"en": "en-US", "ar": "ar"}
 
@@ -610,6 +613,29 @@ def main():
                         if y - start >= 24:
                             banded.append((os.path.basename(f), start, y - start))
                         start = None
+            # A glyph sliced by the frame's own edge is a defect that ships: run
+            # 51570645936's composed 05_invoices had "12 December" cut through by the
+            # bottom edge, because the capture's last card ran under the taskbar and
+            # the fixed 108-row crop left the half line behind. Judged on the composed
+            # frame, which is the artifact, and refused by name before anything on disk
+            # is touched. An interior cut (02_budget's "Spent 0.00" under the app's own
+            # nav bar) is a different defect and this check cannot see it.
+            cut, unverified = [], []
+            for f in sorted(glob.glob(os.path.join(staging, "*.png"))):
+                r = edge_slice_check.measure(f)
+                if r['code'] == 1:
+                    cut.append((os.path.basename(f), r['edges'], r['counts']))
+                elif r['code'] == 2:
+                    unverified.append((os.path.basename(f), r.get('why')))
+            if unverified:
+                print("UNVERIFIED: %d frame(s) could not be read for edge ink - %s"
+                      % (len(unverified), ", ".join("%s (%s)" % u for u in unverified)))
+            if cut:
+                raise SystemExit(
+                    "REFUSED: %d frame(s) have a glyph cut by the frame's own edge, so "
+                    "the composed set would ship a sliced line: %s"
+                    % (len(cut), ", ".join("%s at the %s edge" % (n, "/".join(e))
+                                           for n, e, _c in cut)))
             if banded:
                 raise SystemExit(
                     "REFUSED: %d frame(s) carry a black band at the top, so the "
