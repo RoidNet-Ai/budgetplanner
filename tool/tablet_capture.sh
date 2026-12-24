@@ -1166,6 +1166,13 @@ if ! python3 tool/bar_slice_check.py --selftest; then
   exit 1
 fi
 
+# The engine decides rasterisation, so two frames shot on different Flutter
+# versions differ for reasons that have nothing to do with the app - and the
+# repos in this estate mostly float on stable. One line per run puts the
+# revision next to the size and density, so a later diff can be attributed to
+# the app or to the machine instead of argued about.
+echo "engine: $(flutter --version 2>/dev/null | head -1 | tr -d '\r') | engineHash=$(flutter --version --machine 2>/dev/null | tr -d '\r\n' | sed -n 's/.*"engineHash": *"\([^"]*\)".*/\1/p' | head -1)"
+
 if [ "${DENSITY_PROBE:-0}" = "1" ]; then
   density_probe "${LOCALE:-en}"
   exit 0
