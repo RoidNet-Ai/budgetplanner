@@ -801,6 +801,13 @@ def main():
                 os.remove(old)
             for f in sorted(glob.glob(os.path.join(staging, "*.png"))):
                 os.replace(f, os.path.join(dst, os.path.basename(f)))
+            # The trim table is written into staging with the frames, so it has
+            # to move with them: os.rmdir on a staging that still holds _trim.txt
+            # raised "Directory not empty" and killed the compose after the
+            # English set had already been moved into place.
+            _trim = os.path.join(staging, "_trim.txt")
+            if os.path.exists(_trim):
+                os.replace(_trim, os.path.join(dst, "_trim.txt"))
             os.rmdir(staging)
 
 
