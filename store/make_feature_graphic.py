@@ -56,11 +56,14 @@ def count_line(lang, bank):
     return f"{n} original worked lessons"
 
 
-# This app bundles no font of its own; it draws with the platform faces. The art
-# uses the same shapes: Noto Sans for Latin, Noto Naskh for Arabic.
+# The fonts come from the repo, not from the machine that draws. They used to be
+# /usr/share/fonts/truetype/noto/..., which meant this graphic could only be
+# rebuilt on a runner that happened to have those two faces, and the art aged
+# silently the first time it was not.
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SYSTEM_FONTS = {
-    "en": "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
-    "ar": "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf",
+    "en": os.path.join(ROOT, "assets/fonts/NotoSans-Bold.ttf"),
+    "ar": os.path.join(ROOT, "assets/fonts/NotoNaskhArabic-Bold.ttf"),
 }
 
 
