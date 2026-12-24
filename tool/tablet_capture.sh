@@ -1041,9 +1041,28 @@ screen() { # name locale size
 # A chunk is a few screens that finish inside five minutes. The emulator dies at
 # around six minutes on this runner, so a chunk that fits under five can be
 # retried whole instead of leaving a set with a hole in it.
+# What to shoot, from the same file the composer places from. Two lists drifted:
+# the walk shot paydays and debts, which have no slot, and never shot addexpense
+# or lesson3, which do - and a missing capture is skipped, not failed, so the
+# compose would have gone green over six frames. One list, two readers.
+SLOTS_FILE="${SLOTS_FILE:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/store/tablet_slots.json}"
+slots_for() { # size_name
+  python3 - "$SLOTS_FILE" "$1" <<'PYSLOTS'
+import json, sys
+path, size = sys.argv[1], sys.argv[2]
+rows = json.load(open(path, encoding="utf-8"))["slots"]
+out = []
+for row in rows:
+    alt = (row.get("overrides") or {}).get(size)
+    out.append((alt or row)["slug"])
+print(",".join(out))
+PYSLOTS
+}
+
 walk() { # locale size_name
   local loc="$1" size="$2" name
-  local screens="${SCREENS:-today,debts,budget,invoices,goals,report,bills,paydays}"
+  local screens="${SCREENS:-$(slots_for "$size")}"
+  echo "screens $size/$loc: $screens (from store/tablet_slots.json)"
   local failed=0
   for name in ${screens//,/ }; do
     if ! screen "$name" "$loc" "$size"; then
@@ -1174,7 +1193,7 @@ set_size_physical() { # min_dp max_dp label
 # nothing. Check the ones the walk depends on before spending a boot.
 for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end launch \
           screen_sig scroll_rows nudge_goals nudge_clean bar_slice nav_slice ui_dump_retry \
-          set_size set_size_physical \
+          set_size set_size_physical slots_for \
           hide_system_bars wait_for_app; do
   if ! declare -F "$fn" >/dev/null; then
     echo "missing function: $fn"

@@ -23,6 +23,7 @@ and the bills list take their slots.
     python3 store/make_tablet_images.py
 """
 import glob
+import json
 import re
 import os
 import sys
@@ -206,34 +207,28 @@ def top_crop(im, width):
 # twelve rows Pro - a store image may not offer a tier or draw its boundary.
 # The lesson page carries the course copy instead: a real lesson, three steps
 # in, with nothing on it that is not in the app for a free reader.
-SLOTS = [
-    (1, "today", 0),
-    (2, "budget", 1),
-    (4, "report", 3),
-    (6, "bills", 4),
-    (5, "invoices", 5),
-    (5, "calc", 6),
-    (3, "goals", 2),
-    (14, "lesson3", 8),
-]
+# One list, two readers. This module places exactly the slots the capture
+# script shoots, and it reads them from the same file: store/tablet_slots.json.
+# Two lists drifted - the walk shot paydays and debts, which have no slot, and
+# never shot addexpense or lesson3, which do - and a missing capture is skipped
+# rather than failing, so the set would have shipped six frames with a green
+# compose.
+_SLOT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                          "tablet_slots.json")
+with open(_SLOT_FILE, encoding="utf-8") as _fh:
+    _SLOT_ROWS = json.load(_fh)["slots"]
 
-# The 10-inch set takes the expense sheet in the CALCULATOR's slot, not the goals
-# slot. Two measurements decided that, both on captures at the real widths:
-#   calculator: 45% of a ten-inch frame, 88-90% of a seven-inch one. The page is
-#     two panes of a few fields and a five-row table; on a phone that fills the
-#     screen, on a tablet it leaves the bottom half white.
-#   goals: 37% with one goal card, 55% with four, 74% with six, and the page is a
-#     grid of cards at tablet width - so the seed fills it, and eight goals is
-#     what a person a month in has.
-# So the calculator ships at seven inches where it fills, and the ten-inch set
-# swaps in the expense sheet - a real modal over the real Today page.
-SLOT_OVERRIDE = {
-    10: {5: (11, "addexpense")},
-}
+SLOTS = [(r["number"], r["slug"], r["copy"]) for r in _SLOT_ROWS]
 
-# The expense list carries the expense caption and the bills list keeps the bill
-# caption the phone set uses, because those two frames are not the screens the
-# phone set's order names.
+# A slot replaced at one width. The ten-inch set takes the expense sheet in the
+# calculator's place: the calculator fills 88-90% of a seven-inch frame and 45%
+# of a ten-inch one, where the page is two panes of a few fields.
+SLOT_OVERRIDE = {}
+for _pos, _row in enumerate(_SLOT_ROWS):
+    for _width, _alt in (_row.get("overrides") or {}).items():
+        SLOT_OVERRIDE.setdefault(10 if _width == "ten" else 7, {})[_pos] = (
+            _alt["number"], _alt["slug"])
+
 COPY_OVERRIDE = {
     # Keyed by slug, not by capture number: the expense list and the calculator
     # are both capture 05 and a number key gave one of them the other's copy.
