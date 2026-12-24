@@ -315,7 +315,12 @@ class S {
     'plan_lifetime_welcome': 'Lifetime · welcome price',
     'currency_label': 'Currency',
     'lesson_goal': 'Your goal',
+    // Two counters, two words. The bar under the app bar is where you are in
+    // the lesson's pages; the label above the body is which of the lesson's
+    // four steps this page is. Calling both "Step" left a reader with no way
+    // to tell "2 of 9" from "1 of 4".
     'lesson_step': 'Step {step} of {total}',
+    'lesson_page_of': 'Page {step} of {total}',
     'lesson_example': 'A real example',
     'lesson_mistake': 'Watch out',
     'lesson_try': 'Try it in the app',
@@ -747,6 +752,7 @@ class S {
     'currency_label': 'العملة',
     'lesson_goal': 'هدفك',
     'lesson_step': 'الخطوة {step} من {total}',
+    'lesson_page_of': 'الصفحة {step} من {total}',
     'lesson_example': 'مثال حقيقي',
     'lesson_mistake': 'انتبه',
     'lesson_try': 'جرّب في التطبيق',

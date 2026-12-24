@@ -465,7 +465,10 @@ class _LessonPageState extends State<LessonPage> {
             ),
             const SizedBox(height: 8),
             Text(
-              s.f('lesson_step', {
+              // Page, not step: the bar tracks the lesson's pages, and the label
+              // further down this page counts the lesson's four steps. Two
+              // counters both called "Step" told the reader nothing.
+              s.f('lesson_page_of', {
                 'step': digits(s, page + 1),
                 'total': digits(s, LessonPage.pageCount),
               }),
