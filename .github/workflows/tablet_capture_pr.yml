@@ -27,6 +27,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
+      # A comment is a note to whoever reads it; this is a refusal. The file is on main
+      # only so the dispatch API can resolve it, and running it here would capture with
+      # main's script, which is the other lane.
+      - name: This workflow runs on the PR branch only
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "::error::tablet_capture_pr.yml is listed on main for discovery only - dispatch it with ref=claude/play-tablet-shots, where tool/tablet_capture.sh lives"
+          exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
