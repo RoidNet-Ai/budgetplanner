@@ -272,9 +272,19 @@ shot() {
       trim=$(python3 tool/trim_rows.py --frame "$OUT/$name.png" --dump "/tmp/ui-$name.xml" 2>/dev/null || echo OVER)
       for step in 60 60 60 60; do
         [ "$trim" = "OVER" ] || break
+        echo "trim over ceiling in $name; scrolling ${step} rows (total $((offset_used + step)))"
+        # A scroll that moved nothing is not a scroll. Counting it labels the
+        # frame with an offset it was never shot at: on ten_en_04_report this
+        # printed NOTHING MOVED four times and then reported offset 240 on a
+        # screen that had never left 0. A wrong provenance number is worse than
+        # a refused frame, so the loop stops at the first non-movement and the
+        # frame keeps the offset it was actually shot at.
+        if ! scroll_rows "$step"; then
+          echo "no scroll left in $name at offset ${offset_used}: the page did not move,"
+          echo "so the frame is kept at the offset it was shot at, not one it never had"
+          break
+        fi
         offset_used=$((offset_used + step))
-        echo "trim over ceiling in $name; scrolling ${step} rows (total ${offset_used})"
-        scroll_rows "$step" || true
         sleep 2
         adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
         ui_dump_retry "/tmp/ui-$name.xml" || true

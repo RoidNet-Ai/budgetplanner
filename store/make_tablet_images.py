@@ -110,6 +110,24 @@ def tablet_frame(lang, number, slug, inch):
     ceiling = int(im.height * TRIM_CEILING)
     trim = trim_to_background(im, ceiling)
     if trim is None:
+        # The same rule the walk applies, asked of the dump: a footer that ends
+        # where the screen ends is the app's own chrome, whole, and no trim is
+        # owed for it. Only a node inside the scrollable touching the edge is a
+        # fold. Without this, report and goals were refused for ink that was a
+        # complete Export CSV button and a complete row of cards.
+        try:
+            from trim_rows import content_edge, cut_at_edge
+            _root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
+            _dump = f"{_root}/{width}_{lang}_{number:02d}_{slug}.ui.xml"
+            _edge = content_edge(_dump) if os.path.exists(_dump) else None
+            if _edge and cut_at_edge(_dump, _edge) is False:
+                print(f"fixed chrome {width}/{lang}/{slug}: nothing inside the scrollable "
+                      f"touches the bottom edge, so the ink there is the app's own "
+                      f"footer ending whole and the frame needs no trim")
+                trim = 0
+        except ImportError:
+            pass
+    if trim is None:
         print(f"TRIM REFUSED {width}/{lang}/{slug}: the bottom is solid content for "
               f"more than {ceiling} rows, so the offset is wrong and the crop must not "
               f"fix it")

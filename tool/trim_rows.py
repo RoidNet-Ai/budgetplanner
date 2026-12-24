@@ -74,7 +74,48 @@ def content_edge(dump):
     return nodes[1][1] if len(nodes) > 1 else None
 
 
-def trim_rows(path, ceiling_pct=5.0, bottom=None):
+def cut_at_edge(dump, edge):
+    """Is a node inside a scrollable touching `edge`?
+
+    The distinction the bottom edge needs: a fixed footer that ends where the
+    screen ends is the app's own chrome finishing, whole - not content being
+    sliced. A node inside the scrollable that touches the edge is the fold, and
+    that is what the trim or the offset search is for. The dump carries the
+    parent chain, so this is one walk of the tree rather than a guess from
+    pixels, which cannot tell a footer from a card on this app.
+
+    Returns True (a cut), False (nothing inside a scrollable touches it) or None
+    when there is no dump to ask.
+    """
+    if not dump or not os.path.exists(dump):
+        return None
+    try:
+        import xml.etree.ElementTree as ET
+        root = ET.parse(dump).getroot()
+    except Exception:                                          # noqa: BLE001
+        return None
+    hit = []
+    vb = re.compile(r'\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]')
+
+    def walk(el, inside):
+        b = vb.search(el.get('bounds', '') or '')
+        y1 = y2 = None
+        if b:
+            y1, y2 = int(b.group(2)), int(b.group(4))
+        scroll = el.get('scrollable') == 'true'
+        # Ends at the edge is not cut: a card whose bounds finish exactly where
+        # the viewport does is whole and flush. Crosses the edge is cut: the
+        # viewport is slicing it.
+        if inside and y1 is not None and y1 < edge < y2:
+            hit.append('%s %d-%d' % ((el.get('class') or '').split('.')[-1], y1, y2))
+        for ch in el:
+            walk(ch, inside or scroll)
+
+    walk(root, False)
+    return bool(hit)
+
+
+def trim_rows(path, ceiling_pct=5.0, bottom=None, dump=None):
     bg = modal_colour(path)
     w, h, lines, ch = png_top(path, 10 ** 9)
     ceiling = int(h * ceiling_pct / 100.0)
@@ -94,6 +135,11 @@ def trim_rows(path, ceiling_pct=5.0, bottom=None):
                 break
         if clean:
             return k
+    # Nothing inside the scrollable touches the edge: whatever ink is there is
+    # the app's own footer ending where the screen ends, whole, so the frame
+    # owes no trim at all. Only a cut node inside the scrollable is a fold.
+    if dump and bottom and cut_at_edge(dump, bottom) is False:
+        return 0
     return None
 
 
@@ -161,7 +207,7 @@ def main():
     if not a.frame:
         ap.error('--frame is required')
     bottom = content_edge(a.dump) if a.dump else None
-    got = trim_rows(a.frame, a.ceiling_pct, bottom)
+    got = trim_rows(a.frame, a.ceiling_pct, bottom, a.dump)
     print('OVER' if got is None else got)
     return 0
 
