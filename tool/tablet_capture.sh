@@ -1427,7 +1427,14 @@ for loc in ${LOCALE:-en ar}; do
   # One language per job: the second install is what killed the emulator on the
   # two previous runs, so a job installs its own language once and shoots both
   # widths from it.
-  adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+  # The two language builds are signed with different keys, so the second
+  # install is an update over an incompatible signature and adb refuses it:
+  # INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package ... signatures do not
+  # match newer version. That is why the Arabic pass never ran on three runs in
+  # a row - and it was reported as "install failed for ar", which sounds like a
+  # build problem. pm clear leaves the package in place; uninstall is what
+  # clears the signature.
+  adb uninstall "$PKG" >/dev/null 2>&1 || true
   if ! adb install -r -t "build/app/outputs/flutter-apk/app-$loc.apk"; then
     echo "install failed for $loc"; exit 1
   fi
