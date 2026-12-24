@@ -144,6 +144,27 @@ CAPTURES = os.environ.get("TABLET_CAPTURES", "build/tablet-shots")
 APP_BAR_PAD = {"seven": 42, "ten": 50}  # 28dp at each slot's density
 
 
+def black_top(im):
+    """Rows of pure black at the very top: the status bar's space, not the app.
+
+    With immersive on, the status bar's icons are hidden but the app's window
+    still stops below that space, so every capture carries a black band at the
+    top - measured at 102 rows of 1920 on the 7-inch captures and 137 of 2560 on
+    the 10-inch ones, 5.3% of the height, colour (0,0,0). The sidecar says 0 rows
+    because dumpsys reports no bar, and it is right about bars and wrong about
+    this: the band is in the picture. It is not app content, so it is dropped
+    here and the count is printed.
+    """
+    w, h = im.size
+    px = im.load()
+    end = 0
+    for y in range(min(h // 6, 400)):
+        if not all(sum(px[x, y]) < 24 for x in range(0, w, 5)):
+            break
+        end = y + 1
+    return end if end >= 12 else 0
+
+
 def top_crop(im, width):
     """Rows to drop off the top: the status bar and nothing below it.
 
@@ -417,9 +438,14 @@ def tablet_frame(lang, number, slug, inch):
     # goals frame lost a band off the bottom: the band was app content, and
     # the frame came back with the fourth card's progress bar cut in half.
     measured = measured_insets(path, im)
+    black = black_top(im)
     if measured is not None:
         top, nav = measured
         if 0 <= top < im.height // 8 and 0 <= nav < im.height // 8:
+            if black > top:
+                print(f"black band {os.path.basename(path)}: {black} rows of "
+                      f"status-bar space above the app, dropped")
+            top = max(top, black)
             print(f"insets {os.path.basename(path)}: top {top} bottom {nav}")
             return im.crop((0, top, im.width, im.height - nav))
         # A bar reported at more than an eighth of the screen is a parse that
@@ -430,9 +456,10 @@ def tablet_frame(lang, number, slug, inch):
     insets = bars_from_image(im)
     if insets is not None:
         print(f"bars {os.path.basename(path)}: top {insets[0]} bottom {insets[1]}")
-        return im.crop((0, insets[0], im.width, im.height - insets[1]))
+        top = max(insets[0], black)
+        return im.crop((0, top, im.width, im.height - insets[1]))
     nav = nav_bar_height(im)
-    top = top_crop(im, width)
+    top = max(top_crop(im, width), black)
     print(f"guessed {os.path.basename(path)}: top {top} bottom {nav}")
     return im.crop((0, top, im.width, im.height - nav))
 
