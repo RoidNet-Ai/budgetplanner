@@ -92,6 +92,10 @@ PYBARS
     # than a failure: the composer is told zero, which is a measurement, instead
     # of being left to guess. Without immersive it is still the query matching
     # nothing, and that stops the run.
+    # The raw dump is kept with the frame when the parse found nothing, so the
+    # next person can read what the device actually printed instead of being
+    # told "no bars found" a third time.
+    cp /tmp/win_$1.txt "$OUT/$1.windows.txt" 2>/dev/null || true
     if [ "${IMMERSIVE:-0}" = "1" ]; then
       # Not zero. Run 51561024154 wrote "immersive=1 bars=0x0" on seven frames that
       # plainly carried the status bar and the tablet taskbar, and the composer
@@ -139,7 +143,7 @@ PYPNG
   dp=$(( pw * 160 / dpi ))
   case "$siz" in seven|ten) cls="$siz" ;; *) cls="unknown" ;; esac
   {
-    echo "meta slug=$slug title=$title size=${pw}x${ph} density=$dpi dp=$dp width_class=$cls verified_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "meta slug=$slug title=$title size=${pw}x${ph} density=$dpi dp=$dp width_class=$cls offset=${OFFSET_USED:-0} verified_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   } >> "$OUT/$name.insets"
   echo "meta $name: slug=$slug title=$title ${pw}x${ph} ${dpi}dpi = ${dp}dp $cls"
 }
@@ -248,7 +252,6 @@ shot() {
         exit 1
       fi
       record_insets "$name"
-      record_meta "$name"
       bar_slice "$name"; local brc=$?
       if [ "$brc" -eq 1 ]; then
         rm -f "$OUT/$name.png" "$OUT/$name.insets"
@@ -258,18 +261,29 @@ shot() {
         return 1
       fi
       nav_slice "$name"; local nrc=$?
-      if [ "$nrc" -eq 1 ]; then
-        # One re-shoot at a different offset before refusing: the defect is the
-        # offset the capture landed on, and a small scroll usually lands the
-        # boundary in a gap between cards.
-        echo "bottom cut in $name; re-shooting 60 rows lower"
-        scroll_rows 60 || true
+      # A cut at the bottom edge is the offset the capture landed on, so the
+      # answer is to look for one that lands in a gap rather than to re-shoot
+      # once and hope. One re-shoot sixty rows lower cleared bills and did
+      # nothing for goals, invoices and lesson3, which refused at both offsets
+      # because the gap was somewhere else. Four steps, first one that passes,
+      # and the offset is written into the frame's own meta line so the set can
+      # be reproduced.
+      local offset_used=0 step
+      for step in 60 90 120 150; do
+        [ "$nrc" -eq 1 ] || break
+        offset_used=$((offset_used + step))
+        echo "bottom cut in $name; trying ${step} rows further (total ${offset_used})"
+        scroll_rows "$step" || true
         sleep 2
         adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
         ui_dump_retry "/tmp/ui-$name.xml" || true
         cp "/tmp/ui-$name.xml" "$OUT/$name.ui.xml" 2>/dev/null || true
         nav_slice "$name"; nrc=$?
+      done
+      if [ "$nrc" -eq 0 ] && [ "$offset_used" -gt 0 ]; then
+        echo "bottom clean in $name at offset ${offset_used} rows"
       fi
+      OFFSET_USED="$offset_used"
       if [ "$nrc" -eq 1 ]; then
         rm -f "$OUT/$name.png" "$OUT/$name.insets" "$OUT/$name.ui.xml"
         REFUSED="${REFUSED:-} $name"
@@ -288,6 +302,8 @@ shot() {
         echo "UNVERIFIED $name: the app bar's bottom edge could not be measured, so"
         echo "nobody has checked this frame for a cut line. It is in the set and named here."
       fi
+      # Last, so the line carries the offset the frame was finally shot at.
+      record_meta "$name"
       return 0
     fi
     try=$((try + 1))

@@ -38,6 +38,17 @@ INK_ROWS = 6
 DARK_LUMA = 140
 FILL_SHARE = 0.6       # a row this dark across this share is a fill, not a line
 
+# Ink is the loud case and shape is the quiet one. A line of text cut through
+# leaves dark pixels; the top of the next card cut through leaves a light
+# rounded rectangle with no text in it at all, and the ink test called that
+# clean on ten_en_01_today. The rule that covers both: the last visible content
+# row must be page background. Anything that is not the background is something
+# being cut - a line, a card, a divider, a button.
+SHAPE_ROWS = 6
+SHAPE_TOL = 10         # per-channel distance from the page background
+SHAPE_MIN_PX = 4       # pixels in one row before it is a shape and not antialiasing
+SHAPE_SKIP = 0.03      # ignore the outer 3% each side: bezel shadow, not content
+
 
 def ink_above(path, row, rows=INK_ROWS, luma=DARK_LUMA):
     """(count, fill_share) of dark pixels in the rows just above `row`."""
@@ -58,6 +69,72 @@ def ink_above(path, row, rows=INK_ROWS, luma=DARK_LUMA):
         total += dark
         widest = max(widest, dark / max(1, len(xs)))
     return total, widest
+
+
+def page_background(path, row):
+    """The page's own background colour, as the modal colour above the edge.
+
+    Sampled rather than assumed: the app's background is white on the light
+    theme and something else under another, and a hard-coded white would call
+    every card a cut on a dark theme.
+    """
+    try:
+        w, _h, lines, ch = png_top(path, max(1, row))
+    except Exception:                                          # noqa: BLE001
+        return None
+    counts = {}
+    for y in range(0, len(lines), 13):
+        line = lines[y]
+        for x in range(0, w, 7):
+            i = x * ch
+            # The exact colour, not a bucket: rounding white to 248 shrank the
+            # distance to a 238-card to 10 and the tolerance swallowed it. The
+            # selftest caught that, which is why the card case is in it.
+            key = (line[i], line[i + 1], line[i + 2])
+            counts[key] = counts.get(key, 0) + 1
+    if not counts:
+        return None
+    return max(counts, key=counts.get)
+
+
+def cut_shape(path, row, rows=SHAPE_ROWS, tol=SHAPE_TOL, min_px=SHAPE_MIN_PX):
+    """{} when the last rows are page background, else what is touching the edge.
+
+    Returns None when the frame cannot be read - which is unverified, never
+    clean.
+    """
+    bg = page_background(path, row)
+    if bg is None:
+        return None
+    try:
+        w, _h, lines, ch = png_top(path, row + 1)
+    except Exception:                                          # noqa: BLE001
+        return None
+    x0, x1 = int(w * SHAPE_SKIP), int(w * (1 - SHAPE_SKIP))
+    for y in range(max(0, row - rows), min(len(lines), row)):
+        line = lines[y]
+        first = None
+        n = 0
+        for x in range(x0, x1):
+            i = x * ch
+            d = max(abs(line[i] - bg[0]), abs(line[i + 1] - bg[1]),
+                    abs(line[i + 2] - bg[2]))
+            if d > tol:
+                n += 1
+                if first is None:
+                    first = (x, (line[i], line[i + 1], line[i + 2]), d)
+        # A row that is one non-background colour across most of the width is a
+        # bar rather than content: the app's own navigation bar sits directly
+        # above the viewport edge and is not something being cut.
+        # 95%, not 60%: a bar spans the width, a card does not. At 60% the
+        # selftest's own card case was skipped as if it were a bar, which is
+        # exactly the sort of threshold that quietly disables a check.
+        if n >= int((x1 - x0) * 0.95):
+            continue
+        if n >= min_px:
+            return {'row': y, 'x': first[0], 'colour': first[1],
+                    'delta': first[2], 'count': n}
+    return {}
 
 
 def content_edge(dump):
@@ -95,6 +172,12 @@ def measure(frame, taskbar_top, density, dump=None):
         if ink and widest < FILL_SHARE:
             return {'code': 1, 'edge': 'content edge (%s)' % why, 'row': row,
                     'ink': ink, 'widest': round(widest, 3)}
+        shape = cut_shape(frame, row)
+        if shape is None:
+            return {'code': 2, 'why': 'the frame could not be read for shapes'}
+        if shape:
+            return {'code': 1, 'edge': 'content edge (%s)' % why, 'row': shape['row'],
+                    'shape': shape}
         return {'code': 0, 'row': row, 'witness': why}
     if not taskbar_top:
         return {'code': 2, 'why': why}
@@ -112,6 +195,11 @@ def measure(frame, taskbar_top, density, dump=None):
         if ink and widest < FILL_SHARE:
             return {'code': 1, 'edge': edge, 'row': row, 'ink': ink,
                     'widest': round(widest, 3)}
+        shape = cut_shape(frame, row)
+        if shape is None:
+            return {'code': 2, 'why': 'the frame could not be read for shapes'}
+        if shape:
+            return {'code': 1, 'edge': edge, 'row': shape['row'], 'shape': shape}
     return {'code': 0, 'nav_row': int(taskbar_top) - nav_px,
             'taskbar_row': int(taskbar_top)}
 
@@ -122,6 +210,13 @@ def report(name, r):
     elif r['code'] == 0:
         print('bottom %s: clean (no ink in the %d rows above the content edge at %d, '
               'found by %s)' % (name, INK_ROWS, r['row'], r.get('witness', '?')))
+    elif 'shape' in r:
+        sh = r['shape']
+        print('CUT %s: a shape straddles the %s at row %d - first non-background '
+              'pixel at x=%d, colour #%02x%02x%02x (delta %d), %d px in that row '
+              '- shoot this screen at a different offset'
+              % (name, r['edge'], sh['row'], sh['x'], sh['colour'][0], sh['colour'][1],
+                 sh['colour'][2], sh['delta'], sh['count']))
     else:
         print('CUT %s: a line straddles the %s at row %d (%d dark pixels, widest row '
               '%.0f%% of the width) - shoot this screen at a different offset'
@@ -147,7 +242,7 @@ def selftest():
     ok = True
     with tempfile.TemporaryDirectory() as d:
         w, h = 40, 60
-        base = [[(240, 245, 240)] * w for _ in range(h)]
+        base = [[(255, 255, 255)] * w for _ in range(h)]
         # clean: a dark line well above both candidate rows
         rows = [list(r) for r in base]
         for y in range(10, 16):
@@ -182,13 +277,39 @@ def selftest():
         print('selftest fill         -> code %d (want 0)' % r['code'])
         ok = ok and r['code'] == 0
 
+        # A light card edge above the boundary is a cut the ink test cannot see:
+        # the top of the next card is a rounded rectangle with no text in it.
+        rows = [list(r) for r in base]
+        for y in range(44, 50):
+            for x in range(4, 30):
+                rows[y][x] = (238, 244, 238)
+        p4 = os.path.join(d, 'shape.png')
+        write_png(p4, w, h, rows)
+        r = measure(p4, 50, 160)
+        print('selftest shape cut    -> code %d colour %s (want 1, a shape)'
+              % (r['code'], r.get('shape', {}).get('colour')))
+        ok = ok and r['code'] == 1 and 'shape' in r
+
+        # ...and a background row at the boundary is clean even though the page
+        # above it is busy, which is the case a threshold tuned on ink alone
+        # gets wrong in the other direction.
+        rows = [list(r) for r in base]
+        for y in range(20, 30):
+            for x in range(4, 30):
+                rows[y][x] = (238, 244, 238)
+        p5 = os.path.join(d, 'gap.png')
+        write_png(p5, w, h, rows)
+        r = measure(p5, 50, 160)
+        print('selftest clean gap    -> code %d (want 0)' % r['code'])
+        ok = ok and r['code'] == 0
+
         r = measure(p2, None, 160)
         print('selftest no taskbar   -> code %d (want 2)' % r['code'])
         ok = ok and r['code'] == 2
         r = measure(p2, 50, None)
         print('selftest no density   -> code %d (want 2)' % r['code'])
         ok = ok and r['code'] == 2
-    print('nav_slice_check selftest: %s' % ('all five cases run' if ok else 'FAILED'))
+    print('nav_slice_check selftest: %s' % ('all seven cases run' if ok else 'FAILED'))
     return 0 if ok else 1
 
 
