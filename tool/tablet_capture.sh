@@ -59,8 +59,14 @@ record_insets() { # name
     # of being left to guess. Without immersive it is still the query matching
     # nothing, and that stops the run.
     if [ "${IMMERSIVE:-0}" = "1" ]; then
-      echo "immersive=1 bars=0x0" > "$OUT/$1.insets"
-      echo "insets $1: none to measure, immersive mode is on (0 rows top, 0 bottom)"
+      # Not zero. Run 51561024154 wrote "immersive=1 bars=0x0" on seven frames that
+      # plainly carried the status bar and the tablet taskbar, and the composer
+      # believed it: a zero is a claim of absence, and this dump did not make that
+      # claim - it matched nothing. Unknown sends the composer to the pixels, which
+      # is the honest reading of a question this emulator did not answer.
+      echo "immersive=unverified bars=unknown" > "$OUT/$1.insets"
+      echo "insets $1: no bar frames in the dump, so nothing was measured - written as"
+      echo "unknown rather than zero, and the composer measures the pixels for this frame"
       return 0
     fi
     echo "INSETS NOT MEASURED for $1: dumpsys reported no ITYPE_STATUS_BAR or"
