@@ -111,6 +111,15 @@ ui_dump_retry() {  # path
   return 1
 }
 
+# Is a line cut by whatever sits at the bottom of this screen? The dump names the
+# page's own scrollable viewport, so the edge is exact per frame - a tab screen's
+# ends at the app nav bar (1668 at 7 inches), a pushed page's at the taskbar (1812).
+# Two frames of run 51570645936 were cut this way (02_budget at the nav bar,
+# 05_invoices at the taskbar) and both shipped before anyone looked.
+nav_slice() {  # name
+  python3 tool/nav_slice_check.py --dump "/tmp/ui-$1.xml" --frame "$OUT/$1.png" --name "$1"
+}
+
 bar_slice() {  # name
   ui_dump_retry "/tmp/ui-$1.xml" || true
   # The dump ships with the frame, so the check's verdict can be re-run and
@@ -188,6 +197,32 @@ shot() {
         echo "REFUSED $name: the app bar cut a line of text. The frame is not in the"
         echo "set and is named as missing; fix the scroll before this screen, not the frame."
         return 1
+      fi
+      nav_slice "$name"; local nrc=$?
+      if [ "$nrc" -eq 1 ]; then
+        # One re-shoot at a different offset before refusing: the defect is the
+        # offset the capture landed on, and a small scroll usually lands the
+        # boundary in a gap between cards.
+        echo "bottom cut in $name; re-shooting 60 rows lower"
+        scroll_rows 60 || true
+        sleep 2
+        adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
+        ui_dump_retry "/tmp/ui-$name.xml" || true
+        cp "/tmp/ui-$name.xml" "$OUT/$name.ui.xml" 2>/dev/null || true
+        nav_slice "$name"; nrc=$?
+      fi
+      if [ "$nrc" -eq 1 ]; then
+        rm -f "$OUT/$name.png" "$OUT/$name.insets" "$OUT/$name.ui.xml"
+        REFUSED="${REFUSED:-} $name"
+        echo "REFUSED $name: a line is cut by the bottom of the page's viewport."
+        echo "The frame is not in the set and is named as missing; change the scroll"
+        echo "for this screen, not the frame."
+        return 1
+      fi
+      if [ "$nrc" -eq 2 ]; then
+        UNVERIFIED="${UNVERIFIED:-} $name"
+        echo "UNVERIFIED $name: the bottom edge could not be located, so nobody has"
+        echo "checked this frame for a cut line. It is in the set and named here."
       fi
       if [ "$brc" -eq 2 ]; then
         UNVERIFIED="${UNVERIFIED:-} $name"
@@ -998,7 +1033,7 @@ walk() { # locale size_name
 # a chunk refuses its first screen, which is how all sixteen jobs produced
 # nothing. Check the ones the walk depends on before spending a boot.
 for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end launch \
-          screen_sig scroll_rows nudge_goals nudge_clean bar_slice ui_dump_retry \
+          screen_sig scroll_rows nudge_goals nudge_clean bar_slice nav_slice ui_dump_retry \
           set_size \
           hide_system_bars wait_for_app; do
   if ! declare -F "$fn" >/dev/null; then
