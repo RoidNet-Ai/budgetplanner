@@ -1161,6 +1161,11 @@ PYPROBE
 # slot, Nexus 7 is 601dp and takes the seven-inch one.
 set_size_physical() { # min_dp max_dp label
   local min="$1" max="$2" label="$3" w h dpi short_px short_dp
+  # Kept for verify_width, which checks the width the app actually laid out at
+  # once it is running. This function can only see the panel, and on a tablet
+  # the panel's short side is not the width the app gets: the Nexus 10 is 800dp
+  # across its short side and 1280dp across the frame it draws in.
+  BAND_MIN="$min"; BAND_MAX="$max"; BAND_LABEL="$label"
   adb shell wm size reset >/dev/null 2>&1 || true
   adb shell wm density reset >/dev/null 2>&1 || true
   # The frames are portrait, so the panel is held portrait and the width is its
@@ -1188,12 +1193,60 @@ set_size_physical() { # min_dp max_dp label
   return 0
 }
 
+# The width the app actually laid out at, measured from its own window frame.
+#
+# set_size_physical can only check the panel, and it checked the short side. The
+# Nexus 10 draws in landscape, so the app had 1280dp while the gate verified
+# 800dp; on a Nexus 7 the same gate would pass a 601dp short side and put a
+# 961dp two-pane frame in the seven-inch folder. This reads the window the app
+# is drawing into, after it is running, and refuses the run when that width is
+# not in the set's band.
+verify_width() { # label
+  local label="${1:-set}" dpi w h dp
+  dpi=$(adb shell wm density | sed -n 's/Physical density: *\([0-9]*\).*/\1/p' | head -1)
+  adb shell dumpsys window windows 2>/dev/null | tr -d '\r' > /tmp/winapp.txt || true
+  read -r w h < <(python3 - /tmp/winapp.txt "$PKG" <<'PYW'
+import re, sys
+try:
+    txt = open(sys.argv[1], errors='replace').read()
+except Exception:
+    txt = ''
+pkg = sys.argv[2]
+best = None
+for block in re.split(r'\n\s*Window #', txt):
+    if pkg not in block.split('\n', 1)[0]:
+        continue
+    f = re.search(r'(?:m)?Frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', block)
+    if not f:
+        continue
+    x1, y1, x2, y2 = map(int, f.groups())
+    area = (x2 - x1) * (y2 - y1)
+    if best is None or area > best[0]:
+        best = (area, x2 - x1, y2 - y1)
+print('%d %d' % (best[1], best[2]) if best else '0 0')
+PYW
+)
+  if [ "${w:-0}" = "0" ] || [ "${dpi:-0}" = "0" ]; then
+    echo "WIDTH NOT MEASURED: dumpsys carries no window frame for $PKG, so the width the"
+    echo "app laid out at is unknown. A frame whose width is unknown cannot fill a slot."
+    return 1
+  fi
+  dp=$(( w * 160 / dpi ))
+  echo "app window ${w}x${h}px at ${dpi}dpi = ${dp}dp wide (the ${label} set wants ${BAND_MIN:-0}-${BAND_MAX:-9999}dp)"
+  if [ "$dp" -lt "${BAND_MIN:-0}" ] || [ "$dp" -gt "${BAND_MAX:-9999}" ]; then
+    echo "REFUSED: the app laid out at ${dp}dp and the ${label} set is ${BAND_MIN}-${BAND_MAX}dp."
+    echo "A frame shot at ${dp}dp in the ${label} folder is a claim about a layout the app did not run."
+    return 1
+  fi
+  return 0
+}
+
 # A function that an edit removed is not caught by bash -n and only shows up when
 # a chunk refuses its first screen, which is how all sixteen jobs produced
 # nothing. Check the ones the walk depends on before spending a boot.
 for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end launch \
           screen_sig scroll_rows nudge_goals nudge_clean bar_slice nav_slice ui_dump_retry \
-          set_size set_size_physical slots_for \
+          set_size set_size_physical slots_for verify_width \
           hide_system_bars wait_for_app; do
   if ! declare -F "$fn" >/dev/null; then
     echo "missing function: $fn"
@@ -1303,6 +1356,7 @@ for loc in ${LOCALE:-en ar}; do
   # The seed writes the app's first month; these two pages need the rest of it.
   launch
   boost_fixtures "$loc"
+  verify_width "${SIZE:-ten}" || exit 1
   # 600dp is exactly the app's tablet breakpoint and the emulator reports it a
   # hair under, so the 7-inch slot is shot at 720dp: still a tablet width, and
   # not one that can round its way back to the phone layout.
