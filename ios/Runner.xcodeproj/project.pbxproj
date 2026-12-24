@@ -320,7 +320,6 @@
 			isa = PBXVariantGroup;
 			children = (
 				FE03E5FE0CFE378E67F85BFB /* ar */,
-				AA11BB22CC33DD44EE55FF01 /* ar */,
 			);
 			name = InfoPlist.strings;
 			sourceTree = "<group>";
