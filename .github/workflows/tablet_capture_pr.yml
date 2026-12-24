@@ -86,10 +86,13 @@ jobs:
       # The frames are the point, so they are kept even when the run fails: a partial
       # set with a REFUSED or UNVERIFIED frame named in the log is what the review needs
       # to see, and the script's own exit code is what says whether the set is complete.
+      # `warn` was wrong: run 51564585952 wrote no frames at all, the upload succeeded
+      # with a warning, and the job's own summary said "Keep the captures -> success"
+      # over an empty directory. A run that captured nothing has no artifact to keep.
       - name: Keep the captures
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: tablet-shots
           path: build/tablet-shots
-          if-no-files-found: warn
+          if-no-files-found: error
