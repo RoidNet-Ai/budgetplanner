@@ -1118,6 +1118,12 @@ screen() { # name locale size
                 tries=$((tries + 1))
               done
               if ui_has "$M_TODAY"; then echo "WRONG SCREEN for budget (still Today)"; return 1; fi
+              # A screen that proves itself only by another screen being gone has
+              # no identity of its own, and the route assertion then checks a stale
+              # marker: that is exactly how the budget frame was refused in both
+              # languages on 25 December. "Left this period" is on this page and
+              # nowhere else, so budget sets a marker like every other screen.
+              expect_screen "$M_BUDGET" budget || return 1
               # The list runs under the app's own bottom navigation bar, and at
               # the top of the list the bar's top edge crossed the
               # "Subscriptions" title: the glyph tops above the edge and the
@@ -1554,7 +1560,7 @@ for loc in ${LOCALE:-en ar}; do
     M_LESSON3='الخطوة'
     M_BILLS_BODY='الفاتورة تعود كل فترة'
     T_LESSONS='دروس'; T_LESSONS_MARK='دروس المال'
-    M_TODAY='آمن للإنفاق'; M_BUDGET='سجّل مصروفًا'; M_GOALS='أهداف الادخار'
+    M_TODAY='آمن للإنفاق'; M_BUDGET='المتبقي في هذه الفترة'; M_GOALS='أهداف الادخار'
     M_REPORT='تقرير الشهر'; M_EXPENSES='مصاريفك'; M_PAYDAYS='الرواتب القادمة'
     M_DEBTS='ديون بفوائد'; T_SETTINGS='^الإعدادات'; M_SETTINGS='الإعدادات'
     T_CALC='50/30/20'; M_CALC='50'   # see the English branch: the section label, not the title
@@ -1569,7 +1575,7 @@ for loc in ${LOCALE:-en ar}; do
     M_LESSON3='Step '
     M_BILLS_BODY='A bill comes back every period'
     T_LESSONS='Lessons'; T_LESSONS_MARK='Money lessons'
-    M_TODAY='Safe to spend'; M_BUDGET='Budget'; M_GOALS='Savings goals'
+    M_TODAY='Safe to spend'; M_BUDGET='Left this period'; M_GOALS='Savings goals'
     M_REPORT='Month report'; M_EXPENSES='Your expenses'; M_PAYDAYS='Next paydays'
     M_DEBTS='Debts with interest'; T_SETTINGS='^Settings'; M_SETTINGS='Settings'
     # The Today page's entry point is the SECTION label, '50/30/20 calculator',
