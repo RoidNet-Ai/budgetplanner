@@ -490,6 +490,20 @@ def tablet_frame(lang, number, slug, inch):
     # the frame came back with the fourth card's progress bar cut in half.
     measured = measured_insets(path, im)
     black = black_top(im)
+    # A zero is a claim of absence, and absence is the one claim that needs a second
+    # witness. Seven frames from run 51561024154 shipped .insets reading
+    # "immersive=1 bars=0x0" while the status bar and the tablet taskbar were plainly
+    # in the picture; trusting that measurement would have put both bars in the store
+    # set, which is worse than a guess that finds them. So a zero is checked against
+    # the pixels, and the pixels win.
+    if measured == (0, 0):
+        guess = bars_from_image(im)
+        if guess is not None and (guess[0] > 0 or guess[1] > 0):
+            top = max(guess[0], black)
+            print(f"insets {os.path.basename(path)}: the sidecar says no bars, the pixels "
+                  f"show top {guess[0]} bottom {guess[1]} - the pixels win and the sidecar "
+                  f"is wrong")
+            return im.crop((0, top, im.width, im.height - guess[1]))
     if measured is not None:
         top, nav = measured
         if 0 <= top < im.height // 8 and 0 <= nav < im.height // 8:
