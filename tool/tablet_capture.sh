@@ -36,7 +36,12 @@ NUDGE_GOALS_EN=${NUDGE_GOALS_EN:-0}    # goals page, English
 NUDGE_GOALS_AR=${NUDGE_GOALS_AR:-0}    # goals page, Arabic
 # Paydays used to scroll to the end of the page, which put the first row under the app
 # bar and cut a line: the guard refused the frame. One card pitch, like the budget list.
-NUDGE_PAYDAYS=${NUDGE_PAYDAYS:-140}    # paydays page, both languages
+# 140 was tried in run 51570645936: the page moved, and the guard still refused -
+# "app bar bottom at row 144, 11 text nodes, 0 cross it, 200 dark pixels in the first 3
+# rows under the bar". A nudge that lands a line under the bar is the same defect as
+# scrolling to the end, one row later. So the page is shot where it opens; the guard
+# refuses it if the bottom is cut, which is the honest way to find the right number.
+NUDGE_PAYDAYS=${NUDGE_PAYDAYS:-0}      # paydays page, both languages
 
 # A capture that comes back empty is not a frame: the last shot of the English
 # job landed as a 0-byte file on three runs in a row. One retry, then a loud
