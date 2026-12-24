@@ -1097,8 +1097,14 @@ screen() { # name locale size
     # from run 51400664391 carried a 1440x126 black bar under the keypad, and the
     # guard of the time only looked for dark controls on a light bar and passed
     # them. Back closes the keyboard and leaves the sheet where it is.
+    # The sheet is taller than the screen and the frame is of the sheet, so it
+    # has to be scrolled to its end before the shot. Unscrolled, the composed
+    # frame ends mid-sheet: the composer refuses it as a cut, correctly, because
+    # no crop can reveal a button that was never captured. Scroll until the page
+    # stops moving, then shoot whatever is there.
     addexpense) launch; tap_retry "$T_ADDEXP" && expect_screen "$M_ADDEXP" addexpense &&
               adb shell input keyevent 4 >/dev/null 2>&1; sleep 1
+              scroll_end || true
               shot "${size}_${loc}_11_addexpense" ;;
     forecastpro) set_pro; launch; tap_retry "$T_FORECAST" &&
               expect_screen "$M_FORECAST" forecast &&
