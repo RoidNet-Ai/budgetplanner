@@ -522,6 +522,34 @@ def main():
                 path = f"{staging}/{i:02d}.png"
                 im.save(path, "PNG")
                 print("wrote", path, im.size)
+            # Every frame checked for the black band before anything on disk is
+            # touched. The band is the status bar's space, it sits just inside
+            # the phone's top edge, and it is the same colour as the bezel - so
+            # an eye checking the frame does not see it, and the frame ships with
+            # a strip of nothing above the app. Zero is the only pass.
+            banded = []
+            for f in sorted(glob.glob(os.path.join(staging, "*.png"))):
+                im = M.load(f)
+                px = im.load()
+                w, h = im.size
+                step = max(1, w // 200)
+                start = None
+                for y in range(int(h * 0.30)):
+                    dark = sum(1 for x in range(0, w, step)
+                               if sum(px[x, y]) <= 24)
+                    if dark >= (w // step) * 0.6:
+                        if start is None:
+                            start = y
+                    elif start is not None:
+                        if y - start >= 24:
+                            banded.append((os.path.basename(f), start, y - start))
+                        start = None
+            if banded:
+                raise SystemExit(
+                    "REFUSED: %d frame(s) carry a black band at the top, so the "
+                    "capture kept the status bar's space and the composer did not "
+                    "drop it: %s" % (len(banded), ", ".join(
+                        "%s %d rows from %d" % b for b in banded)))
             for old in existing:
                 os.remove(old)
             for f in sorted(glob.glob(os.path.join(staging, "*.png"))):
