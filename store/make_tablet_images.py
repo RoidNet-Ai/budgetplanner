@@ -446,8 +446,15 @@ def capture_meta(path):
         return None
     try:
         for line in open(side, encoding="utf-8", errors="replace"):
-            if line.startswith("meta "):
-                return dict(kv.split("=", 1) for kv in line.split()[1:] if "=" in kv)
+            # The capture writes the line with a "meta " prefix; the first
+            # version of the capture wrote it without one, so both are read
+            # rather than declaring a good sidecar unreadable over a prefix.
+            fields = line.split()
+            if fields and fields[0] == "meta":
+                fields = fields[1:]
+            if not any(f.startswith("slug=") for f in fields):
+                continue
+            return dict(kv.split("=", 1) for kv in fields if "=" in kv)
     except OSError:
         return None
     return None

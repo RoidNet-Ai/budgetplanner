@@ -139,7 +139,7 @@ PYPNG
   dp=$(( pw * 160 / dpi ))
   case "$siz" in seven|ten) cls="$siz" ;; *) cls="unknown" ;; esac
   {
-    echo "slug=$slug title=$title size=${pw}x${ph} density=$dpi dp=$dp width_class=$cls verified_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "meta slug=$slug title=$title size=${pw}x${ph} density=$dpi dp=$dp width_class=$cls verified_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   } >> "$OUT/$name.insets"
   echo "meta $name: slug=$slug title=$title ${pw}x${ph} ${dpi}dpi = ${dp}dp $cls"
 }
