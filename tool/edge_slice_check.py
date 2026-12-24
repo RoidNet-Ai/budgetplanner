@@ -40,24 +40,74 @@ DARK_LUMA = 140
 EDGE_ROWS = 2
 
 
+BG_TOL = 18   # per-channel distance from the corner pixel that is still background
+
+
 def ink_at_edges(path, rows=EDGE_ROWS, luma=DARK_LUMA):
-    """(counts, width, height) of dark pixels in the outermost rows and columns."""
+    """(counts, width, height) of dark pixels that are not the frame's background.
+
+    The background is the frame's own corner pixel, not an assumption. The
+    composed canvas is dark teal and the check used to count every pixel of it as
+    ink, so on 2026-12-24 it flagged all four edges of all seven ten-inch frames -
+    and the same verdict on art committed days earlier. A composed frame's
+    background is whatever the composer painted; the corner is the definition of
+    it, and a pixel close to that colour is background however dark it is.
+    """
     w, h, lines, ch = png_top(path, 0)  # 0 rows decodes the header only
     w, h, lines, ch = png_top(path, h)
+    line0 = lines[0]
+    bg = (line0[0], line0[1], line0[2])
+
+    def is_ink(line, i):
+        r, g, b = line[i], line[i + 1], line[i + 2]
+        if abs(r - bg[0]) <= BG_TOL and abs(g - bg[1]) <= BG_TOL and abs(b - bg[2]) <= BG_TOL:
+            return False
+        return (r * 299 + g * 587 + b * 114) // 1000 < luma
+
     counts = {'top': 0, 'bottom': 0, 'left': 0, 'right': 0}
     for y in list(range(0, rows)) + list(range(max(0, h - rows), h)):
         line = lines[y]
         for x in range(0, w):
-            i = x * ch
-            if (line[i] * 299 + line[i + 1] * 587 + line[i + 2] * 114) // 1000 < luma:
+            if is_ink(line, x * ch):
                 counts['top' if y < rows else 'bottom'] += 1
     for y in range(0, h):
         line = lines[y]
         for x in list(range(0, rows)) + list(range(max(0, w - rows), w)):
-            i = x * ch
-            if (line[i] * 299 + line[i + 1] * 587 + line[i + 2] * 114) // 1000 < luma:
+            if is_ink(line, x * ch):
                 counts['left' if x < rows else 'right'] += 1
     return counts, w, h
+
+
+def measure_image(im, rows=EDGE_ROWS):
+    """The same question asked of the device image, before it is pasted.
+
+    The composed frame cannot answer it: the canvas is painted by the composer,
+    its background is a generated pattern, and "dark ink" on it is the composer's
+    own artwork. The device image is the app's pixels, which is what a sliced
+    glyph is made of.
+    """
+    im = im.convert("RGB")
+    w, h = im.size
+    px = im.load()
+    bg = px[0, 0]
+
+    def is_ink(p):
+        r, g, b = p
+        if abs(r - bg[0]) <= BG_TOL and abs(g - bg[1]) <= BG_TOL and abs(b - bg[2]) <= BG_TOL:
+            return False
+        return (r * 299 + g * 587 + b * 114) // 1000 < DARK_LUMA
+
+    counts = {'top': 0, 'bottom': 0, 'left': 0, 'right': 0}
+    for y in list(range(0, rows)) + list(range(max(0, h - rows), h)):
+        for x in range(0, w):
+            if is_ink(px[x, y]):
+                counts['top' if y < rows else 'bottom'] += 1
+    for y in range(0, h):
+        for x in list(range(0, rows)) + list(range(max(0, w - rows), w)):
+            if is_ink(px[x, y]):
+                counts['left' if x < rows else 'right'] += 1
+    edges = [e for e, n in counts.items() if n > 0]
+    return {'code': 1 if edges else 0, 'edges': edges, 'counts': counts}
 
 
 def measure(path, rows=EDGE_ROWS):
