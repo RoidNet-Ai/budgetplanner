@@ -100,10 +100,19 @@ jobs:
       # about this image, not about Android.
       - name: Device profiles this runner has
         run: |
+          # avdmanager is not on PATH until the emulator action sets it up, which
+          # is why the first version of this step printed "command not found" and
+          # told us nothing.
+          AVDMANAGER="$(command -v avdmanager || echo "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/avdmanager")"
+          if [ ! -x "$AVDMANAGER" ]; then
+            echo "avdmanager not found at $AVDMANAGER - profiles unknown"
+            ls "${ANDROID_HOME:-/usr/local/lib/android/sdk}" || true
+            exit 0
+          fi
           echo "profiles:"
-          avdmanager list device -c | head -80
+          "$AVDMANAGER" list device -c | head -80
           echo "--- 7-inch candidates:"
-          avdmanager list device | grep -iE "nexus 7|7in|wsvga|1200x1920|10in" | head -20 || true
+          "$AVDMANAGER" list device | grep -iE "nexus 7|7in|wsvga|1200x1920|10in" | head -20 || true
       - name: Tablet shots
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -119,7 +128,7 @@ jobs:
           # -dpi-device is the density the app reads as its own, which wm density after
           # boot is not: that override is what silently made every frame of the last set
           # a phone layout in a tablet window.
-          emulator-options: "-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect${{ inputs.set == 'seven' && ' -skin 1280x1920 -dpi-device 320' || '' }}"
+          emulator-options: "-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect${{ inputs.set == 'seven' && ' -skin 1280x1920 -prop qemu.sf.lcd_density=320' || '' }}"
           script: SIZE=${{ inputs.set || 'ten' }} DENSITY_PROBE=${{ inputs.density_probe && '1' || '0' }} bash tool/tablet_capture.sh
       # The frames are the point, so they are kept even when the run fails: a partial
       # set with a REFUSED or UNVERIFIED frame named in the log is what the review needs
