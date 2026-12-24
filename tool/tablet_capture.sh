@@ -244,7 +244,13 @@ shot() {
       ui_dump_retry "/tmp/ui-shot-$name.xml" || true
       if [ -s "/tmp/ui-shot-$name.xml" ] && grep -q 'content-desc="Scrim"' "/tmp/ui-shot-$name.xml"; then
         case "$name" in
-          *addexpense) : ;;
+          *addexpense)
+            # The exception proves itself. A silent pass is how a check ends up
+            # covering one screen more than it should after a rename: the log now
+            # names the screen that was granted it, so a drift shows up here
+            # instead of as a frame that got through.
+            echo "scrim present, exception granted for $name: the expense sheet is the"\
+                 "one screen whose top route is a modal" ;;
           *)
             echo "MODAL OVER $name: a scrim is on the page, so this frame is of the sheet"
             echo "  and not of $name. Not in the set; close the sheet before the shot."
