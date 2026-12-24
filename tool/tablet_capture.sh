@@ -822,8 +822,10 @@ launch() {
   echo "  am start said: ${start_out:-nothing}"
   echo "  windows naming the package:"
   adb shell dumpsys window windows 2>/dev/null | grep -E "Window #|$PKG" | head -20 | sed 's/^/    /' || true
-  echo "  the package's last 40 logcat lines:"
-  adb logcat -d -t 600 2>/dev/null | grep -iE "$PKG|AndroidRuntime|FATAL" | tail -40 | sed 's/^/    /' || true
+  echo "  pid of $PKG: $(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r' | sed 's/^$/none - the process never started/')"
+  echo "  the device's last 25 logcat lines, unfiltered (a filter that matches"
+  echo "  nothing prints nothing, which is how three attempts said nothing):"
+  adb logcat -d -t 25 2>/dev/null | tr -d '\r' | tail -25 | sed 's/^/    /' || true
   exit 1
 }
 
