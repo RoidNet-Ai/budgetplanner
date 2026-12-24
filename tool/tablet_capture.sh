@@ -1038,9 +1038,7 @@ walk() { # locale size_name
 # so either the app sees a width just under 600 or the width is not the variable.
 # This settles which, without touching lib/.
 density_probe() { # locale
-  local loc="${1:-en}" dpi
-  T_TODAY='^Today'; M_TODAY='Safe to spend'
-  [ "$loc" = "ar" ] && { T_TODAY='^اليوم'; M_TODAY='آمن للإنفاق'; }
+  local loc="${1:-en}" dpi focus attempt
   for dpi in 287 288 290; do
     if ! set_size 1080 1920 "$dpi"; then
       echo "PROBE dpi=$dpi: set_size refused, skipping"
@@ -1048,17 +1046,42 @@ density_probe() { # locale
     fi
     echo "PROBE dpi=$dpi: wm size -> $(adb shell wm size | tr -d '\r' | tr '\n' ' ')"
     echo "PROBE dpi=$dpi: wm density -> $(adb shell wm density | tr -d '\r' | tr '\n' ' ')"
-    launch || true
-    tap_retry "$T_TODAY" || true
-    expect_screen "$M_TODAY" today || echo "PROBE dpi=$dpi: could not reach the Today screen"
+    # The app is started twice and both attempts are recorded. Run 51575740537
+    # stopped at the first density: the app never reached the foreground, the
+    # screen wait failed the run, and there was no reading for 288 or 290 and no
+    # record of why the launch failed. A probe that dies on its first density
+    # answers nothing. And a reading taken from the launcher would be a wrong
+    # answer dressed as a measurement, because the launcher workspace scrolls
+    # from x=0 and looks exactly like the phone layout the probe is looking for,
+    # so the dump has to prove the app drew it.
+    focus=0
+    for attempt in 1 2; do
+      adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+      echo "PROBE dpi=$dpi: am start (attempt $attempt) -> $(adb shell am start -W -n "$PKG/.MainActivity" 2>&1 | tr -d '\r' | grep -E 'Status|Error|TotalTime' | tr '\n' ' ')"
+      sleep 10
+      if adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*$PKG"; then
+        focus=1
+        break
+      fi
+      echo "PROBE dpi=$dpi: not focused after attempt $attempt -> $(adb shell dumpsys window 2>/dev/null | grep -m1 -E 'mCurrentFocus|mFocusedApp' | tr -d '\r')"
+      sleep 5
+    done
+    echo "PROBE dpi=$dpi: focus -> $focus"
+    if [ "$focus" = "0" ]; then
+      echo "PROBE dpi=$dpi: app never reached the foreground; crashes, if any:"
+      adb logcat -d -t 400 2>/dev/null | grep -iE 'FATAL EXCEPTION|AndroidRuntime' | tail -12 || true
+    fi
     ui_dump_retry /tmp/probe.xml || true
-    python3 - "$dpi" <<'PYPROBE'
+    python3 - "$dpi" "$PKG" <<'PYPROBE'
 import re, sys
-dpi = sys.argv[1]
+dpi, pkg = sys.argv[1], sys.argv[2]
 try:
     txt = open('/tmp/probe.xml').read()
 except Exception as exc:
     print('PROBE dpi=%s: no dump (%s)' % (dpi, exc)); raise SystemExit
+if ('package="%s"' % pkg) not in txt:
+    print('PROBE dpi=%s: no reading - the dump has no %s node, so the app did not draw the screen'
+          % (dpi, pkg)); raise SystemExit
 B = re.compile(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"')
 best = None
 for m in re.finditer(r'<node[^>]*scrollable="true"[^>]*>', txt):
