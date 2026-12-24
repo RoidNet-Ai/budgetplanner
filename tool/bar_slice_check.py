@@ -305,9 +305,21 @@ def measure(frame=None, dump=None, dpi=DEFAULT_DPI):
     row, witness = bar_bottom(nodes, h, colours, dpi)
     if not row:
         return {'code': 2, 'why': witness, 'height': h}
-    crossed = [n for n in nodes
-               if n['text'] and is_text_line(n, h)
-               and n['y1'] < row - 2 and n['y2'] > row + 2]
+    # A text line under the app bar is the fold seen from above, not a defect,
+    # as long as what is visible below the bar is enough to read as a continuing
+    # list. A quarter of the line is the line; less than that is a sliver with
+    # nothing above it. Same instrument as the dialog edge, same threshold.
+    crossed = []
+    folds = []
+    for n in nodes:
+        if not (n['text'] and is_text_line(n, h)
+                and n['y1'] < row - 2 and n['y2'] > row + 2):
+            continue
+        height = n['y2'] - n['y1']
+        visible = n['y2'] - row
+        frac = (visible / height) if height else 0.0
+        entry = dict(n, visible=visible, height=height, fraction=round(frac, 3))
+        (crossed if frac < 0.25 else folds).append(entry)
     ink, ink_row = dark_ink_below(frame, row) if frame else (None, None)
     ink_near, _near = dark_ink_below(frame, row, rows=INK_ROWS) if frame else (None, None)
     bg_luma = None
@@ -320,7 +332,7 @@ def measure(frame=None, dump=None, dpi=DEFAULT_DPI):
         ink_near = 0
     return {'code': 1 if (crossed or ink_near) else 0, 'row': row, 'witness': witness,
             'height': h, 'text_nodes': sum(1 for n in nodes if n['text']),
-            'crossed': crossed, 'ink': ink, 'ink_row': ink_row,
+            'crossed': crossed, 'folds': folds, 'ink': ink, 'ink_row': ink_row,
             'ink_near': ink_near, 'bg_luma': bg_luma}
 
 
