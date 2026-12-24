@@ -362,7 +362,10 @@ class _TodayPageState extends State<TodayPage> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (pro)
+            // A Pro reader gets no badge on a feature they already have: it is
+            // the tier boundary drawn on their own screen, and a store frame may
+            // not draw it either.
+            if (pro && !Billing.isPro.value)
               Chip(
                 label: Text(s.t('pro_tag')),
                 visualDensity: VisualDensity.compact,

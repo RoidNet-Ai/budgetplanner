@@ -145,8 +145,13 @@ class _LearnTabState extends State<LearnTab> {
                 style: theme.textTheme.titleMedium,
               ),
               subtitle: Text(
-                '${digits(s, i)} · ${s.t('lesson_minutes')} · '
-                '${i <= freeLessonCount ? s.t('lesson_free_tag') : s.t('lesson_pro_tag')}',
+                // Free/Pro tags are for a reader who has to choose. A
+                // subscriber's list carries neither: eight rows marked Pro in a
+                // store frame is the tier boundary drawn across the app.
+                Billing.isPro.value
+                    ? '${digits(s, i)} · ${s.t('lesson_minutes')}'
+                    : '${digits(s, i)} · ${s.t('lesson_minutes')} · '
+                        '${i <= freeLessonCount ? s.t('lesson_free_tag') : s.t('lesson_pro_tag')}',
               ),
               trailing: lessonOpen(widget.store, i)
                   ? const Icon(Icons.chevron_right)
