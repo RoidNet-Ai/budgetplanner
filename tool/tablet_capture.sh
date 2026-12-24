@@ -72,6 +72,45 @@ record_insets() { # name
   echo "insets $(tr -d '\r' < "$OUT/$1.insets" | tr '\n' ' ' | cut -c1-160)"
 }
 
+# A frame with a line of text cut through by the app bar's bottom edge is not a
+# frame. The app bar has NO bottom padding: at the page's natural top the first
+# ink is the row immediately under the bar, so any scroll at all puts a line
+# under the bar and cuts it mid-glyph unless the scroll happens to land in a
+# gap. Six of 32 frames shipped cut that way on 2026-12-24 and the run was
+# green. The dump is the witness, not the eye.
+bar_slice() {  # name
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui.xml "/tmp/ui-$1.xml" >/dev/null 2>&1 || true
+  python3 tool/bar_slice_check.py --dump "/tmp/ui-$1.xml" --frame "$OUT/$1.png" --name "$1"
+}
+
+# Scroll until the app bar's bottom edge lands in a gap, then shoot from there.
+#
+# A page is scrolled at all only to move the app's own bottom navigation off a
+# title; and because the app bar has no bottom padding, the same scroll can put
+# a line of text under it. Candidates are tried in order and the first offset
+# that cuts nothing wins. If none does, the frame is refused by name instead of
+# shot: a frame with a sliced line is worse than a missing frame.
+nudge_clean() {  # name rows...
+  local name="$1"; shift
+  local prev=0 cand delta
+  for cand in "$@"; do
+    delta=$((cand - prev)); prev=$cand
+    if [ "$delta" -ne 0 ]; then scroll_rows "$delta" || true; sleep 1; fi
+    adb wait-for-device >/dev/null 2>&1 || true
+    adb exec-out screencap -p > /tmp/nudge-probe.png 2>/dev/null || true
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/ui.xml /tmp/nudge-probe.xml >/dev/null 2>&1 || true
+    if python3 tool/bar_slice_check.py --dump /tmp/nudge-probe.xml \
+         --frame /tmp/nudge-probe.png --name "probe-$name@$cand"; then
+      echo "nudge_clean $name: the app bar's bottom edge is in a gap at $cand rows"
+      return 0
+    fi
+  done
+  echo "REFUSED $name: none of $* rows left the app bar's bottom edge in a gap."
+  return 1
+}
+
 shot() {
   local name="$1" try=0
   while [ $try -lt 2 ]; do
@@ -99,6 +138,19 @@ shot() {
         exit 1
       fi
       record_insets "$name"
+      bar_slice "$name"; local brc=$?
+      if [ "$brc" -eq 1 ]; then
+        rm -f "$OUT/$name.png" "$OUT/$name.insets"
+        REFUSED="${REFUSED:-} $name"
+        echo "REFUSED $name: the app bar cut a line of text. The frame is not in the"
+        echo "set and is named as missing; fix the scroll before this screen, not the frame."
+        return 1
+      fi
+      if [ "$brc" -eq 2 ]; then
+        UNVERIFIED="${UNVERIFIED:-} $name"
+        echo "UNVERIFIED $name: the app bar's bottom edge could not be measured, so"
+        echo "nobody has checked this frame for a cut line. It is in the set and named here."
+      fi
       return 0
     fi
     try=$((try + 1))
@@ -775,7 +827,7 @@ screen() { # name locale size
               # rest behind the bar. One nudge, so the edge lands in the gap
               # between two cards. The frame's content is the month header and
               # "Left this period", which is why this is not scroll_end.
-              scroll_rows "$NUDGE_BUDGET" || true
+              nudge_clean budget "$NUDGE_BUDGET" 120 100 60 180 || return 1
               shot "${size}_${loc}_02_budget" ;;
     # The screen is checked before the list is scrolled, not after: the marker
     # for debts is the page heading, which the scroll takes off the top of an
@@ -788,8 +840,12 @@ screen() { # name locale size
               nudge_goals "$loc" && shot "${size}_${loc}_03_goals" ;;
     report)   launch; tap_retry "$T_REPORTS" && expect_screen "$M_REPORT" report &&
               shot "${size}_${loc}_04_report" ;;
+    # Shot at the page's natural top, not scrolled to the end of the list: at the
+    # end the top of the frame is a row cut in half by the app bar (the chips row
+    # on the seven-inch frames, 2026-12-24), while a row running off the bottom
+    # edge is what a scrollable page looks like and is accepted.
     invoices) launch; tap_retry "$T_EXPENSES" && expect_screen "$M_EXPENSES" invoices &&
-              scroll_end && shot "${size}_${loc}_05_invoices" ;;
+              shot "${size}_${loc}_05_invoices" ;;
     # The 50/30/20 calculator is a learning tool with empty space under its
     # inputs at any width; the bills list is the app in use and fills the screen.
     # The bills page is proved by its title or, failing that, by the intro line
@@ -798,7 +854,7 @@ screen() { # name locale size
     bills)    launch; tap_retry "$T_BILLS" &&
               { expect_screen "$T_BILLS_MARK" 06_bills soft ||
                 expect_screen "$M_BILLS_BODY" 06_bills; } &&
-              scroll_end && shot "${size}_${loc}_06_bills" ;;
+              shot "${size}_${loc}_06_bills" ;;
     paydays)  launch; tap_retry "$T_PAYDAYS" && expect_screen "$M_PAYDAYS" paydays &&
               scroll_end && shot "${size}_${loc}_07_paydays" ;;
     debts)    launch; tap_retry "$T_DEBTS" && expect_screen "$M_DEBTS" debts &&
@@ -894,7 +950,8 @@ walk() { # locale size_name
 # a chunk refuses its first screen, which is how all sixteen jobs produced
 # nothing. Check the ones the walk depends on before spending a boot.
 for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end launch \
-          screen_sig scroll_rows nudge_goals set_size hide_system_bars wait_for_app; do
+          screen_sig scroll_rows nudge_goals nudge_clean bar_slice set_size \
+          hide_system_bars wait_for_app; do
   if ! declare -F "$fn" >/dev/null; then
     echo "missing function: $fn"
     exit 1
@@ -991,6 +1048,14 @@ done
 
 adb shell wm size reset >/dev/null 2>&1 || true
 adb shell wm density reset >/dev/null 2>&1 || true
+if [ -n "${REFUSED:-}" ]; then
+  echo "REFUSED frames, not in the set:$REFUSED"
+  rc=1
+fi
+if [ -n "${UNVERIFIED:-}" ]; then
+  echo "UNVERIFIED frames, in the set and unchecked:$UNVERIFIED"
+  rc=1
+fi
 exit $rc
 
 echo "--- tablet screens ---"
