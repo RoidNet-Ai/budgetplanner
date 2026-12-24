@@ -249,6 +249,48 @@ def bottom_verdict(im, dump):
             flush.append(y2)
     if flush:
         return ('flush', 0, 'a node ends at the device edge (row %d)' % edge)
+    # The top route's own surface terminates the frame. A sheet that covers the
+    # page is the page while it is open, so looking for the page's background
+    # underneath it is looking for something the route is hiding. What matters is
+    # whether the rows below the deepest content-bearing node are one colour
+    # inside that node's own bounds - blank surface, nothing being sliced - and
+    # the clamp helps here instead of hiding the defect: a sliced card reports
+    # ending AT the edge with nothing below it, while a whole button ending above
+    # the edge leaves blank surface underneath.
+    deepest = None
+    deep_x = None
+    for m in re.finditer(r'<node[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"[^>]*>', txt):
+        tag = m.group(0)
+        x1, y1, x2, y2 = (int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4)))
+        if re.search(r'(text|content-desc)="[^"]+"', tag) is None:
+            continue
+        if deepest is None or y2 > deepest:
+            deepest = y2
+            deep_x = (x1, x2)
+    if deepest is not None and deepest < edge:
+        y_from = deepest - top + 1
+        y_to = im.height - 1
+        if y_from < y_to:
+            px = im.load()
+            # Inside the node's own bounds: the sheet does not span the screen, and
+            # sampling the full width reads the dimmed page at its sides and calls
+            # the surface non-uniform.
+            lo = max(0, (deep_x[0] if deep_x else 0))
+            hi = min(im.width - 1, (deep_x[1] if deep_x else im.width - 1))
+            ref = px[(lo + hi) // 2, y_from]
+            same = True
+            for y in range(y_from, y_to + 1, 3):
+                for x in range(lo + 2, max(lo + 3, hi - 2), 23):
+                    r, g, b = px[x, y]
+                    if abs(r - ref[0]) > 6 or abs(g - ref[1]) > 6 or abs(b - ref[2]) > 6:
+                        same = False
+                        break
+                if not same:
+                    break
+            if same:
+                return ('flush', 0, 'the top route\'s own surface terminates the frame: '
+                        '%d rows of one colour below the deepest content node at %d'
+                        % (y_to - y_from + 1, deepest))
     return ('cut', 0, 'nothing ends at the device edge (row %d) and the content runs past it' % edge)
 
 
