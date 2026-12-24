@@ -793,6 +793,8 @@ def main():
     if TRIMMED:
         print("")
         print("bottom trims - rows taken off each device image so it ends in a gap")
+        print("  every frame the composer read, trimmed or not, so the whole set's")
+        print("  provenance is one table rather than eight files")
         for (width, lang, slug), rows in sorted(TRIMMED.items()):
             print("  %-5s %-4s %-12s %d rows" % (width, lang, slug, rows))
 
@@ -809,6 +811,8 @@ def main():
     # The compose is only a compose if every slot was filled with the screen it
     # asked for. Named problems, then a non-zero exit: a green compose over a
     # short set is the same defect as an upload step that warns.
+    print("")
+    print("composed %d frame(s), refused %d" % (len(SHIPPED), len(PROBLEMS)))
     if PROBLEMS:
         print("")
         print("COMPOSE REFUSED - %d problem(s):" % len(PROBLEMS))

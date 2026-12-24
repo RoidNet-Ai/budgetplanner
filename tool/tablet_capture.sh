@@ -284,18 +284,19 @@ shot() {
         echo "bottom clean in $name at offset ${offset_used} rows"
       fi
       OFFSET_USED="$offset_used"
+      # The bottom edge is the composer's to refuse, not this walk's. The walk
+      # still measures it - the offset search needs the number - but a cut here
+      # is not a missing frame: the composer ends the device image in a gap,
+      # bounded at 5% of its height, and refuses the frame itself when that
+      # cannot be done. Two instruments answering the same question is how a set
+      # gets refused for a reason that no longer applies.
       if [ "$nrc" -eq 1 ]; then
-        rm -f "$OUT/$name.png" "$OUT/$name.insets" "$OUT/$name.ui.xml"
-        REFUSED="${REFUSED:-} $name"
-        echo "REFUSED $name: a line is cut by the bottom of the page's viewport."
-        echo "The frame is not in the set and is named as missing; change the scroll"
-        echo "for this screen, not the frame."
-        return 1
-      fi
-      if [ "$nrc" -eq 2 ]; then
-        UNVERIFIED="${UNVERIFIED:-} $name"
-        echo "UNVERIFIED $name: the bottom edge could not be located, so nobody has"
-        echo "checked this frame for a cut line. It is in the set and named here."
+        echo "bottom cut in $name after ${offset_used} rows of search; the frame is kept"
+        echo "and the composer trims it to a gap or refuses it by name"
+        OFFSET_CUT="${OFFSET_CUT:-} $name"
+      elif [ "$nrc" -eq 2 ]; then
+        echo "bottom edge not located for $name; the frame is kept and the composer's"
+        echo "trim is what guarantees its bottom"
       fi
       if [ "$brc" -eq 2 ]; then
         UNVERIFIED="${UNVERIFIED:-} $name"
@@ -1469,6 +1470,9 @@ adb shell wm density reset >/dev/null 2>&1 || true
 if [ -n "${REFUSED:-}" ]; then
   echo "REFUSED frames, not in the set:$REFUSED"
   rc=1
+fi
+if [ -n "${OFFSET_CUT:-}" ]; then
+  echo "BOTTOM CUT frames, kept for the composer to trim or refuse:$OFFSET_CUT"
 fi
 if [ -n "${UNVERIFIED:-}" ]; then
   echo "UNVERIFIED frames, in the set and unchecked:$UNVERIFIED"
