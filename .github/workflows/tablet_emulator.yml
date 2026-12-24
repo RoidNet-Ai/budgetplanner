@@ -68,9 +68,14 @@ jobs:
               exit 0
             fi
             if grep -qE 'status code 429|status code 5[0-9][0-9]|Could not GET|Could not resolve all artifacts|threw an error while downloading|Connection reset|Read timed out|UnknownHost' "$log"; then
+              # Said on every attempt, not only the last one: run 51545503344 ended
+              # without the closing message, because the job cleaned up while the
+              # step was still finishing. A diagnosis that can be truncated away is
+              # not a diagnosis.
+              echo "attempt $attempt: the registry refused or was unreachable, not this app's code - the lines that say so:"
+              grep -E 'status code|Could not GET|Could not resolve' "$log" | tail -3
               if [ "$attempt" -ge "$max" ]; then
-                echo "::error::the build failed after $attempt attempts while resolving dependencies from the network - a registry refused or was unreachable, not this app's code. The lines that say so:"
-                grep -E 'status code|Could not GET|Could not resolve' "$log" | tail -5
+                echo "::error::the build failed after $attempt attempts while resolving dependencies from the network - a registry refused or was unreachable, not this app's code"
                 exit 1
               fi
               echo "attempt $attempt hit the network, not the code - retrying in $((attempt * 20))s"
