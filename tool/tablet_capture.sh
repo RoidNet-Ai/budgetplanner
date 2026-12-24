@@ -236,6 +236,35 @@ shot() {
     adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
     if [ -s "$OUT/$name.png" ]; then
       echo "captured $name at $(adb shell wm size | sed 's/.*: //')"
+      # A modal over the page is not the page. On 2026-12-24 the amount sheet was
+      # left open over the goals frame: the composer measured that picture
+      # correctly, the trim was right, and the frame was of a scrim. Nothing in
+      # the log said so. Every capture is checked for a scrim before it is
+      # accepted, except the sheet's own screen.
+      ui_dump_retry "/tmp/ui-shot-$name.xml" || true
+      if [ -s "/tmp/ui-shot-$name.xml" ] && grep -q 'content-desc="Scrim"' "/tmp/ui-shot-$name.xml"; then
+        case "$name" in
+          *addexpense) : ;;
+          *)
+            echo "MODAL OVER $name: a scrim is on the page, so this frame is of the sheet"
+            echo "  and not of $name. Not in the set; close the sheet before the shot."
+            REFUSED="${REFUSED:-} $name"
+            rm -f "$OUT/$name.png"
+            return 1 ;;
+        esac
+      fi
+      # The route assertion: the marker this screen was recognised by must still be
+      # on the page at the moment of the shot. A nudge, a swipe that landed on a
+      # button, a tap that went one route too far - all of them move the page after
+      # the check and before the capture, and the frame is then of somewhere else.
+      if [ -n "${MARK_OK:-}" ] && [ -s "/tmp/ui-shot-$name.xml" ] &&
+         ! grep -q "$MARK_OK" "/tmp/ui-shot-$name.xml"; then
+        echo "WRONG ROUTE at shot time for $name: '$MARK_OK' is no longer on the page,"
+        echo "  so the frame is of whatever the walk moved to. Not in the set."
+        REFUSED="${REFUSED:-} $name"
+        rm -f "$OUT/$name.png"
+        return 1
+      fi
       # The picture decides, not dumpsys. On 2026-12-23 policy_control read back
       # immersive.full=*, the app was force-stopped and relaunched, the log said
       # "confirmed on the device" - and the taskbar and the navigation buttons
@@ -1150,7 +1179,10 @@ screen() { # name locale size
     addexpense) launch; tap_retry "$T_ADDEXP" && expect_screen "$M_ADDEXP" addexpense &&
               add_amount "${ADDEXP_AMOUNT:-38.40}" &&
               adb shell input keyevent 4 >/dev/null 2>&1; sleep 1
-              scroll_end || true
+              # No scroll here. The composer terminates the sheet on its own
+              # surface, and this step used to hunt 240 rows for a bottom it could
+              # never reach and then report "no scroll left" - a failure that read
+              # exactly like success.
               shot "${size}_${loc}_11_addexpense" ;;
     forecastpro) set_pro; launch; tap_retry "$T_FORECAST" &&
               expect_screen "$M_FORECAST" forecast &&
@@ -1166,7 +1198,10 @@ screen() { # name locale size
     # empty - the blank-area defect again. Two taps in, the same lesson shows its
     # three steps, which fills the page with what the app actually teaches.
     # The 50/30/20 calculator: no tier, no price, a real screen of the app.
-    calculator) launch; tap_retry "$T_CALC" && expect_screen "$M_CALC" calculator &&
+    # The slot list calls this screen "calc" and the case called it "calculator",
+    # so the seven-inch pass printed "unknown screen: calc" and lost the frame in
+    # both languages. Both names are the same screen.
+    calc|calculator) launch; tap_retry "$T_CALC" && expect_screen "$M_CALC" calculator &&
               shot "${size}_${loc}_05_calc" ;;
     # Settings is a real screen with no gate and no price on it: it holds the
     # language, the currency and the backup row.
