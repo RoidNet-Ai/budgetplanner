@@ -73,11 +73,13 @@ record_insets() { # name
 }
 
 # A frame with a line of text cut through by the app bar's bottom edge is not a
-# frame. The app bar has NO bottom padding: at the page's natural top the first
-# ink is the row immediately under the bar, so any scroll at all puts a line
-# under the bar and cuts it mid-glyph unless the scroll happens to land in a
-# gap. Six of 32 frames shipped cut that way on 2026-12-24 and the run was
-# green. The dump is the witness, not the eye.
+# frame. Measured on 2026-12-24: the status bar's hidden space is 102 rows at 7
+# inches and 137 at 10, the app bar under it is 56dp and ends at row 203 or 238,
+# and a page at its natural top has 36 to 40 rows of clear space below that. So
+# any scroll bigger than those few rows puts a line under the bar, and it lands
+# mid-glyph unless it happens to fall in a gap. Six of 32 frames shipped cut
+# that way on a green run. The picture decides, not the dump: Flutter clips a
+# half-hidden line's bounds to the viewport, so the dump calls it clean.
 ui_dump_retry() {  # path
   local out="$1" i=0
   while [ "$i" -lt 3 ]; do
