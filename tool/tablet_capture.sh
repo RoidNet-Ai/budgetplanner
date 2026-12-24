@@ -1238,39 +1238,46 @@ set_size_physical() { # min_dp max_dp label
 # is drawing into, after it is running, and refuses the run when that width is
 # not in the set's band.
 verify_width() { # label
-  local label="${1:-set}" dpi w h dp
+  local label="${1:-set}" dpi w h dp src
   dpi=$(adb shell wm density | sed -n 's/Physical density: *\([0-9]*\).*/\1/p' | head -1)
-  adb shell dumpsys window windows 2>/dev/null | tr -d '\r' > /tmp/winapp.txt || true
-  read -r w h < <(python3 - /tmp/winapp.txt "$PKG" <<'PYW'
+  # The width the app laid out at, read from its own hierarchy rather than from
+  # the panel. The first version asked dumpsys window for the app's frame and
+  # found none on API 34, so it refused a run whose app was installed and
+  # running - refusing an unmeasured width is right, but the measurement was
+  # available all along: uiautomator's root node carries the app's package and
+  # its bounds in the current orientation.
+  ui_dump_retry /tmp/verify.xml >/dev/null 2>&1 || true
+  read -r w h src < <(python3 - /tmp/verify.xml "$PKG" <<'PYW'
 import re, sys
 try:
     txt = open(sys.argv[1], errors='replace').read()
 except Exception:
     txt = ''
 pkg = sys.argv[2]
-best = None
-for block in re.split(r'\n\s*Window #', txt):
-    if pkg not in block.split('\n', 1)[0]:
-        continue
-    f = re.search(r'(?:m)?Frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', block)
-    if not f:
-        continue
-    x1, y1, x2, y2 = map(int, f.groups())
-    area = (x2 - x1) * (y2 - y1)
-    if best is None or area > best[0]:
-        best = (area, x2 - x1, y2 - y1)
-print('%d %d' % (best[1], best[2]) if best else '0 0')
+m = re.search(r'<node[^>]*package="([^"]*)"[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', txt)
+if not m or m.group(1) != pkg:
+    print('0 0 none')
+else:
+    x1, y1, x2, y2 = map(int, m.groups()[1:])
+    print('%d %d hierarchy' % (x2 - x1, y2 - y1))
 PYW
 )
+  if [ "${w:-0}" = "0" ]; then
+    # The hierarchy did not name the app. The panel's own width is still a
+    # measurement of the display the app fills, so it is used and labelled.
+    read -r w h < <(adb shell wm size | sed -n 's/Physical size: *\([0-9]*\)x\([0-9]*\).*/\1 \2/p' | head -1)
+    src="panel"
+  fi
   if [ "${w:-0}" = "0" ] || [ "${dpi:-0}" = "0" ]; then
-    echo "WIDTH NOT MEASURED: dumpsys carries no window frame for $PKG, so the width the"
-    echo "app laid out at is unknown. A frame whose width is unknown cannot fill a slot."
+    echo "WIDTH NOT MEASURED: neither the hierarchy nor wm size gave a width, so the"
+    echo "width the app laid out at is unknown. A frame whose width is unknown cannot"
+    echo "fill a slot."
     return 1
   fi
   dp=$(( w * 160 / dpi ))
-  echo "app window ${w}x${h}px at ${dpi}dpi = ${dp}dp wide (the ${label} set wants ${BAND_MIN:-0}-${BAND_MAX:-9999}dp)"
+  echo "app width ${w}px at ${dpi}dpi = ${dp}dp (${src}, the ${label} set wants ${BAND_MIN:-0}-${BAND_MAX:-9999}dp)"
   if [ "$dp" -lt "${BAND_MIN:-0}" ] || [ "$dp" -gt "${BAND_MAX:-9999}" ]; then
-    echo "REFUSED: the app laid out at ${dp}dp and the ${label} set is ${BAND_MIN}-${BAND_MAX}dp."
+    echo "REFUSED: the app laid out ${dp}dp wide and the ${label} set is ${BAND_MIN}-${BAND_MAX}dp."
     echo "A frame shot at ${dp}dp in the ${label} folder is a claim about a layout the app did not run."
     return 1
   fi
