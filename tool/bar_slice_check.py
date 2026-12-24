@@ -289,6 +289,42 @@ def bar_bottom(nodes, h, colours, dpi=DEFAULT_DPI):
     return None, 'no geometry, no band, no scrollable node, no title text'
 
 
+def full_width_fill(frame, row, rows=INK_ROWS, share=0.6):
+    """True when the ink just under the bar is a band across the width, not a line.
+
+    A progress track or a divider spans the page; a line of text does not. The
+    lesson page's reading progress bar sits 24 rows under its title, is 24 rows
+    tall and runs the full width - and it was read as a cut line on every run,
+    refusing ten_en_14_lesson3 and ten_ar_14_lesson3 in both languages, on a page
+    whose dump says zero text nodes cross the bar. Same family as the modal scrim:
+    a rule written for a line of text, applied to something that is not a line.
+    """
+    if not frame:
+        return False
+    try:
+        w, _h, lines, ch = png_top(frame, row + rows + 2)
+    except Exception:                                          # noqa: BLE001
+        return False
+    # Tall as well as wide: a track is 20-plus rows of solid colour, a line of
+    # text is three to six rows even when it is long. Requiring both keeps a
+    # genuinely sliced line - the case this check exists for - a cut.
+    run = 0
+    for y in range(row + 1, min(row + 1 + rows + 12, len(lines))):
+        line = lines[y]
+        dark = 0
+        for x in range(0, w):
+            i = x * ch
+            if (line[i] * 299 + line[i + 1] * 587 + line[i + 2] * 114) // 1000 < 140:
+                dark += 1
+        if dark >= w * share:
+            run += 1
+            if run >= 8:
+                return True
+        else:
+            run = 0
+    return False
+
+
 def measure(frame=None, dump=None, dpi=DEFAULT_DPI):
     """Everything the verdict needs, as a dict. Never raises."""
     nodes, h = parse(dump) if dump else (None, None)
@@ -322,6 +358,10 @@ def measure(frame=None, dump=None, dpi=DEFAULT_DPI):
         (crossed if frac < 0.25 else folds).append(entry)
     ink, ink_row = dark_ink_below(frame, row) if frame else (None, None)
     ink_near, _near = dark_ink_below(frame, row, rows=INK_ROWS) if frame else (None, None)
+    # A full-width band under the bar is a track or a divider, not a sliced line.
+    fill_band = full_width_fill(frame, row)
+    if fill_band:
+        ink_near = 0
     bg_luma = None
     if colours and row + 2 < len(colours):
         c = colours[row + 2]
@@ -333,7 +373,7 @@ def measure(frame=None, dump=None, dpi=DEFAULT_DPI):
     return {'code': 1 if (crossed or ink_near) else 0, 'row': row, 'witness': witness,
             'height': h, 'text_nodes': sum(1 for n in nodes if n['text']),
             'crossed': crossed, 'folds': folds, 'ink': ink, 'ink_row': ink_row,
-            'ink_near': ink_near, 'bg_luma': bg_luma}
+            'ink_near': ink_near, 'bg_luma': bg_luma, 'fill_band': fill_band}
 
 
 def report(name, r, as_json=False):
