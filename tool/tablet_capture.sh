@@ -261,43 +261,50 @@ shot() {
         return 1
       fi
       nav_slice "$name"; local nrc=$?
-      # A cut at the bottom edge is the offset the capture landed on, so the
-      # answer is to look for one that lands in a gap rather than to re-shoot
-      # once and hope. One re-shoot sixty rows lower cleared bills and did
-      # nothing for goals, invoices and lesson3, which refused at both offsets
-      # because the gap was somewhere else. Four steps, first one that passes,
-      # and the offset is written into the frame's own meta line so the set can
-      # be reproduced.
-      local offset_used=0 step
-      for step in 60 90 120 150; do
-        [ "$nrc" -eq 1 ] || break
+      # The bottom edge is the composer's to refuse. What the walk needs is the
+      # smallest offset whose bottom the composer's trim can finish within its
+      # ceiling - not the first offset that is pixel-clean. The old objective
+      # minimised "nothing is cut at the bottom" and bought it on the Today page
+      # with 270 rows of scroll, which put "Safe to spend today" under the app
+      # bar: a clean bottom and a lost headline, which no edge witness can see.
+      cp "/tmp/ui-$name.xml" "/tmp/ui-$name-offset0.xml" 2>/dev/null || true
+      local offset_used=0 step trim
+      trim=$(python3 tool/trim_rows.py --frame "$OUT/$name.png" --dump "/tmp/ui-$name.xml" 2>/dev/null || echo OVER)
+      for step in 60 60 60 60; do
+        [ "$trim" = "OVER" ] || break
         offset_used=$((offset_used + step))
-        echo "bottom cut in $name; trying ${step} rows further (total ${offset_used})"
+        echo "trim over ceiling in $name; scrolling ${step} rows (total ${offset_used})"
         scroll_rows "$step" || true
         sleep 2
         adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
         ui_dump_retry "/tmp/ui-$name.xml" || true
         cp "/tmp/ui-$name.xml" "$OUT/$name.ui.xml" 2>/dev/null || true
-        nav_slice "$name"; nrc=$?
+        trim=$(python3 tool/trim_rows.py --frame "$OUT/$name.png" --dump "/tmp/ui-$name.xml" 2>/dev/null || echo OVER)
+        # Did anything leave the top? The first text node from the offset-0 dump
+        # must still be on the page; if it is gone, the scroll has taken content
+        # off the top and a clean bottom is not worth it.
+        if [ "$offset_used" -gt 0 ]; then
+          if ! python3 tool/nav_slice_check.py --dump "/tmp/ui-$name.xml" \
+                --same-top "/tmp/ui-$name-offset0.xml" --name "$name" >/dev/null 2>&1; then
+            echo "content left the top in $name after ${offset_used} rows; going back"
+            scroll_rows "-${offset_used}" || true
+            sleep 2
+            adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
+            ui_dump_retry "/tmp/ui-$name.xml" || true
+            cp "/tmp/ui-$name.xml" "$OUT/$name.ui.xml" 2>/dev/null || true
+            offset_used=0
+            break
+          fi
+        fi
       done
-      if [ "$nrc" -eq 0 ] && [ "$offset_used" -gt 0 ]; then
-        echo "bottom clean in $name at offset ${offset_used} rows"
+      if [ "$trim" = "OVER" ]; then
+        echo "bottom still over the ceiling in $name at offset ${offset_used}; the frame is"
+        echo "kept and the composer will refuse it by name"
+        OFFSET_CUT="${OFFSET_CUT:-} $name"
+      else
+        echo "bottom handled in $name at offset ${offset_used} (trim ${trim} rows)"
       fi
       OFFSET_USED="$offset_used"
-      # The bottom edge is the composer's to refuse, not this walk's. The walk
-      # still measures it - the offset search needs the number - but a cut here
-      # is not a missing frame: the composer ends the device image in a gap,
-      # bounded at 5% of its height, and refuses the frame itself when that
-      # cannot be done. Two instruments answering the same question is how a set
-      # gets refused for a reason that no longer applies.
-      if [ "$nrc" -eq 1 ]; then
-        echo "bottom cut in $name after ${offset_used} rows of search; the frame is kept"
-        echo "and the composer trims it to a gap or refuses it by name"
-        OFFSET_CUT="${OFFSET_CUT:-} $name"
-      elif [ "$nrc" -eq 2 ]; then
-        echo "bottom edge not located for $name; the frame is kept and the composer's"
-        echo "trim is what guarantees its bottom"
-      fi
       if [ "$brc" -eq 2 ]; then
         UNVERIFIED="${UNVERIFIED:-} $name"
         echo "UNVERIFIED $name: the app bar's bottom edge could not be measured, so"

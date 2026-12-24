@@ -398,17 +398,72 @@ def selftest():
     return 0 if ok else 1
 
 
+def same_top(dump, old_dump):
+    """0 when the first text node of `old_dump` is still on the page.
+
+    Scrolling to make the bottom clean can take content off the top: on the
+    Today page 270 rows of search put "Safe to spend today" under the app bar,
+    and the frame that came back had a clean bottom and no headline. The first
+    text node is the cheapest witness for that, and it is the app's own tree
+    rather than a guess.
+    """
+    if not dump or not old_dump or not os.path.exists(dump) or not os.path.exists(old_dump):
+        return 2
+    def texts(path):
+        # Parsed as XML, not matched with a regex: an attribute value can contain
+        # a '>' and the regex then silently finds nothing, which reads as "no
+        # text on the page" rather than "the pattern was wrong".
+        import xml.etree.ElementTree as ET
+        try:
+            root = ET.parse(path).getroot()
+        except Exception:                                      # noqa: BLE001
+            return []
+        # The app bar's own title is the first text on every screen, so it says
+        # nothing about whether this page kept its content. Skip the bar: 12% of
+        # the frame's height clears it on both widths.
+        height = 0
+        for node in root.iter('node'):
+            b = BOUNDS.search(node.get('bounds') or '')
+            if b:
+                height = max(height, int(b.group(4)))
+        floor = int(height * 0.12)
+        out = []
+        for node in root.iter('node'):
+            # Flutter puts its labels in content-desc as often as in text; a
+            # check that reads only text sees an empty page.
+            t = ((node.get('text') or '') or (node.get('content-desc') or '')).strip()
+            b = BOUNDS.search(node.get('bounds') or '')
+            if t and b and int(b.group(2)) >= floor:
+                out.append((t, int(b.group(2))))
+        out.sort(key=lambda p: p[1])
+        return out
+    old = texts(old_dump)
+    new = texts(dump)
+    if not old:
+        return 2
+    first_text = old[0][0]
+    for t, y in new:
+        if t == first_text:
+            return 0
+    print('TOP LOST: "%s" was the first text on the page and is not on it after the scroll'
+          % first_text)
+    return 1
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--frame')
     ap.add_argument('--dump', default=None)
     ap.add_argument('--taskbar-top', type=int, default=None)
     ap.add_argument('--density', type=int, default=None)
+    ap.add_argument('--same-top', default=None)
     ap.add_argument('--name', default='')
     ap.add_argument('--selftest', action='store_true')
     a = ap.parse_args()
     if a.selftest:
         return selftest()
+    if a.same_top:
+        return same_top(a.dump, a.same_top)
     r = measure(a.frame, a.taskbar_top, a.density, a.dump)
     report(a.name or a.frame or '?', r)
     return r['code']
