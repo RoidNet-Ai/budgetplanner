@@ -1026,7 +1026,13 @@ screen() { # name locale size
               # rest behind the bar. One nudge, so the edge lands in the gap
               # between two cards. The frame's content is the month header and
               # "Left this period", which is why this is not scroll_end.
-              nudge_clean budget "$NUDGE_BUDGET" 120 100 60 180 || return 1
+              # Offset 0 first, like every other screen: if the page needs no
+              # scroll at all, the cheapest answer is the one that also cannot
+              # move a line under the app bar. The Arabic page then gets two
+              # finer candidates, because its title sits lower and every coarse
+              # offset tried on 24 December (140 120 100 60 180) put a line under
+              # the bar while the English page cleared at 140.
+              nudge_clean budget 0 "$NUDGE_BUDGET" 20 40 120 100 60 180 || return 1
               shot "${size}_${loc}_02_budget" ;;
     # The screen is checked before the list is scrolled, not after: the marker
     # for debts is the page heading, which the scroll takes off the top of an
