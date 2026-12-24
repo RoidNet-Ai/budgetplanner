@@ -18,6 +18,11 @@ name: Tablet capture (PR 58 branch)
 
 on:
   workflow_dispatch:
+    inputs:
+      density_probe:
+        description: 'Shoot one screen at 287/288/290 dpi and report whether the rail is drawn'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -82,14 +87,17 @@ jobs:
           profile: Nexus 10
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
-          script: bash tool/tablet_capture.sh
+          script: DENSITY_PROBE=${{ inputs.density_probe && '1' || '0' }} bash tool/tablet_capture.sh
       # The frames are the point, so they are kept even when the run fails: a partial
       # set with a REFUSED or UNVERIFIED frame named in the log is what the review needs
       # to see, and the script's own exit code is what says whether the set is complete.
+      # `warn` was wrong: run 51564585952 wrote no frames at all, the upload succeeded
+      # with a warning, and the job's own summary said "Keep the captures -> success"
+      # over an empty directory. A run that captured nothing has no artifact to keep.
       - name: Keep the captures
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: tablet-shots
           path: build/tablet-shots
-          if-no-files-found: warn
+          if-no-files-found: error
