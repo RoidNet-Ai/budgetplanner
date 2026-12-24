@@ -334,9 +334,17 @@ def measured_insets(path, im):
         if not m:
             continue
         y1, y2 = int(m.group(2)), int(m.group(4))
-        if "STATUS_BAR" in line and top is None:
+        # The window's own name, whichever way the device spells it. A tablet
+        # has a Taskbar where a phone has a navigation bar, and the capture
+        # script now writes the name it found instead of a constant that never
+        # matched: that mismatch is why every Nexus 10 sidecar said bars=unknown
+        # and the clock and the taskbar stayed in the picture.
+        low = line.lower()
+        if ("status_bar" in low or "statusbar" in low) and top is None:
             top = y2
-        elif "NAVIGATION_BAR" in line and bottom is None and y1 > im.height // 2:
+        elif ("navigation_bar" in low or "navigationbar" in low
+              or "nav_bar" in low or "navbar" in low or "taskbar" in low) \
+                and bottom is None and y1 > im.height // 2:
             bottom = im.height - y1
     if top is None and bottom is None:
         return None

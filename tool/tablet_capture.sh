@@ -52,9 +52,35 @@ NUDGE_PAYDAYS=${NUDGE_PAYDAYS:-0}      # paydays page, both languages
 # with the two numbers that belong to it instead of a colour heuristic that
 # leaves the clock in the picture.
 record_insets() { # name
-  adb shell dumpsys window 2>/dev/null \
-    | grep -E 'ITYPE_STATUS_BAR|ITYPE_NAVIGATION_BAR' | head -6 \
-    > "$OUT/$1.insets" || true
+  adb shell dumpsys window windows 2>/dev/null | tr -d '\r' > /tmp/win_$1.txt || true
+  # Which windows are the system's own bars, and where they sit in the frame.
+  #
+  # On the Nexus 10 the old query matched nothing, so every sidecar said
+  # bars=unknown and the composer fell back to its colour guess - and the clock
+  # and the taskbar stayed in the picture. The device is not the problem: a
+  # tablet has a Taskbar window rather than a navigation bar, and the status
+  # bar's window is named StatusBar, not the ITYPE_ constant the old grep looked
+  # for. Every frame is in dumpsys window; the query was wrong.
+  python3 - /tmp/win_$1.txt "$OUT/$1.insets" <<'PYBARS' || true
+import re, sys
+src, dst = sys.argv[1], sys.argv[2]
+try:
+    txt = open(src, errors='replace').read()
+except Exception:
+    txt = ''
+rows = []
+for block in re.split(r'\n\s*Window #', txt):
+    head = block.split('\n', 1)[0]
+    m = re.search(r'Window\{[^}]*?\s([A-Za-z][\w.]*)\}', head)
+    name = m.group(1) if m else ''
+    if not re.search(r'StatusBar|NavigationBar|NavBar|Taskbar', name):
+        continue
+    f = re.search(r'(?:m)?Frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', block)
+    if not f:
+        continue
+    rows.append('%s frame=[%s,%s][%s,%s]' % ((name,) + f.groups()))
+open(dst, 'w').write('\n'.join(rows) + ('\n' if rows else ''))
+PYBARS
   # An empty sidecar is not "the bars are zero rows". It is "this emulator did
   # not answer the question", and the two need different fixes: a zero-height
   # bar is a device with no bar, an empty file is a query that matched nothing.
