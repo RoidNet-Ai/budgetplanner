@@ -78,9 +78,28 @@ record_insets() { # name
 # under the bar and cuts it mid-glyph unless the scroll happens to land in a
 # gap. Six of 32 frames shipped cut that way on 2026-12-24 and the run was
 # green. The dump is the witness, not the eye.
+ui_dump_retry() {  # path
+  local out="$1" i=0
+  while [ "$i" -lt 3 ]; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb pull /sdcard/ui.xml "$out" >/dev/null 2>&1 || true
+    # A dump with no words in it is Flutter's semantics tree not being ready,
+    # not a screen with no text: 19 of 34 frames came back wordless on
+    # 2026-12-24 while the same page dumped fine in the next job, and each one
+    # was reported unverified. Three tries, two seconds apart.
+    if grep -qE 'text="[^"]+"|content-desc="[^"]+"' "$out" 2>/dev/null; then
+      return 0
+    fi
+    i=$((i + 1)); sleep 2
+  done
+  return 1
+}
+
 bar_slice() {  # name
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb pull /sdcard/ui.xml "/tmp/ui-$1.xml" >/dev/null 2>&1 || true
+  ui_dump_retry "/tmp/ui-$1.xml" || true
+  # The dump ships with the frame, so the check's verdict can be re-run and
+  # argued with after the run instead of being taken on trust from a log line.
+  cp "/tmp/ui-$1.xml" "$OUT/$1.ui.xml" 2>/dev/null || true
   python3 tool/bar_slice_check.py --dump "/tmp/ui-$1.xml" --frame "$OUT/$1.png" --name "$1"
 }
 
@@ -99,15 +118,23 @@ nudge_clean() {  # name rows...
     if [ "$delta" -ne 0 ]; then scroll_rows "$delta" || true; sleep 1; fi
     adb wait-for-device >/dev/null 2>&1 || true
     adb exec-out screencap -p > /tmp/nudge-probe.png 2>/dev/null || true
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-    adb pull /sdcard/ui.xml /tmp/nudge-probe.xml >/dev/null 2>&1 || true
-    if python3 tool/bar_slice_check.py --dump /tmp/nudge-probe.xml \
-         --frame /tmp/nudge-probe.png --name "probe-$name@$cand"; then
+    ui_dump_retry /tmp/nudge-probe.xml || true
+    python3 tool/bar_slice_check.py --dump /tmp/nudge-probe.xml \
+      --frame /tmp/nudge-probe.png --name "probe-$name@$cand"; local rc=$?
+    if [ "$rc" -eq 0 ]; then
       echo "nudge_clean $name: the app bar's bottom edge is in a gap at $cand rows"
       return 0
     fi
+    if [ "$rc" -eq 2 ]; then
+      # Not measured is not a cut, and refusing the frame because the check
+      # could not see it is how a page that never scrolled at 10 inches (all
+      # five probes said NOTHING MOVED) lost its budget frame on 2026-12-24.
+      # Keep the page where it is and let shot's own check name the frame.
+      echo "nudge_clean $name: the bar could not be measured at $cand rows; keeping the page here rather than refusing it unseen"
+      return 0
+    fi
   done
-  echo "REFUSED $name: none of $* rows left the app bar's bottom edge in a gap."
+  echo "REFUSED $name: every offset tried ($*) left a line cut by the app bar."
   return 1
 }
 
@@ -950,7 +977,8 @@ walk() { # locale size_name
 # a chunk refuses its first screen, which is how all sixteen jobs produced
 # nothing. Check the ones the walk depends on before spending a boot.
 for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end launch \
-          screen_sig scroll_rows nudge_goals nudge_clean bar_slice set_size \
+          screen_sig scroll_rows nudge_goals nudge_clean bar_slice ui_dump_retry \
+          set_size \
           hide_system_bars wait_for_app; do
   if ! declare -F "$fn" >/dev/null; then
     echo "missing function: $fn"
