@@ -48,11 +48,17 @@ jobs:
       - run: pip install --quiet pillow
       - name: Design store images from the real frames
         run: python3 store/make_store_images.py
+      # The Play tablet sets (7-inch and 10-inch, en + ar). store/make_tablet_images.py composes them
+      # from the same captures as the phone set and nothing ran it, so store/frames/tablet held frames
+      # from 19 December while the app was fixed on the 22nd - and the Arabic tablet frame still drew
+      # riyals three weeks later. A tree that ships must be written by the lane that ships it.
+      - name: Design the Play tablet sets from the same captures
+        run: python3 store/make_tablet_images.py
       - name: Commit frames and designed images
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add store/frames/capture fastlane/screenshots fastlane/metadata/android store/ios store/art_manifest.txt
+          git add store/frames/capture store/frames/tablet fastlane/screenshots fastlane/metadata/android store/ios store/art_manifest.txt
           git status --short
           git commit -m "Store images from 1.0.1 UI: today/goals/reports capture, en+ar" || echo "nothing to commit"
           git push
