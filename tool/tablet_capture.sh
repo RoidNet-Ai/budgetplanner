@@ -34,6 +34,9 @@ NUDGE_BUDGET=${NUDGE_BUDGET:-140}      # budget list, both languages: one card p
 # fills on its own with the seeded goals, so there is nothing to nudge.
 NUDGE_GOALS_EN=${NUDGE_GOALS_EN:-0}    # goals page, English
 NUDGE_GOALS_AR=${NUDGE_GOALS_AR:-0}    # goals page, Arabic
+# Paydays used to scroll to the end of the page, which put the first row under the app
+# bar and cut a line: the guard refused the frame. One card pitch, like the budget list.
+NUDGE_PAYDAYS=${NUDGE_PAYDAYS:-140}    # paydays page, both languages
 
 # A capture that comes back empty is not a frame: the last shot of the English
 # job landed as a 0-byte file on three runs in a row. One retry, then a loud
@@ -890,8 +893,13 @@ screen() { # name locale size
               { expect_screen "$T_BILLS_MARK" 06_bills soft ||
                 expect_screen "$M_BILLS_BODY" 06_bills; } &&
               shot "${size}_${loc}_06_bills" ;;
+    # scroll_end swipes the page to its end, and at the end the top row sits under the
+    # app bar: run 51561024154 refused this frame for exactly that - "the app bar cut a
+    # line of text ... fix the scroll before this screen, not the frame". One card pitch
+    # instead, the same shape as the budget nudge, so the first row stays below the bar.
     paydays)  launch; tap_retry "$T_PAYDAYS" && expect_screen "$M_PAYDAYS" paydays &&
-              scroll_end && shot "${size}_${loc}_07_paydays" ;;
+              { scroll_rows "${NUDGE_PAYDAYS:-140}" || echo "paydays: nothing moved, shooting the page as it is"; } &&
+              shot "${size}_${loc}_07_paydays" ;;
     debts)    launch; tap_retry "$T_DEBTS" && expect_screen "$M_DEBTS" debts &&
               scroll_end && shot "${size}_${loc}_08_debts" ;;
     # The ninth screen exists so a set can be eight frames when one screen will
