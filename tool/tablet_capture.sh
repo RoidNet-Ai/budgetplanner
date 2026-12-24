@@ -800,6 +800,44 @@ nudge_goals() { # locale
 # the third fails the run dies with the evidence that tells a broken launch from a
 # slow fleet - the focus line, the window list and the package's own logcat -
 # instead of the bare "focus never reached" that said nothing either way.
+# A form reading 0.00 looks like nobody used the app: the screen works, but the
+# picture says empty. Type an amount that reads like a real expense before the
+# shot. The field has no text to find it by, so its own node is used - an
+# EditText, whichever the language.
+add_amount() { # amount
+  adb shell uiautomator dump /sdcard/ui_add.xml >/dev/null 2>&1 || true
+  adb pull /sdcard/ui_add.xml /tmp/ui_add.xml >/dev/null 2>&1 || true
+  local xy
+  xy=$(python3 - <<'PYAMT'
+import re
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse('/tmp/ui_add.xml').getroot()
+except Exception:
+    raise SystemExit
+vb = re.compile(r'\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]')
+for el in root.iter('node'):
+    if 'EditText' not in (el.get('class') or ''):
+        continue
+    m = vb.search(el.get('bounds', '') or '')
+    if not m:
+        continue
+    x1, y1, x2, y2 = map(int, m.groups())
+    print((x1 + x2) // 2, (y1 + y2) // 2)
+    break
+PYAMT
+)
+  if [ -z "$xy" ]; then
+    echo "ADD AMOUNT: no amount field in the dump; shooting the sheet as it is"
+    return 0
+  fi
+  # shellcheck disable=SC2086
+  adb shell input tap $xy
+  sleep 1
+  adb shell input text "$1"
+  sleep 1
+}
+
 launch() {
   local attempt=1 focus
   while [ "$attempt" -le 3 ]; do
@@ -1110,6 +1148,7 @@ screen() { # name locale size
     # no crop can reveal a button that was never captured. Scroll until the page
     # stops moving, then shoot whatever is there.
     addexpense) launch; tap_retry "$T_ADDEXP" && expect_screen "$M_ADDEXP" addexpense &&
+              add_amount "${ADDEXP_AMOUNT:-38.40}" &&
               adb shell input keyevent 4 >/dev/null 2>&1; sleep 1
               scroll_end || true
               shot "${size}_${loc}_11_addexpense" ;;
@@ -1370,7 +1409,7 @@ PYW
 # a chunk refuses its first screen, which is how all sixteen jobs produced
 # nothing. Check the ones the walk depends on before spending a boot.
 for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end launch \
-          screen_sig scroll_rows nudge_goals nudge_clean bar_slice nav_slice ui_dump_retry \
+          screen_sig scroll_rows nudge_goals nudge_clean bar_slice nav_slice ui_dump_retry add_amount \
           set_size set_size_physical slots_for verify_width record_meta \
           hide_system_bars wait_for_app; do
   if ! declare -F "$fn" >/dev/null; then
