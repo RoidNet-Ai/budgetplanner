@@ -804,7 +804,14 @@ launch() {
   local attempt=1 focus
   while [ "$attempt" -le 3 ]; do
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
-    start_out=$(adb shell am start -S -W -n "$PKG/.MainActivity" 2>&1 | tr -d '\r' | grep -E 'Status|Error|Activity' | head -2 | tr '\n' ' ')
+    if [ "$attempt" -eq 1 ]; then
+      start_out=$(adb shell am start -S -W -n "$PKG/.MainActivity" 2>&1 | tr -d '\r' | grep -E 'Status|Error|Activity' | head -2 | tr '\n' ' ')
+    else
+      # A different mechanism, not the same one again: am start reports Status:
+      # ok and the process never appears, so the retry asks the launcher path to
+      # start it instead of asking the activity manager twice more.
+      start_out=$(adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 2>&1 | tr -d '\r' | tail -2 | tr '\n' ' ')
+    fi
     sleep 8
     if wait_for_app; then
       if [ "$attempt" -gt 1 ]; then echo "launch: focused on attempt $attempt"; fi
