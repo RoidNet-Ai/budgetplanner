@@ -1,14 +1,43 @@
 {
-  "note": "The tablet set's eight slots. One list, two readers: tool/tablet_capture.sh shoots exactly these slugs and store/make_tablet_images.py places exactly these. A screen cannot be in one and not the other, which is how the last run shot paydays and debts (no slot) and never shot addexpense or lesson3 (both slots). number is the capture's own number, as it appears in the filename; copy is the phone set's copy line for that screen; overrides replace the slot at one width.",
+  "note": "The tablet set's eight slots. One list, two readers: tool/tablet_capture.sh shoots exactly these slugs and store/make_tablet_images.py places exactly these. A screen cannot be in one and not the other, which is how the last run shot paydays and debts (no slot) and never shot addexpense or lesson3 (both slots). number is the capture's own number, as it appears in the filename; overrides replace the slot at one width.",
   "slots": [
-    {"number": 1,  "slug": "today",    "copy": 0},
-    {"number": 2,  "slug": "budget",   "copy": 1},
-    {"number": 4,  "slug": "report",   "copy": 3},
-    {"number": 6,  "slug": "bills",    "copy": 4},
-    {"number": 5,  "slug": "invoices", "copy": 5},
-    {"number": 5,  "slug": "calc",     "copy": 6,
-     "overrides": {"ten": {"number": 11, "slug": "addexpense"}}},
-    {"number": 3,  "slug": "goals",    "copy": 2},
-    {"number": 14, "slug": "lesson3",  "copy": 8}
+    {
+      "number": 1,
+      "slug": "today"
+    },
+    {
+      "number": 2,
+      "slug": "budget"
+    },
+    {
+      "number": 4,
+      "slug": "report"
+    },
+    {
+      "number": 6,
+      "slug": "bills"
+    },
+    {
+      "number": 5,
+      "slug": "invoices"
+    },
+    {
+      "number": 5,
+      "slug": "calc",
+      "overrides": {
+        "ten": {
+          "number": 11,
+          "slug": "addexpense"
+        }
+      }
+    },
+    {
+      "number": 3,
+      "slug": "goals"
+    },
+    {
+      "number": 14,
+      "slug": "lesson3"
+    }
   ]
 }

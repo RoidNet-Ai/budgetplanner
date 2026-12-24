@@ -91,6 +91,19 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # Which device profiles this runner actually has, printed before anything
+      # boots. The seven-inch set needs a profile that is 600-719dp wide AND at
+      # least 1080px across natively: an 800px capture on a 1080px canvas is a
+      # 1.35x upscale, and an upscaled store frame is soft in exactly the way a
+      # reviewer notices. The Nexus 7 profile is 800x1280 at 213dpi, so it fails
+      # the second test; whether a profile that passes both exists here is a fact
+      # about this image, not about Android.
+      - name: Device profiles this runner has
+        run: |
+          echo "profiles:"
+          avdmanager list device -c | head -80
+          echo "--- 7-inch candidates:"
+          avdmanager list device | grep -iE "nexus 7|7in|wsvga|1200x1920|10in" | head -20 || true
       - name: Tablet shots
         uses: reactivecircus/android-emulator-runner@v2
         with:

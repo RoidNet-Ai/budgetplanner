@@ -93,47 +93,26 @@ def device(canvas, screen, cx, top, width):
     return outer_h
 
 
-def headline_block(d, cx, top, lines, size, lang, fill):
-    """Each line in its own direction: a line of figures stays 50 / 30 / 20."""
-    lead = 1.16 if lang == "en" else 1.34
-    f = M.font(M.FB, size)
-    for i, line in enumerate(lines):
-        rtl = _arabic(line)
-        d.multiline_text((cx, top + i * size * lead), line, font=f, fill=fill,
-                         anchor="ma", align="center",
-                         direction="rtl" if rtl else "ltr",
-                         language="ar" if rtl else "en")
-    return len(lines) * size * lead
+def full_bleed(W, H, screen, idx):
+    """The device alone on the canvas, with one small margin.
 
-
-def shot(W, H, headline, sub, screen, lang, idx):
-    rtl = (lang == "ar")
-    s = W / 1320.0
+    The tablet sets carry no headline band. Two reasons, and both are the same
+    answer: a 2560x1600 capture on a 2560x1440 canvas scales to 2304x1440 and
+    leaves 128px a side, so a band would have to shrink the device to fit; and
+    Play's large-screen guidance says to exclude text that is not part of the app
+    experience because it can be cut off on some surfaces. The phone sets keep
+    their copy band - they have room and they have shipped that way for months.
+    This is a deliberate difference between the two, not an omission.
+    """
     im = M.bg(W, H, seed=idx)
-    d = ImageDraw.Draw(im, "RGBA")
-
-    # No kicker pill and no 50/30/20 bar on this set: both belong to the phone
-    # frames, and the bar sat on top of the device here. What is left is the
-    # copy band and the screen, so the device gets the height and reads at the
-    # width a tablet actually has.
-    cx = W // 2
-    size = int(104 * s)
-    block = headline_block(d, cx, 96 * s, headline.split("\n"), size, lang,
-                           M.WHITE)
-    sy = 96 * s + block + 24 * s
-    M.text(d, (cx, sy), sub, M.font(M.FR, int(46 * s)), M.SOFT, anchor="ma",
-           rtl=rtl)
-
-    # The device takes the height the copy leaves, and the whole of it fits.
-    # Its width follows the capture's own aspect, so a tablet capture is drawn
-    # as a tablet instead of a phone shape holding a wide screen.
-    top = int(sy + 96 * s)
-    avail = H - top - int(26 * s)
+    margin = int(min(W, H) * 0.03)
+    avail_w = W - 2 * margin
+    avail_h = H - 2 * margin
     aspect = screen.width / screen.height
-    dev_w = int(min(W * 0.96, avail * aspect))
+    dev_w = int(min(avail_w, avail_h * aspect))
     bez = max(8, int(dev_w * (0.010 if aspect > 0.55 else 0.016)))
-    dev_h = int(dev_w * screen.height / screen.width + 2 * bez)
-    device(im, screen, cx, top + max(0, (avail - dev_h) // 2), dev_w)
+    dev_h = int(dev_w / aspect + 2 * bez)
+    device(im, screen, W // 2, max(margin, (H - dev_h) // 2), dev_w)
     return im.convert("RGB")
 
 
@@ -223,7 +202,7 @@ _SLOT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 with open(_SLOT_FILE, encoding="utf-8") as _fh:
     _SLOT_ROWS = json.load(_fh)["slots"]
 
-SLOTS = [(r["number"], r["slug"], r["copy"]) for r in _SLOT_ROWS]
+SLOTS = [(r["number"], r["slug"]) for r in _SLOT_ROWS]
 
 # A slot replaced at one width. The ten-inch set takes the expense sheet in the
 # calculator's place: the calculator fills 88-90% of a seven-inch frame and 45%
@@ -234,33 +213,6 @@ for _pos, _row in enumerate(_SLOT_ROWS):
         SLOT_OVERRIDE.setdefault(10 if _width == "ten" else 7, {})[_pos] = (
             _alt["number"], _alt["slug"])
 
-COPY_OVERRIDE = {
-    # Keyed by slug, not by capture number: the expense list and the calculator
-    # are both capture 05 and a number key gave one of them the other's copy.
-    "calc": {
-        "en": ("Fifty, thirty,\ntwenty", "See where your income lands"),
-        "ar": ("خمسون، ثلاثون\nوعشرون", "اعرف أين يقع دخلك"),
-    },
-    # The headline counts nothing. "Three steps" sat above a page that says
-    # "Step 1 of 4", so the frame disagreed with itself in the one place a
-    # reader can see both numbers at once.
-    "lesson3": {
-        "en": ("One lesson,\nstep by step", "The app teaches it, then you do it"),
-        "ar": ("درس واحد\nخطوة خطوة", "التطبيق يشرحه ثم تطبّقه"),
-    },
-    "addexpense": {
-        "en": ("Record it\nin two taps", "Type the amount, tap Next"),
-        "ar": ("سجّله\nبنقرتين", "اكتب المبلغ واضغط التالي"),
-    },
-    "lesson": {
-        "en": ("One lesson,\nthree minutes", "Read it, then do it once"),
-        "ar": ("درس واحد\nثلاث دقائق", "اقرأه ثم طبّقه مرة واحدة"),
-    },
-    "invoices": {
-        "en": ("Every expense,\none clear list", "Edit and delete on every row"),
-        "ar": ("كل مصروف\nفي قائمة واحدة", "تعديل وحذف على كل سطر"),
-    },
-}
 
 
 def nav_bar_height(im):
@@ -604,17 +556,13 @@ def tablet_frame(lang, number, slug, inch):
 
 def main():
     for lang, locale in PLAY_LOCALE.items():
-        copy = M.EN_COPY if lang == "en" else M.AR_COPY
         for inch, size, folder in ((7, SEVEN, "sevenInchScreenshots"),
                                    (10, TEN, "tenInchScreenshots")):
             shots = []
             seen = []
-            for pos, (number, slug, idx) in enumerate(SLOTS):
+            for pos, (number, slug) in enumerate(SLOTS):
                 if pos in SLOT_OVERRIDE.get(inch, {}):
                     number, slug = SLOT_OVERRIDE[inch][pos]
-                hl, sub = copy[idx][:2]
-                if slug in COPY_OVERRIDE:
-                    hl, sub = COPY_OVERRIDE[slug][lang]
                 cap = tablet_frame(lang, number, slug, inch)
                 if cap is None:
                     continue
@@ -625,7 +573,7 @@ def main():
                           f"frame skipped rather than shipped twice")
                     continue
                 seen.append((slug, h))
-                shots.append((hl, sub, cap))
+                shots.append(cap)
                 SHIPPED.add(("seven" if inch == 7 else "ten", lang, slug))
             dst = f"{ROOT}/fastlane/metadata/android/{locale}/images/{folder}"
             os.makedirs(dst, exist_ok=True)
@@ -656,8 +604,8 @@ def main():
                 for old in glob.glob(os.path.join(staging, "*.png")):
                     os.remove(old)
             os.makedirs(staging, exist_ok=True)
-            for i, (hl, sub, scr) in enumerate(shots, 1):
-                im = shot(size[0], size[1], hl, sub, scr, lang, i)
+            for i, scr in enumerate(shots, 1):
+                im = full_bleed(size[0], size[1], scr, i)
                 path = f"{staging}/{i:02d}.png"
                 im.save(path, "PNG")
                 print("wrote", path, im.size)
