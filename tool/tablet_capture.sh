@@ -449,6 +449,23 @@ shot() {
         echo "bottom handled in $name at offset ${offset_used} (trim ${trim} rows)"
       fi
       OFFSET_USED="$offset_used"
+      # The offset loop re-shoots the frame, so the check has to judge the frame it
+      # re-shot. On 2026-12-25 the seven-inch Today frame was scrolled 240 rows by
+      # this loop and kept, and the bar check had passed it earlier on the dump
+      # taken before the scroll - the same defect as the one that let the scrolled
+      # frame through in the first place, one level deeper. Whatever the frame
+      # ships as, the check runs on the dump taken with it.
+      if [ "$offset_used" -gt 0 ] && [ -s "/tmp/ui-$name.xml" ]; then
+        if ! python3 tool/bar_slice_check.py --dump "/tmp/ui-$name.xml" \
+              --frame "$OUT/$name.png" --name "$name"; then
+          echo "REFUSED $name: after scrolling ${offset_used} rows the app bar covers"
+          echo "  content, so the frame is not in the set. A page that cannot be shown"
+          echo "  whole at its own top is the wrong page to photograph, not the wrong frame."
+          REFUSED="${REFUSED:-} $name"
+          rm -f "$OUT/$name.png" "$OUT/$name.insets"
+          return 1
+        fi
+      fi
       if [ "$brc" -eq 2 ]; then
         UNVERIFIED="${UNVERIFIED:-} $name"
         echo "UNVERIFIED $name: the app bar's bottom edge could not be measured, so"
