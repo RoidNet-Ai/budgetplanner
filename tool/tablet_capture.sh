@@ -764,6 +764,11 @@ print('  on screen: ' + ' | '.join(seen[:40]))
 PYMISS
     return 1
   fi
+  # A tap that is sent reports that it was sent, so a walk can send ninety of
+  # them and land none and still look green: another lane did exactly that with
+  # taps at a fraction of the screen. Every tap says where it went, and every
+  # walk can be counted afterwards - taps sent against taps that had a node.
+  echo "tap '$pat' at $coords"
   # shellcheck disable=SC2086
   adb shell input tap $coords
   sleep 2
