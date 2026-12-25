@@ -19,6 +19,38 @@ PKG=com.roidnet.budgetplanner
 OUT=${OUT:-build/tablet-shots}
 mkdir -p "$OUT"
 
+# The four numbers, from a trap installed before anything else in the script.
+# A summary declared after the walk never prints when the walk stops the run: on
+# 25 December the seven-inch set died at the calculator and said nothing at all,
+# and a missing summary reads as a clean run. Signals are trapped too, so a run
+# killed by a timeout still says what it had.
+# "Shipped anyway" is the count of frames a criterion rejected and the walk kept:
+# it must be zero, and it is printed so that zero means something rather than
+# meaning nobody looked.
+SUMMARY_DONE=0
+summary() {
+  local n refused shipped
+  [ "$SUMMARY_DONE" = 1 ] && return 0
+  SUMMARY_DONE=1
+  n=$(ls "$OUT"/*.png 2>/dev/null | wc -l | tr -d ' ')
+  refused=$(printf '%s' "${REFUSED:-}" | wc -w | tr -d ' ')
+  shipped=$(printf '%s' "${SHIPPED_ANYWAY:-}" | wc -w | tr -d ' ')
+  echo "frames captured $n, refused $refused, failed-a-criterion-and-shipped-anyway $shipped"
+  if [ -n "${ERRORS:-}" ]; then
+    echo "CHECKS THAT COULD NOT RUN, refused as errors and not as decisions:$ERRORS"
+  fi
+  if [ -n "${OFFSET_CUT:-}" ]; then
+    echo "BOTTOM CUT frames, kept for the composer to trim or refuse:$OFFSET_CUT"
+  fi
+  if [ -n "${UNVERIFIED:-}" ]; then
+    echo "UNVERIFIED frames, in the set and unchecked:$UNVERIFIED"
+  fi
+}
+trap summary EXIT
+trap 'summary; exit 130' INT
+trap 'summary; exit 143' TERM
+trap 'summary; exit 129' HUP
+
 # How far to nudge the two screens whose bottom edge lands on a row of content.
 #
 # These are starting values, not computed ones. Where a frame's bottom edge
@@ -408,79 +440,60 @@ shot() {
       # with 270 rows of scroll, which put "Safe to spend today" under the app
       # bar: a clean bottom and a lost headline, which no edge witness can see.
       cp "/tmp/ui-$name.xml" "/tmp/ui-$name-offset0.xml" 2>/dev/null || true
-      local offset_used=0 step trim
-      trim=$(python3 tool/trim_rows.py --frame "$OUT/$name.png" --dump "/tmp/ui-$name.xml" 2>/dev/null || echo OVER)
-      # The rule is the edge, not a row count. A frame may end at the device's
-      # bottom edge when that edge falls between lines or on blank card surface,
-      # and is refused when ink continues below it. The ceiling below stood in for
-      # this while the device image was cropped to 1738 rows; on the immersive
-      # image it is measuring a different picture, and it refused Today and Budget
-      # for reaching an edge they are allowed to reach. So the edge decides, and
-      # nothing scrolls to satisfy a number.
-      if [ "$trim" != "0" ]; then
-        if python3 tool/edge_thin.py "$OUT/$name.png"; then
-          echo "edge $name: the bottom edge cuts ink and the page cannot be scrolled to"
-          echo "  fix it without leaving its top, so the frame is not in the set."
-          REFUSED="${REFUSED:-} $name"
-          rm -f "$OUT/$name.png" "$OUT/$name.insets"
-          return 1
-        fi
-        echo "edge $name: the bottom edge falls between lines or on blank surface, kept"
-        trim=0
-      fi
-      for step in ; do
-        [ "$trim" = "OVER" ] || break
-        echo "trim over ceiling in $name; scrolling ${step} rows (total $((offset_used + step)))"
-        # A scroll that moved nothing is not a scroll. Counting it labels the
-        # frame with an offset it was never shot at: on ten_en_04_report this
-        # printed NOTHING MOVED four times and then reported offset 240 on a
-        # screen that had never left 0. A wrong provenance number is worse than
-        # a refused frame, so the loop stops at the first non-movement and the
-        # frame keeps the offset it was actually shot at.
-        if ! scroll_rows "$step"; then
-          echo "no scroll left in $name at offset ${offset_used}: the page did not move,"
-          echo "so the frame is kept at the offset it was shot at, not one it never had"
-          break
-        fi
-        offset_used=$((offset_used + step))
-        sleep 2
-        ui_dump_retry "/tmp/ui-shot-$name.xml" || true
-        adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
-        ui_dump_retry "/tmp/ui-$name.xml" || true
-        cp "/tmp/ui-$name.xml" "$OUT/$name.ui.xml" 2>/dev/null || true
-        trim=$(python3 tool/trim_rows.py --frame "$OUT/$name.png" --dump "/tmp/ui-$name.xml" 2>/dev/null || echo OVER)
-        # Did anything leave the top? The first text node from the offset-0 dump
-        # must still be on the page; if it is gone, the scroll has taken content
-        # off the top and a clean bottom is not worth it.
-        if [ "$offset_used" -gt 0 ]; then
+      local offset_used=0 verdict why nudge h
+      # The edge decides, and it is asked on every frame - the gate that ran this
+      # check only on frames with rows to trim is how a frame nobody measured
+      # counted as measured. Three outcomes, because a check whose failure is
+      # indistinguishable from its pass is not a check: keep, refuse on a
+      # decision, refuse as an error.
+      why=$(python3 tool/edge_thin.py "$OUT/$name.png" 2>&1); verdict=$?
+      if [ "$verdict" -eq 1 ]; then
+        # One scroll to look for a gap, never a loop: a page that cannot show a
+        # gap is refused, not scrolled until something passes.
+        h=$(adb shell wm size | sed -n 's/.*size: *[0-9]*x\([0-9]*\).*/\1/p' | head -1)
+        [ -n "$h" ] || h=1600
+        nudge=$((h / 40))
+        echo "edge $name: $why"
+        echo "  scrolling $nudge rows once to look for a gap under the last line"
+        if scroll_rows "$nudge"; then
+          ui_dump_retry "/tmp/ui-shot-$name.xml" || true
+          adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
+          ui_dump_retry "/tmp/ui-$name.xml" || true
+          cp "/tmp/ui-$name.xml" "$OUT/$name.ui.xml" 2>/dev/null || true
+          offset_used=$nudge
+          # The nudge must not buy a clean bottom with a lost top: if the first
+          # text node of the page has gone, the scroll goes back and the frame is
+          # judged where it was shot.
           if ! python3 tool/nav_slice_check.py --dump "/tmp/ui-$name.xml" \
                 --same-top "/tmp/ui-$name-offset0.xml" --name "$name" >/dev/null 2>&1; then
-            echo "content left the top in $name after ${offset_used} rows; going back"
-            scroll_rows "-${offset_used}" || true
+            echo "  the nudge took content off the top of $name; scrolling back"
+            scroll_rows "-$nudge" || true
             sleep 2
             ui_dump_retry "/tmp/ui-shot-$name.xml" || true
             adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
             ui_dump_retry "/tmp/ui-$name.xml" || true
             cp "/tmp/ui-$name.xml" "$OUT/$name.ui.xml" 2>/dev/null || true
             offset_used=0
-            break
           fi
+          why=$(python3 tool/edge_thin.py "$OUT/$name.png" 2>&1); verdict=$?
         fi
-      done
-      if [ "$trim" = "OVER" ]; then
-        # A loop whose whole purpose is to satisfy a ceiling, that fails and ships
-        # anyway, reports success on work it did not do. It refuses the frame and
-        # names it, so the count is visible instead of the frame being handed on
-        # for someone else to catch.
-        echo "REFUSED $name: the bottom was still over the trim ceiling at offset"
-        echo "  ${offset_used}, so no offset tried shows this page whole. Not in the set."
-        REFUSED="${REFUSED:-} $name"
-        SHIPPED_ANYWAY="${SHIPPED_ANYWAY:-}"
-        rm -f "$OUT/$name.png" "$OUT/$name.insets"
-        OFFSET_CUT="${OFFSET_CUT:-} $name"
-      else
-        echo "bottom handled in $name at offset ${offset_used} (trim ${trim} rows)"
       fi
+      case "$verdict" in
+        0) echo "edge $name: $why" ;;
+        1) echo "REFUSED $name: $why"
+           echo "  the bottom edge cuts a line flat and one scroll found no gap."
+           echo "  The frame is not in the set and is named as missing."
+           REFUSED="${REFUSED:-} $name"
+           rm -f "$OUT/$name.png" "$OUT/$name.insets"
+           return 1 ;;
+        *) echo "ERROR $name: the bottom edge could not be judged (exit $verdict): $why"
+           echo "  A check that cannot run is not a pass: refused as an error, not"
+           echo "  as a decision, and named here so it cannot be read as either."
+           ERRORS="${ERRORS:-} $name"
+           REFUSED="${REFUSED:-} $name"
+           rm -f "$OUT/$name.png" "$OUT/$name.insets"
+           return 1 ;;
+      esac
       OFFSET_USED="$offset_used"
       # The offset loop re-shoots the frame, so the check has to judge the frame it
       # re-shot. On 2026-12-25 the seven-inch Today frame was scrolled 240 rows by
@@ -1809,31 +1822,8 @@ if [ -n "${REFUSED:-}" ]; then
   echo "REFUSED frames, not in the set:$REFUSED"
   rc=1
 fi
-# The summary runs on every exit, including the refusals that stop the run: a run
-# that dies at frame three must still say three captured, one refused, zero shipped
-# anyway. A missing summary reads as a clean run, which is how a harness lies.
-summary() {
-  local captured refused shipped
-  captured=$(ls "$OUT"/*.png 2>/dev/null | wc -l | tr -d ' ')
-  refused=$(printf '%s' "${REFUSED:-}" | wc -w | tr -d ' ')
-  shipped=$(printf '%s' "${SHIPPED_ANYWAY:-}" | wc -w | tr -d ' ')
-  echo "frames captured $captured, refused $refused, failed-a-criterion-and-shipped-anyway $shipped"
-}
-trap summary EXIT
-
-# Four numbers, because three of them cannot tell a set that is whole from a set
-# that shipped a frame it had already failed. "Shipped anyway" is the count of
-# frames a criterion rejected and the walk kept: it must be zero, and it is printed
-# so that zero means something rather than meaning nobody looked.
-CAPTURED=$(ls "$OUT"/*.png 2>/dev/null | wc -l | tr -d ' ')
-REFUSED_N=$(printf '%s' "${REFUSED:-}" | wc -w | tr -d ' ')
-SHIPPED_N=$(printf '%s' "${SHIPPED_ANYWAY:-}" | wc -w | tr -d ' ')
-echo "frames captured $CAPTURED, refused $REFUSED_N, failed-a-criterion-and-shipped-anyway $SHIPPED_N"
-if [ -n "${OFFSET_CUT:-}" ]; then
-  echo "BOTTOM CUT frames, kept for the composer to trim or refuse:$OFFSET_CUT"
-fi
-if [ -n "${UNVERIFIED:-}" ]; then
-  echo "UNVERIFIED frames, in the set and unchecked:$UNVERIFIED"
+if [ -n "${ERRORS:-}" ]; then
+  echo "CHECKS THAT COULD NOT RUN, refused as errors:$ERRORS"
   rc=1
 fi
 exit $rc
