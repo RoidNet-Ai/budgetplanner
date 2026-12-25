@@ -182,6 +182,44 @@ nav_slice() {  # name
   python3 tool/nav_slice_check.py --dump "/tmp/ui-$1.xml" --frame "$OUT/$1.png" --name "$1"
 }
 
+# The app window must be the whole display. On 2026-12-25 every capture carried
+# the launcher's taskbar at the bottom - the app drawer, Gmail, Chrome, Photos -
+# and the app window ended about 140 rows above the display, so content at the
+# bottom of a page was clipped before the composer saw it. The calc frame lost a
+# line of text that way and nothing else showed it: the composer's 120-row bar
+# crop hides the taskbar, so the frame looks clean and the device drawn in it is
+# 140 rows shorter than the screen it claims to be.
+#
+# A pixel test cannot answer this - the taskbar looks like a background. The
+# window manager knows: the app's own frame against the display's height. If the
+# window is short, the frame is refused by name and not shot.
+window_check() {  # name
+  local name="$1" disp_h frame_bottom
+  disp_h=$(adb shell wm size 2>/dev/null | sed -n 's/.*size: *[0-9]*x\([0-9]*\).*/\1/p' | head -1)
+  frame_bottom=$(adb shell dumpsys window windows 2>/dev/null \
+    | awk '/$PKG/{f=1} f && /mFrame=/{print; exit}' \
+    | sed -n 's/.*mFrame=\[[0-9-]*,[0-9-]*\]\[[0-9-]*,\([0-9-]*\)\].*/\1/p')
+  if [ -z "$disp_h" ] || [ -z "$frame_bottom" ]; then
+    echo "WINDOW UNMEASURED $name: display height '$disp_h', app window bottom '$frame_bottom'"
+    echo "  the frame is kept but nothing has checked that the app fills the display"
+    return 0
+  fi
+  local short=$((disp_h - frame_bottom))
+  echo "window $name: display $disp_h rows, app window bottom $frame_bottom ($short rows not the app)"
+  # A navigation bar is chrome and the composer crops it; the launcher's taskbar is
+  # not, and it was 140 rows on this runner. Anything beyond 160 rows means the app
+  # is not drawing to the display and the frame is of a smaller device.
+  if [ "$short" -gt 160 ]; then
+    echo "REFUSED $name: the app window stops $short rows above the display, so the"
+    echo "  frame is of a smaller device than the one it claims. Hide the taskbar"
+    echo "  (or boot an image without one) and shoot again. Not in the set."
+    REFUSED="${REFUSED:-} $name"
+    rm -f "$OUT/$name.png" "$OUT/$name.insets"
+    return 1
+  fi
+  return 0
+}
+
 bar_slice() {  # name
   # The dump must be of the moment the frame was taken. On 2026-12-25 the
   # seven-inch Today frame came back with the page scrolled - the card's top
@@ -298,6 +336,7 @@ shot() {
         echo "immersive (STORE_IMMERSIVE in lib/main.dart) and shoot again."
         exit 1
       fi
+      window_check "$name" || return 1
       record_insets "$name"
       bar_slice "$name"; local brc=$?
       if [ "$brc" -eq 1 ]; then

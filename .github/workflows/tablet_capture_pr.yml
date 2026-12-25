@@ -36,6 +36,15 @@ on:
         description: 'Which set this run produces: ten or seven'
         type: string
         default: 'ten'
+      # Android 14 (34) draws the launcher's taskbar on large screens and it is in
+      # every capture: the app window ended about 140 rows above the display and
+      # the bottom of a page was clipped before the composer saw it. API 30 predates
+      # the taskbar entirely, so the window is the whole display and there is
+      # nothing to suppress.
+      api_level:
+        description: 'Emulator API level: 30 has no launcher taskbar, 34 does'
+        type: string
+        default: '34'
 
 permissions:
   contents: read
@@ -141,7 +150,7 @@ jobs:
       - name: Tablet shots
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ inputs.api_level || '34' }}
           target: google_apis
           arch: x86_64
           profile: ${{ inputs.profile || 'Nexus 10' }}
