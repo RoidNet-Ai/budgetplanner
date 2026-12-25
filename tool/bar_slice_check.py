@@ -367,6 +367,22 @@ def measure(frame=None, dump=None, dpi=DEFAULT_DPI):
         frac = (visible / height) if height else 0.0
         entry = dict(n, visible=visible, height=height, fraction=round(frac, 3))
         (crossed if frac < 0.25 else folds).append(entry)
+    # The test above only counts text lines, and the defect it missed on
+    # 2026-12-25 was not a line of text: the seven-inch Today frame was shot with
+    # the page scrolled, so the green card's top edge sat above the bar's bottom
+    # while its body ran below it. No text crossed, so "0 cross it" was true and
+    # the frame shipped with "Safe to spend today" hidden and 271.00 sliced
+    # through its digits. A container is content too: any node that starts below
+    # the top of the window and ends below the bar is something the bar is
+    # covering. Nodes that start at row 0 are the window's own roots - every page
+    # in this app has three of them - so they are excluded, or the test would
+    # fire on every frame in the set.
+    node_crossed = []
+    for n in nodes:
+        if n['text'] or n['y1'] <= 4:
+            continue
+        if n['y1'] < row - 2 and n['y2'] > row + 2:
+            node_crossed.append(dict(n))
     ink, ink_row = dark_ink_below(frame, row) if frame else (None, None)
     ink_near, _near = dark_ink_below(frame, row, rows=INK_ROWS) if frame else (None, None)
     # A full-width band under the bar is a track or a divider, not a sliced line.
@@ -381,7 +397,8 @@ def measure(frame=None, dump=None, dpi=DEFAULT_DPI):
     # Today page), and then "dark pixels under the bar" is the scrim, not ink.
     if ink_near and bg_luma is not None and bg_luma < LIGHT_PAGE:
         ink_near = 0
-    return {'code': 1 if (crossed or ink_near) else 0, 'row': row, 'witness': witness,
+    return {'code': 1 if (crossed or ink_near or node_crossed) else 0,
+            'row': row, 'witness': witness, 'node_crossed': node_crossed,
             'height': h, 'text_nodes': sum(1 for n in nodes if n['text']),
             'crossed': crossed, 'folds': folds, 'ink': ink, 'ink_row': ink_row,
             'ink_near': ink_near, 'bg_luma': bg_luma, 'fill_band': fill_band}
@@ -393,6 +410,8 @@ def report(name, r, as_json=False):
             'name': name, 'bar_row': r.get('row'), 'witness': r.get('witness'),
             'height': r.get('height'), 'text_nodes': r.get('text_nodes'),
             'ink_near': r.get('ink_near'), 'ink_first_row': r.get('ink_row'),
+            'node_crossing': [{'class': n['cls'], 'bounds': [n['x1'], n['y1'], n['x2'], n['y2']]}
+                              for n in r.get('node_crossed', [])],
             'crossing': [{'text': n['text'][:120],
                           'bounds': [n['x1'], n['y1'], n['x2'], n['y2']]}
                          for n in r.get('crossed', [])],
@@ -410,6 +429,9 @@ def report(name, r, as_json=False):
     for n in r['crossed']:
         print('  CROSS "%s" bounds [%d,%d][%d,%d]'
               % (n['text'][:100], n['x1'], n['y1'], n['x2'], n['y2']))
+    for n in r.get('node_crossed', []):
+        print('  UNDER BAR %s bounds [%d,%d][%d,%d] - a node the bar is covering'
+              % (n['cls'].split('.')[-1] or 'node', n['x1'], n['y1'], n['x2'], n['y2']))
     if r['ink']:
         print('  INK the first dark row under the bar is %d, %d rows below it'
               % (r['ink_row'], r['ink_row'] - r['row']))

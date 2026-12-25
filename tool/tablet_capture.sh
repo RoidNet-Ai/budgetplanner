@@ -183,7 +183,19 @@ nav_slice() {  # name
 }
 
 bar_slice() {  # name
-  ui_dump_retry "/tmp/ui-$1.xml" || true
+  # The dump must be of the moment the frame was taken. On 2026-12-25 the
+  # seven-inch Today frame came back with the page scrolled - the card's top
+  # edge above the app bar, "Safe to spend today" hidden, 271.00 sliced through
+  # its digits - and the dump the check read said the page was at its top, with
+  # the card at row 160 and the label present. So the check was judging a
+  # different moment than the picture. The walk already dumps at shot time for
+  # the route assertion; that dump is the one to judge, and the later one is only
+  # a fallback for a screen that has none.
+  if [ -s "/tmp/ui-shot-$1.xml" ]; then
+    cp "/tmp/ui-shot-$1.xml" "/tmp/ui-$1.xml" 2>/dev/null || true
+  else
+    ui_dump_retry "/tmp/ui-$1.xml" || true
+  fi
   # The dump ships with the frame, so the check's verdict can be re-run and
   # argued with after the run instead of being taken on trust from a log line.
   cp "/tmp/ui-$1.xml" "$OUT/$1.ui.xml" 2>/dev/null || true
