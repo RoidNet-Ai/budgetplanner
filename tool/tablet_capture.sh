@@ -563,6 +563,26 @@ if best:
 PY
 }
 
+# A node below the fold reports bounds [0,0][0,0], so its centre is (0,0) and a
+# tap there lands on the corner of the screen. The 50/30/20 entry sits under the
+# Today cards: on 25 December the walk tapped (0,0) three times, the page never
+# changed, and the calculator frame was reported as a wrong screen. Scroll until
+# the label has a real position, then let the tap find it.
+scroll_to_node() { # pattern [tries]
+  local pat="$1" tries="${2:-4}" i=0 pos
+  while [ "$i" -lt "$tries" ]; do
+    pos=$(find_node "$pat")
+    if [ -n "$pos" ] && [ "$pos" != "0 0" ]; then
+      echo "$pos"
+      return 0
+    fi
+    echo "no position for '$pat' yet (off the fold); scrolling" >&2
+    scroll_rows 200 || return 1
+    i=$((i + 1))
+  done
+  return 1
+}
+
 # A label that also appears in the app bar cannot be tapped by text alone: on
 # Today the bar reads "Budget Planner", so '^Budget' matched the bar, the tap
 # landed on it, and the frame that came back was Today captioned as the budget
@@ -1409,7 +1429,8 @@ screen() { # name locale size
     # The slot list calls this screen "calc" and the case called it "calculator",
     # so the seven-inch pass printed "unknown screen: calc" and lost the frame in
     # both languages. Both names are the same screen.
-    calc|calculator) launch; tap_retry "$T_CALC" && expect_screen "$M_CALC" calculator &&
+    calc|calculator) launch; scroll_to_node "$T_CALC" >/dev/null &&
+              tap_retry "$T_CALC" && expect_screen "$M_CALC" calculator &&
               shot "${size}_${loc}_05_calc" ;;
     # Settings is a real screen with no gate and no price on it: it holds the
     # language, the currency and the backup row.

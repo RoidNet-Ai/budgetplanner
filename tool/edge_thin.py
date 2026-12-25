@@ -25,6 +25,29 @@ import struct
 import sys
 import zlib
 
+# Every threshold below carries the frames it was proved on, because a threshold
+# with its proof beside it can be changed by someone who knows what it costs, and
+# a threshold alone gets tuned until something passes.
+#
+#   ROWS 12 / DEPTH_SHARE 0.40 / DEPTH_ROWS 5 / RUNS 3, on the sixteen frames the
+#   12:16 run shipped on 25 December plus eight cut points of seven_en_04_report:
+#     refused  ten_en_02_budget   12 of 12 rows, 7 strokes - the word "Other" cut
+#     refused  seven_en_02_budget 12 of 12 rows, 13 strokes - "Spent 0.00" cut
+#     refused  seven_en_05_invoices 11 of 12 rows, 24 strokes - a card line cut
+#     refused  slice_250 10 rows / 255 8 rows / 258 5 rows / 262 4 rows + strong
+#     kept     ten_en_01_today     2 rows, 3 strokes, a two-row speck
+#     kept     ten_ar_02_budget    9 rows, 2 strokes - a four-pixel hairline, i.e.
+#              a scrollbar: deep but not glyphy, which is what RUNS is for
+#     kept     ten_en_11_addexpense 3 rows, 5 strokes
+#     kept     slice_266 and above - a one-row eight-pixel speck, not a line
+#   At the boundary: a band one row shallower than DEPTH_ROWS is kept unless its
+#   last row is still at half a strong peak, which is the slice_262 case; a band
+#   one stroke short of RUNS is kept unless it is that deep and strong.
+#
+#   STRONG 0.02 / STRONG_SHARE 0.5: a row 2% inked is a line of the smallest card
+#   title at 2560 px ("Other" peaks at 2.5%), while a hairline or a shadow stays
+#   under 0.6%. Proved against ten_ar_02_budget (0.31%, kept) and ten_en_02_budget
+#   (2.54%, refused) - the two frames that one measure alone gets wrong.
 ROWS = 12          # how far above the edge the ink is followed
 INK = 110          # luminance below this is ink, not card surface or page
 FLOOR = 0.002      # less than this share of a row is not a line at all
