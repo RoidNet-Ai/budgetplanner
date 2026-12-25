@@ -698,10 +698,21 @@ tap_dest() {
 }
 
 tap() {
-  local pat="$1" tries=0 coords=""
+  local pat="$1" tries=0 coords="" blind=0
   while [ "$tries" -lt 4 ] && [ -z "$coords" ]; do
     coords=$(find_node "$pat")
-    if [ -z "$coords" ]; then
+    # A rect of [0,0][0,0] is not a position. The label is in the tree but the
+    # node is not laid out, so its centre is (0,0) and the tap goes to the corner
+    # of the screen - then the screen takes the blame. Three runs on 25 December
+    # reported "the screen did not open" for the 50/30/20 tile, which had exactly
+    # this rect. A tile below the fold is the same symptom, so scroll and look
+    # again; if it still has no rect, say what is wrong instead of tapping.
+    if [ "$coords" = "0 0" ]; then
+      blind=1
+      coords=""
+      adb shell input swipe 540 1400 540 700 300 >/dev/null 2>&1 || true
+      sleep 2
+    elif [ -z "$coords" ]; then
       # A tile can sit below the fold on the shorter of the two tablets.
       adb shell input swipe 540 1400 540 700 300 >/dev/null 2>&1 || true
       sleep 2
@@ -710,6 +721,13 @@ tap() {
     [ -n "$coords" ] || sleep 2
     tries=$((tries + 1))
   done
+  if [ -z "$coords" ] && [ "$blind" = 1 ]; then
+    echo "NODE HAS NO POSITION for '$pat': it is on the page with an empty rect,"
+    echo "  so a tap would land at the corner of the screen and the screen would be"
+    echo "  blamed for a tap that never happened. Not tapping. This is the walk"
+    echo "  being wrong, not the app, and it is not a miss either."
+    return 3
+  fi
   if [ -z "$coords" ]; then
     echo "MISS $pat"
     # What the screen actually offered. A miss with no list costs a 40-minute
@@ -1124,7 +1142,13 @@ adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
 # the bills list: the page behind it was not the Today the label lives on. One
 # relaunch and a second try, and the failure is reported rather than captured.
 tap_retry() {
-  tap "$1" && return 0
+  local rc
+  tap "$1"
+  rc=$?
+  [ "$rc" -eq 0 ] && return 0
+  # A node with no position is not a miss: relaunching the app cannot give it a
+  # rect, and pretending to retry buries the one line that explains the run.
+  [ "$rc" -eq 3 ] && return 3
   echo "MISS $1; relaunching and trying once more"
   launch
   tap "$1"
