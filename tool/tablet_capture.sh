@@ -410,7 +410,25 @@ shot() {
       cp "/tmp/ui-$name.xml" "/tmp/ui-$name-offset0.xml" 2>/dev/null || true
       local offset_used=0 step trim
       trim=$(python3 tool/trim_rows.py --frame "$OUT/$name.png" --dump "/tmp/ui-$name.xml" 2>/dev/null || echo OVER)
-      for step in 60 60 60 60; do
+      # The rule is the edge, not a row count. A frame may end at the device's
+      # bottom edge when that edge falls between lines or on blank card surface,
+      # and is refused when ink continues below it. The ceiling below stood in for
+      # this while the device image was cropped to 1738 rows; on the immersive
+      # image it is measuring a different picture, and it refused Today and Budget
+      # for reaching an edge they are allowed to reach. So the edge decides, and
+      # nothing scrolls to satisfy a number.
+      if [ "$trim" != "0" ]; then
+        if python3 tool/edge_slice_check.py --frame "$OUT/$name.png" --name "$name" >/dev/null 2>&1; then
+          echo "edge $name: the bottom edge cuts ink and the page cannot be scrolled to"
+          echo "  fix it without leaving its top, so the frame is not in the set."
+          REFUSED="${REFUSED:-} $name"
+          rm -f "$OUT/$name.png" "$OUT/$name.insets"
+          return 1
+        fi
+        echo "edge $name: the bottom edge falls between lines or on blank surface, kept"
+        trim=0
+      fi
+      for step in ; do
         [ "$trim" = "OVER" ] || break
         echo "trim over ceiling in $name; scrolling ${step} rows (total $((offset_used + step)))"
         # A scroll that moved nothing is not a scroll. Counting it labels the
