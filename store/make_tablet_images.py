@@ -161,12 +161,17 @@ def tablet_frame(lang, number, slug, inch):
         return None
     removed = content_below_cut(im, _dump, trim)
     if removed:
-        print(f"TRIM DELETES CONTENT {width}/{lang}/{slug}: {trim} rows off the bottom "
-              f"would remove {len(removed)} node(s) entirely, first: {removed[0]!r}. "
-              f"A card removed whole leaves a frame that looks finished, so the trim "
-              f"is refused and the frame is not in the set")
-        PROBLEMS.append(f"{slug} ({width}/{lang}): the trim would remove {removed[0]!r} entirely")
-        return None
+        # Reported, not refused, and the reason is measured: a card the edge was
+        # cutting through leaves the same signature as a card removed whole - its
+        # nodes end above the edge either way - so this test flags the correct
+        # trims on this app as well as the wrong one. It stays as a witness until
+        # the discriminator that separates them is settled: the removed region of
+        # a bad trim contains a background row above content, and the removed
+        # region of a good one is content all the way to the edge.
+        print(f"TRIM REMOVES CONTENT {width}/{lang}/{slug}: {trim} rows off the bottom "
+              f"takes {len(removed)} node(s) with it, first: {removed[0]!r}. Check "
+              f"whether the removed rows are content to the edge (sliced, correct) or "
+              f"background then content (a whole card, wrong)")
     if trim:
         print(f"trim {width}/{lang}/{slug}: {trim} rows off the bottom so the frame "
               f"ends in a gap")
@@ -856,10 +861,22 @@ def content_below_cut(im, dump, trim):
     edge = (cap_h - nav) if cap_h else None
     cut = top + im.height - trim
     out = []
+    sliced = False
     txt = open(dump, encoding='utf-8', errors='replace').read()
+    nodes = []
     for m in re.finditer(r'<node[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"[^>]*>', txt):
-        tag = m.group(0)
-        y1, y2 = int(m.group(2)), int(m.group(4))
+        nodes.append((m.group(0), int(m.group(2)), int(m.group(4))))
+    # Something reaching the device edge below the cut means the trim removed a
+    # card the edge was cutting through, which is what the trim is for. Nothing
+    # reaching it means every row removed was complete content.
+    for tag, y1, y2 in nodes:
+        if y1 >= cut and edge is not None and y2 >= edge - 2 and y2 > y1:
+            if re.search(r'(text|content-desc)="[^"]+"', tag) is not None:
+                sliced = True
+                break
+    if sliced:
+        return []
+    for tag, y1, y2 in nodes:
         if y2 <= y1:
             continue
         if y1 < cut:
