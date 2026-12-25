@@ -42,7 +42,28 @@ def modal_colour(path):
 BOUNDS = re.compile(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"')
 
 
-def content_edge(dump):
+def image_height(path):
+    """The PNG's height from its IHDR, so this module needs no image library."""
+    try:
+        with open(path, 'rb') as fh:
+            head = fh.read(33)
+        if head[:8] != b'\x89PNG\r\n\x1a\n':
+            return None
+        return int.from_bytes(head[20:24], 'big')
+    except OSError:
+        return None
+
+
+def window_bottom(dump):
+    """The bottom of the window the dump reports, in its own coordinates."""
+    if not dump or not os.path.exists(dump):
+        return None
+    m = re.search(r'<node[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"',
+                  open(dump, encoding='utf-8', errors='replace').read())
+    return int(m.group(4)) if m else None
+
+
+def content_edge(dump, frame_height=None):
     """The row that becomes the frame's bottom, from the app's own hierarchy.
 
     The raw capture still carries the taskbar; the composer crops it before it
@@ -62,6 +83,14 @@ def content_edge(dump):
             continue
         best = y2 if best is None else max(best, y2)
     if best:
+        # A scrollable that reaches the window's bottom has not ended there: the
+        # window stops at the navigation bar's 48dp and the app paints under it,
+        # so the page's real bottom is the frame's. Without this the composer
+        # trims from the bar's top edge, which takes 48dp of the app's own content
+        # with it.
+        win = window_bottom(dump)
+        if frame_height and win and best >= win and frame_height > win:
+            return frame_height
         return best
     nodes = []
     for m in re.finditer(r'<node[^>]*>', txt):
@@ -221,7 +250,7 @@ def main():
         return selftest()
     if not a.frame:
         ap.error('--frame is required')
-    bottom = content_edge(a.dump) if a.dump else None
+    bottom = content_edge(a.dump, image_height(a.frame)) if a.dump else None
     got = trim_rows(a.frame, a.ceiling_pct, bottom, a.dump)
     print('OVER' if got is None else got)
     return 0

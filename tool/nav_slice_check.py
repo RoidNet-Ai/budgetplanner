@@ -137,7 +137,35 @@ def cut_shape(path, row, rows=SHAPE_ROWS, tol=SHAPE_TOL, min_px=SHAPE_MIN_PX):
     return {}
 
 
-def content_edge(dump):
+def image_height(path):
+    """The PNG's height from its IHDR, so this module needs no image library."""
+    try:
+        with open(path, 'rb') as fh:
+            head = fh.read(33)
+        if head[:8] != b'\x89PNG\r\n\x1a\n':
+            return None
+        return int.from_bytes(head[20:24], 'big')
+    except OSError:
+        return None
+
+
+def window_bottom(dump):
+    """The bottom of the window uiautomator reported, in its own coordinates.
+
+    The first node in a dump is the window, and in immersive mode its bottom is
+    the navigation bar's top edge, not the display's: the app paints the bar's
+    48dp underneath and the dump's window excludes it. Measured on 25 December -
+    1504 of 1600 at ten inches and 1824 of 1920 at seven, on all 29 frames, with
+    the top and both sides at zero.
+    """
+    if not dump or not os.path.exists(dump):
+        return None
+    m = re.search(r'<node[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"',
+                  open(dump, encoding='utf-8', errors='replace').read())
+    return int(m.group(4)) if m else None
+
+
+def content_edge(dump, frame_height=None):
     """(row, witness) of the bottom of the page's own scrollable viewport.
 
     The dump gives this exactly, per frame, with no bar detection and no density:
@@ -158,6 +186,14 @@ def content_edge(dump):
         best = y2 if best is None else max(best, y2)
     if best is None:
         return None, 'no scrollable node in the dump'
+    # A scrollable that reaches the window's bottom edge has not ended there: the
+    # window ends at the navigation bar and the page continues under it. So the
+    # page's real bottom is the frame's, and the check must look there - reading
+    # the window's edge as the content's is how 28 "clean" verdicts measured rows
+    # 1498-1504 and never 1505-1600, and passed a frame cut at row 1919.
+    win = window_bottom(dump)
+    if frame_height and win and best >= win and frame_height > win:
+        return frame_height, 'scrollable+inset'
     return best, 'scrollable'
 
 
@@ -235,7 +271,7 @@ def node_cut(dump, edge):
 def measure(frame, taskbar_top, density, dump=None):
     if not frame or not os.path.exists(frame):
         return {'code': 2, 'why': 'no frame at %s' % frame}
-    row, why = content_edge(dump)
+    row, why = content_edge(dump, image_height(frame))
     if not row:
         row = modal_edge(dump)
         why = 'dialog' if row else why
