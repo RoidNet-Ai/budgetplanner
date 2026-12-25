@@ -38,7 +38,13 @@ tapw() {  # pattern fx% fy% [wait] -- label tap with retries, fraction fallback
 $(adb shell wm size | sed 's/.*: //' | tr 'x' ' ')
 EOF2
   if [ -n "$coords" ]; then echo "tapw '$pat' at $coords"; adb shell input tap $coords || true
-  else echo "tapw '$pat' missed; tapping $((W*fx/100)),$((H*fy/100))"; adb shell input tap $((W*fx/100)) $((H*fy/100)) || true; fi
+  else
+    echo "tapw '$pat': no node matched - the screen is not the one this step expects"
+    adb exec-out uiautomator dump /dev/tty 2>/dev/null | head -c 2000 || true
+    adb exec-out screencap -p > "/tmp/missed_${pat// /_}.png" || true
+    echo "dumped the screen to /tmp/missed_${pat// /_}.png; stopping rather than tapping a guessed point"
+    exit 1
+  fi
   sleep "$wait"
 }
 
