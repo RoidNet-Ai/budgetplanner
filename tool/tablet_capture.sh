@@ -197,7 +197,7 @@ nav_slice() {  # name
 # Taskbar window is not chrome and is refused whatever its height, because that
 # is the thing that was in the picture.
 window_check() {  # name
-  python3 - "$1" "/tmp/win_$1.txt" <<'PYWIN'
+  python3 - "$1" "/tmp/win_$1.txt" "$OUT/$1.nobars" <<'PYWIN'
 import re, subprocess, sys
 name, dump = sys.argv[1], sys.argv[2]
 try:
@@ -240,6 +240,12 @@ if taskbar is not None:
     print('  content at the bottom of a page is lost. Boot an image without a taskbar or')
     print('  hide it; the frame is not in the set.')
     raise SystemExit(1)
+if bottom == dh and nav_top is None:
+    # The app fills the display: there is no bar and nothing to crop. The composer
+    # already honours a .nobars marker by pasting the capture whole, but nothing
+    # ever wrote one, so an immersive capture would still have had 120 rows taken
+    # off its bottom - the same defect moved from the walk into the composer.
+    open(sys.argv[3], 'w').write('immersive: the app window is the display\n')
 if bottom != expect:
     print('REFUSED %s: the app window ends at row %d and the %s starts at row %d - %d rows'
           % (name, bottom, 'navigation bar' if nav_top is not None else 'display bottom',
