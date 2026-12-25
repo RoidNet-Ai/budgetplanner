@@ -219,7 +219,7 @@ for block in re.split(r'\n\s*Window #', txt):
     if not f:
         continue
     x1, y1, x2, y2 = (int(v) for v in f.groups())
-    if 'budgetplanner' in head:
+    if 'budgetplanner' in head or 'budgetplanner' in block.split('mFrame=')[0]:
         app = (x1, y1, x2, y2)
     elif re.search(r'Taskbar', head):
         taskbar = (x1, y1, x2, y2)
