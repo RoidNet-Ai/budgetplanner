@@ -326,6 +326,13 @@ shot() {
     # attempt waits for the device and lets the screen settle first.
     sleep 2
     adb wait-for-device >/dev/null 2>&1 || true
+    # The invariant, here where the frame is made rather than in whichever check
+    # reads it: the dump is taken immediately BEFORE the screencap that produces
+    # the frame, so a check can never judge a different moment than the picture.
+    # Three separate defects on 25 December came from a dump taken at another
+    # moment - the scrolled Today page, the bar check that passed it, and the
+    # offset loop that re-shot without re-dumping.
+    ui_dump_retry "/tmp/ui-shot-$name.xml" || true
     adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
     if [ -s "$OUT/$name.png" ]; then
       echo "captured $name at $(adb shell wm size | sed 's/.*: //')"
@@ -334,7 +341,6 @@ shot() {
       # correctly, the trim was right, and the frame was of a scrim. Nothing in
       # the log said so. Every capture is checked for a scrim before it is
       # accepted, except the sheet's own screen.
-      ui_dump_retry "/tmp/ui-shot-$name.xml" || true
       if [ -s "/tmp/ui-shot-$name.xml" ] && grep -q 'content-desc="Scrim"' "/tmp/ui-shot-$name.xml"; then
         case "$name" in
           *addexpense)
@@ -420,6 +426,7 @@ shot() {
         fi
         offset_used=$((offset_used + step))
         sleep 2
+        ui_dump_retry "/tmp/ui-shot-$name.xml" || true
         adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
         ui_dump_retry "/tmp/ui-$name.xml" || true
         cp "/tmp/ui-$name.xml" "$OUT/$name.ui.xml" 2>/dev/null || true
@@ -433,6 +440,7 @@ shot() {
             echo "content left the top in $name after ${offset_used} rows; going back"
             scroll_rows "-${offset_used}" || true
             sleep 2
+            ui_dump_retry "/tmp/ui-shot-$name.xml" || true
             adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
             ui_dump_retry "/tmp/ui-$name.xml" || true
             cp "/tmp/ui-$name.xml" "$OUT/$name.ui.xml" 2>/dev/null || true
@@ -442,8 +450,15 @@ shot() {
         fi
       done
       if [ "$trim" = "OVER" ]; then
-        echo "bottom still over the ceiling in $name at offset ${offset_used}; the frame is"
-        echo "kept and the composer will refuse it by name"
+        # A loop whose whole purpose is to satisfy a ceiling, that fails and ships
+        # anyway, reports success on work it did not do. It refuses the frame and
+        # names it, so the count is visible instead of the frame being handed on
+        # for someone else to catch.
+        echo "REFUSED $name: the bottom was still over the trim ceiling at offset"
+        echo "  ${offset_used}, so no offset tried shows this page whole. Not in the set."
+        REFUSED="${REFUSED:-} $name"
+        SHIPPED_ANYWAY="${SHIPPED_ANYWAY:-}"
+        rm -f "$OUT/$name.png" "$OUT/$name.insets"
         OFFSET_CUT="${OFFSET_CUT:-} $name"
       else
         echo "bottom handled in $name at offset ${offset_used} (trim ${trim} rows)"
@@ -1772,6 +1787,14 @@ if [ -n "${REFUSED:-}" ]; then
   echo "REFUSED frames, not in the set:$REFUSED"
   rc=1
 fi
+# Four numbers, because three of them cannot tell a set that is whole from a set
+# that shipped a frame it had already failed. "Shipped anyway" is the count of
+# frames a criterion rejected and the walk kept: it must be zero, and it is printed
+# so that zero means something rather than meaning nobody looked.
+CAPTURED=$(ls "$OUT"/*.png 2>/dev/null | wc -l | tr -d ' ')
+REFUSED_N=$(printf '%s' "${REFUSED:-}" | wc -w | tr -d ' ')
+SHIPPED_N=$(printf '%s' "${SHIPPED_ANYWAY:-}" | wc -w | tr -d ' ')
+echo "frames captured $CAPTURED, refused $REFUSED_N, failed-a-criterion-and-shipped-anyway $SHIPPED_N"
 if [ -n "${OFFSET_CUT:-}" ]; then
   echo "BOTTOM CUT frames, kept for the composer to trim or refuse:$OFFSET_CUT"
 fi
