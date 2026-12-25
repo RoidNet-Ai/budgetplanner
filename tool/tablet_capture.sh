@@ -182,42 +182,72 @@ nav_slice() {  # name
   python3 tool/nav_slice_check.py --dump "/tmp/ui-$1.xml" --frame "$OUT/$1.png" --name "$1"
 }
 
-# The app window must be the whole display. On 2026-12-25 every capture carried
-# the launcher's taskbar at the bottom - the app drawer, Gmail, Chrome, Photos -
-# and the app window ended about 140 rows above the display, so content at the
-# bottom of a page was clipped before the composer saw it. The calc frame lost a
-# line of text that way and nothing else showed it: the composer's 120-row bar
-# crop hides the taskbar, so the frame looks clean and the device drawn in it is
-# 140 rows shorter than the screen it claims to be.
+# The app window must be the whole display, and the only chrome below it may be
+# the navigation bar. On 2026-12-25 every capture carried the launcher's taskbar
+# at the bottom - the app drawer, Gmail, Chrome, Photos - and the app window
+# ended about 140 rows above the display, so the calc page lost its last line
+# before the composer ever saw it and the device drawn in every frame was 140
+# rows shorter than the screen it claims to be.
 #
-# A pixel test cannot answer this - the taskbar looks like a background. The
-# window manager knows: the app's own frame against the display's height. If the
-# window is short, the frame is refused by name and not shot.
+# The first version of this check refused only when the window stopped more than
+# 160 rows short, which let the 140-row taskbar through - a threshold picked to
+# fit the defect instead of measuring it. The window manager already knows the
+# answer, so the test is an identity: the app window's bottom edge must equal the
+# top of the navigation bar, or the display's bottom edge when there is none. A
+# Taskbar window is not chrome and is refused whatever its height, because that
+# is the thing that was in the picture.
 window_check() {  # name
-  local name="$1" disp_h frame_bottom
-  disp_h=$(adb shell wm size 2>/dev/null | sed -n 's/.*size: *[0-9]*x\([0-9]*\).*/\1/p' | head -1)
-  frame_bottom=$(adb shell dumpsys window windows 2>/dev/null \
-    | awk '/$PKG/{f=1} f && /mFrame=/{print; exit}' \
-    | sed -n 's/.*mFrame=\[[0-9-]*,[0-9-]*\]\[[0-9-]*,\([0-9-]*\)\].*/\1/p')
-  if [ -z "$disp_h" ] || [ -z "$frame_bottom" ]; then
-    echo "WINDOW UNMEASURED $name: display height '$disp_h', app window bottom '$frame_bottom'"
-    echo "  the frame is kept but nothing has checked that the app fills the display"
-    return 0
-  fi
-  local short=$((disp_h - frame_bottom))
-  echo "window $name: display $disp_h rows, app window bottom $frame_bottom ($short rows not the app)"
-  # A navigation bar is chrome and the composer crops it; the launcher's taskbar is
-  # not, and it was 140 rows on this runner. Anything beyond 160 rows means the app
-  # is not drawing to the display and the frame is of a smaller device.
-  if [ "$short" -gt 160 ]; then
-    echo "REFUSED $name: the app window stops $short rows above the display, so the"
-    echo "  frame is of a smaller device than the one it claims. Hide the taskbar"
-    echo "  (or boot an image without one) and shoot again. Not in the set."
-    REFUSED="${REFUSED:-} $name"
-    rm -f "$OUT/$name.png" "$OUT/$name.insets"
-    return 1
-  fi
-  return 0
+  python3 - "$1" "/tmp/win_$1.txt" <<'PYWIN'
+import re, subprocess, sys
+name, dump = sys.argv[1], sys.argv[2]
+try:
+    txt = open(dump, errors='replace').read()
+except Exception:
+    txt = ''
+disp = subprocess.run(['adb', 'shell', 'wm', 'size'], capture_output=True, text=True).stdout
+m = re.search(r'size:\s*(\d+)x(\d+)', disp)
+if not m:
+    print('WINDOW UNMEASURED %s: wm size said %r' % (name, disp.strip()))
+    raise SystemExit(0)
+dw, dh = int(m.group(1)), int(m.group(2))
+app = None
+nav_top = None
+taskbar = None
+for block in re.split(r'\n\s*Window #', txt):
+    head = block.split('\n', 1)[0]
+    f = re.search(r'(?:m)?Frame=\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', block)
+    if not f:
+        continue
+    x1, y1, x2, y2 = (int(v) for v in f.groups())
+    if 'budgetplanner' in head:
+        app = (x1, y1, x2, y2)
+    elif re.search(r'Taskbar', head):
+        taskbar = (x1, y1, x2, y2)
+    elif re.search(r'NavigationBar|NavBar', head):
+        nav_top = y1 if nav_top is None else min(nav_top, y1)
+if app is None:
+    print('WINDOW UNMEASURED %s: no window for the app in the dump' % name)
+    raise SystemExit(0)
+bottom = app[3]
+expect = dh if nav_top is None else nav_top
+print('window %s: display %d rows, app window [%d,%d][%d,%d], %s at %d'
+      % (name, dh, app[0], app[1], app[2], app[3],
+         'navigation bar' if nav_top is not None else 'display bottom', expect))
+if taskbar is not None:
+    print('REFUSED %s: a Taskbar window is on screen at [%d,%d][%d,%d] - the launcher is'
+          % (name, taskbar[0], taskbar[1], taskbar[2], taskbar[3]))
+    print('  drawing its taskbar over the app, so the app window is not the device and')
+    print('  content at the bottom of a page is lost. Boot an image without a taskbar or')
+    print('  hide it; the frame is not in the set.')
+    raise SystemExit(1)
+if bottom != expect:
+    print('REFUSED %s: the app window ends at row %d and the %s starts at row %d - %d rows'
+          % (name, bottom, 'navigation bar' if nav_top is not None else 'display bottom',
+             expect, expect - bottom))
+    print('  of the display are neither the app nor chrome, so the frame is of a smaller')
+    print('  device than the one it claims. Not in the set.')
+    raise SystemExit(1)
+PYWIN
 }
 
 bar_slice() {  # name
@@ -336,8 +366,8 @@ shot() {
         echo "immersive (STORE_IMMERSIVE in lib/main.dart) and shoot again."
         exit 1
       fi
-      window_check "$name" || return 1
       record_insets "$name"
+      window_check "$name" || return 1
       bar_slice "$name"; local brc=$?
       if [ "$brc" -eq 1 ]; then
         rm -f "$OUT/$name.png" "$OUT/$name.insets"
