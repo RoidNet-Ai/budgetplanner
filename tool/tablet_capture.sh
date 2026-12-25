@@ -791,6 +791,16 @@ screen_sig() {
 # already documents; it also overshoots, which is the opposite of a nudge.
 scroll_rows() { # rows
   local rows="${1:-140}" w x sig_before sig_after unknown=0
+  # A zero-length swipe is not a scroll. `input swipe x y x y` with the same start
+  # and end is a tap, and a tap at the middle of the screen lands on a card's Add
+  # money button: that is how the English goals frame of 25 December came back as
+  # a picture of the amount sheet, and how the run after it died looking for a
+  # page the tap had replaced. NUDGE_GOALS_EN is 0, so the step is skipped rather
+  # than turned into a tap.
+  if [ "$rows" -le 0 ]; then
+    echo "scroll_rows $rows: no nudge asked for, not swiping (a zero-length swipe is a tap)"
+    return 0
+  fi
   w=$(adb shell wm size | sed -n 's/.*size: *\([0-9]*\)x.*/\1/p' | head -1)
   [ -n "$w" ] || w=1080
   sig_before=$(screen_sig)
