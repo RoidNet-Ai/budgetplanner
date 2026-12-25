@@ -1714,7 +1714,11 @@ for loc in ${LOCALE:-en ar}; do
     M_TODAY='آمن للإنفاق'; M_BUDGET='المتبقي في هذه الفترة'; M_GOALS='أهداف الادخار'
     M_REPORT='تقرير الشهر'; M_EXPENSES='مصاريفك'; M_PAYDAYS='الرواتب القادمة'
     M_DEBTS='ديون بفوائد'; T_SETTINGS='^الإعدادات'; M_SETTINGS='الإعدادات'
-    T_CALC='50/30/20'; M_CALC='50'   # see the English branch: the section label, not the title
+    # The page's own title, not a string the page it opens from also carries:
+    # '50' matches the Today page's '50/30/20 calculator' row, so a tap that never
+    # opened the calculator passed this check and the calc frame was a second copy
+    # of Today (25 December, both languages). The Arabic title is on the page.
+    T_CALC='50/30/20'; M_CALC='تقسيم الدخل الشهري'
   else
     T_TODAY='^Today'; T_BUDGET='^Budget'; T_EXPENSES='^Your expenses'
     T_GOALS='^Savings goals'; T_REPORTS='^Month report'; T_BILLS='^Bills'
@@ -1733,7 +1737,7 @@ for loc in ${LOCALE:-en ar}; do
     # not the page title 'Calculator' - the title is the AppBar of the page it
     # opens, so '^Calculator' could never match the thing that opens it. The
     # numerals are the same in both languages.
-    T_CALC='50/30/20'; M_CALC='50'
+    T_CALC='50/30/20'; M_CALC='Monthly income split'
   fi
   # Each language is its own build (the locale is a dart-define), so the data
   # has to be wiped between them or the first language keeps the seed.
