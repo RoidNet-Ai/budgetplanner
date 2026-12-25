@@ -93,6 +93,32 @@ def device(canvas, screen, cx, top, width):
     return outer_h
 
 
+def _pad_to_device(im):
+    """Give the device back its own screen shape.
+
+    The capture is the screen with its system bars cropped off, and the composer
+    draws whatever shape it is handed. Handed the trimmed picture it drew a
+    tablet 0.88 wide-to-tall and left a third of a 9:16 canvas empty, because a
+    466-row trim does not shorten a tablet - it tells the composer the tablet is
+    a different shape. The device is 2:3 whatever its content does, so the rows
+    below the content are filled with the page background the app itself shows
+    there.
+    """
+    target = im.info.get('capture_height')
+    if not target or target <= im.height:
+        return im
+    rgb = im.convert("RGB")
+    out = Image.new("RGB", (im.width, target))
+    out.paste(rgb, (0, 0))
+    last = rgb.crop((0, im.height - 1, im.width, im.height))
+    colours = last.getcolors(1 << 16)
+    colour = max(colours)[1] if colours else last.getpixel((0, 0))
+    ImageDraw.Draw(out).rectangle([0, im.height, im.width, target], fill=colour)
+    for k, v in im.info.items():
+        out.info[k] = v
+    return out
+
+
 def tablet_frame(lang, number, slug, inch):
     """The cropped capture, then trimmed until its last row is background.
 
@@ -133,10 +159,27 @@ def tablet_frame(lang, number, slug, inch):
         PROBLEMS.append(f"{slug} ({width}/{lang}): no background row within {ceiling} "
                         f"rows of the bottom - the offset is wrong, not the crop")
         return None
+    removed = content_below_cut(im, _dump, trim)
+    if removed:
+        print(f"TRIM DELETES CONTENT {width}/{lang}/{slug}: {trim} rows off the bottom "
+              f"would remove {len(removed)} node(s) entirely, first: {removed[0]!r}. "
+              f"A card removed whole leaves a frame that looks finished, so the trim "
+              f"is refused and the frame is not in the set")
+        PROBLEMS.append(f"{slug} ({width}/{lang}): the trim would remove {removed[0]!r} entirely")
+        return None
     if trim:
         print(f"trim {width}/{lang}/{slug}: {trim} rows off the bottom so the frame "
               f"ends in a gap")
-        im = im.crop((0, 0, im.width, im.height - trim))
+        if inch == 7:
+            # The number is recorded and the guards above still refuse, but the
+            # seven-inch device keeps its own 2:3 shape: cropping the picture to
+            # its content reshaped the tablet rather than shortening it, and the
+            # empty band it produced was read as filler. See _pad_to_device.
+            pass
+        else:
+            im = im.crop((0, 0, im.width, im.height - trim))
+    if inch == 7:
+        im = _pad_to_device(im)
     # The edge question, asked of the app's pixels rather than the composer's
     # canvas. It used to be asked of the composed frame, whose background is a
     # generated pattern - so on 2026-12-24 it flagged all four edges of all seven
@@ -294,7 +337,7 @@ def bottom_verdict(im, dump):
     return ('cut', 0, 'nothing ends at the device edge (row %d) and the content runs past it' % edge)
 
 
-def full_bleed(W, H, screen, idx):
+def full_bleed(W, H, screen, idx, fill_width=False):
     """The device alone on the canvas, with one small margin.
 
     The tablet sets carry no headline band. Two reasons, and both are the same
@@ -306,7 +349,10 @@ def full_bleed(W, H, screen, idx):
     This is a deliberate difference between the two, not an omission.
     """
     im = M.bg(W, H, seed=idx)
-    margin = int(min(W, H) * 0.03)
+    # The seven-inch canvas is 9:16 and its device is 2:3, so the device fills the
+    # width and the residue is the 150 rows a side Play's ratio leaves. A 3 per
+    # cent margin on top of that only widens the band for nothing.
+    margin = 0 if fill_width else int(min(W, H) * 0.03)
     avail_w = W - 2 * margin
     avail_h = H - 2 * margin
     aspect = screen.width / screen.height
@@ -715,18 +761,80 @@ def trim_to_background(im, ceiling_px):
         # 2560-wide row and the sampler stepped over it. The corner is exactly
         # the thing this rule exists to remove, so it is the thing the test must
         # not step past.
-        clean = True
-        # The rail's vertical divider runs the full height at x~194, so no row is
-        # ever wholly background if it is counted. The row test is over the
-        # content area, right of the rail; the rail is 97dp of the width.
-        for x in range(int(w * 0.10), w):
-            r, g, b = px[x, y][:3]
-            if not (abs(r - bg[0]) <= 6 and abs(g - bg[1]) <= 6 and abs(b - bg[2]) <= 6):
-                clean = False
-                break
-        if clean:
+        if row_is_background(px, y, w, bg):
             return k
     return None
+
+
+def row_is_background(px, y, w, bg, tol=6, max_run_frac=0.010):
+    """Whether one row is page background, judged by its widest non-background run.
+
+    The test used to allow not one outlier pixel. On 2026-12-25 that failed the
+    true bottom row of the Arabic goals capture because a scrollbar two pixels
+    wide sat in it, so the search walked up 466 rows to the next row with no
+    outlier at all - and took a whole savings-goal card with it. The frame looked
+    finished, because a list cut between two cards looks exactly like a list that
+    ends there.
+
+    The discriminator is width, not count: the things that sit in an otherwise
+    empty row are thin vertical features - the rail's divider at x~194, a
+    scrollbar, a hairline between two panes - while content is wide. A card's
+    edge crosses hundreds of pixels and its rounded corner tens. One per cent of
+    the width is 12 px at 1280 and 25 px at 2560, which clears every hairline on
+    this app by a factor of five and no corner or edge anywhere.
+
+    A narrow sliver of a card top can still pass, and that is the trim working as
+    intended: a card the device edge cuts through is removed whole. What must not
+    happen is removing a card that was whole, which no row test can see - that is
+    content_below_cut's question.
+    """
+    limit = max(6, int(w * max_run_frac))
+    run = 0
+    # The rail's vertical divider runs the full height at x~194, so no row is
+    # ever wholly background if it is counted. The row test is over the content
+    # area, right of the rail; the rail is 97dp of the width.
+    for x in range(int(w * 0.10), w):
+        r, g, b = px[x, y][:3]
+        if abs(r - bg[0]) <= tol and abs(g - bg[1]) <= tol and abs(b - bg[2]) <= tol:
+            run = 0
+        else:
+            run += 1
+            if run > limit:
+                return False
+    return True
+
+
+def content_below_cut(im, dump, trim):
+    """Nodes that the trim deletes outright: every one of their rows is cut away.
+
+    The row test can only see a sliced card. A card removed whole leaves a frame
+    whose bottom edge is a clean background row, so the frame looks finished and
+    every bottom-edge check passes - which is how sixteen approved ten-inch frames
+    came to be missing the tops of three cards on 2026-12-25. The dump can answer
+    it exactly: a node whose bounds start at or below the cut line was visible in
+    the capture and is not visible in the frame.
+    """
+    if not trim or not dump or not os.path.exists(dump):
+        return []
+    top = im.info.get('crop_top', 0)
+    cut = top + im.height - trim
+    out = []
+    txt = open(dump, encoding='utf-8', errors='replace').read()
+    for m in re.finditer(r'<node[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"[^>]*>', txt):
+        tag = m.group(0)
+        y1, y2 = int(m.group(2)), int(m.group(4))
+        if y2 <= y1:
+            continue
+        if y1 < cut:
+            continue
+        # Content-bearing means the node says something. Every page in this app
+        # has container views that end at the device edge - the taskbar's own
+        # frame - and counting those would refuse every frame in the set.
+        label = re.search(r'(?:text|content-desc)="([^"]{1,40})', tag)
+        if label is None:
+            continue
+        out.append(label.group(1))
+    return out
 
 
 def _tablet_frame_cropped(lang, number, slug, inch):
@@ -869,7 +977,7 @@ def main():
                     os.remove(old)
             os.makedirs(staging, exist_ok=True)
             for i, scr in enumerate(shots, 1):
-                im = full_bleed(size[0], size[1], scr, i)
+                im = full_bleed(size[0], size[1], scr, i, fill_width=(inch == 7))
                 path = f"{staging}/{i:02d}.png"
                 im.save(path, "PNG")
                 print("wrote", path, im.size)
