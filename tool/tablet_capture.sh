@@ -418,7 +418,7 @@ shot() {
       # for reaching an edge they are allowed to reach. So the edge decides, and
       # nothing scrolls to satisfy a number.
       if [ "$trim" != "0" ]; then
-        if python3 tool/edge_slice_check.py --frame "$OUT/$name.png" --name "$name" >/dev/null 2>&1; then
+        if python3 tool/edge_thin.py "$OUT/$name.png"; then
           echo "edge $name: the bottom edge cuts ink and the page cannot be scrolled to"
           echo "  fix it without leaving its top, so the frame is not in the set."
           REFUSED="${REFUSED:-} $name"
