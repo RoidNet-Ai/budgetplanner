@@ -542,6 +542,15 @@ shot() {
   return 1
 }
 
+# The bottom inset band in pixels: the navigation bar is 48dp, and uiautomator's
+# window stops at its top edge while the app paints underneath in immersive mode.
+inset_rows() {
+  local dpi
+  dpi=$(adb shell wm density | sed -n 's/.*density: *\([0-9]*\).*/\1/p' | head -1)
+  [ -n "$dpi" ] || dpi=320
+  echo $((48 * dpi / 160))
+}
+
 # Centre of the first node whose text or content description matches $1.
 find_node() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
@@ -711,7 +720,7 @@ tap_dest() {
 }
 
 tap() {
-  local pat="$1" tries=0 coords="" blind=0
+  local pat="$1" tries=0 coords="" blind=0 inset_tried=0
   while [ "$tries" -lt 4 ] && [ -z "$coords" ]; do
     coords=$(find_node "$pat")
     # A rect of [0,0][0,0] is not a position. The label is in the tree but the
@@ -723,7 +732,20 @@ tap() {
     if [ "$coords" = "0 0" ]; then
       blind=1
       coords=""
-      adb shell input swipe 540 1400 540 700 300 >/dev/null 2>&1 || true
+      # A control inside the bottom inset band has no rect. The band is the
+      # navigation bar's 48dp, which the app paints under in immersive mode and
+      # uiautomator's window excludes - measured at 96 rows on both sets, on all
+      # 29 frames of the 25 December runs, with the top and both sides at zero.
+      # So an empty rect here usually means "under the inset", not "unreachable":
+      # scroll it up by the band once and read again, and only then refuse.
+      if [ "${inset_tried:-0}" = 0 ]; then
+        inset_tried=1
+        inset_px=$(inset_rows)
+        echo "  '$pat' has no rect; it may be under the bottom inset - scrolling $inset_px rows and reading again"
+        adb shell input swipe 540 1500 540 $((1500 - inset_px)) 600 >/dev/null 2>&1 || true
+      else
+        adb shell input swipe 540 1400 540 700 300 >/dev/null 2>&1 || true
+      fi
       sleep 2
     elif [ -z "$coords" ]; then
       # A tile can sit below the fold on the shorter of the two tablets.
