@@ -751,6 +751,7 @@ def trim_to_background(im, ceiling_px):
     bg = page_background(im)
     px = im.load()
     w, h = im.size
+    chrome = chrome_columns(im, bg)
     step = max(1, w // 200)
     for k in range(0, ceiling_px + 1):
         y = h - 1 - k
@@ -761,12 +762,36 @@ def trim_to_background(im, ceiling_px):
         # 2560-wide row and the sampler stepped over it. The corner is exactly
         # the thing this rule exists to remove, so it is the thing the test must
         # not step past.
-        if row_is_background(px, y, w, bg):
+        if row_is_background(px, y, w, bg, chrome=chrome):
             return k
     return None
 
 
-def row_is_background(px, y, w, bg, tol=6, max_run_frac=0.010):
+def chrome_columns(im, bg, tol=6, share=0.8, samples=64):
+    """Columns that are non-background in most rows: the rail's divider, a scrollbar.
+
+    These are not content and must not decide whether a row is empty. They are
+    also not identifiable by width alone - a card's rounded corner starts as a
+    run of two or three pixels, exactly like a scrollbar - but they are
+    identifiable by persistence: chrome runs the height of the page, a corner
+    appears in a handful of rows.
+    """
+    w, h = im.size
+    px = im.load()
+    ys = [min(h - 1, int(h * (i + 0.5) / samples)) for i in range(samples)]
+    cols = set()
+    for x in range(int(w * 0.10), w):
+        n = 0
+        for y in ys:
+            r, g, b = px[x, y][:3]
+            if not (abs(r - bg[0]) <= tol and abs(g - bg[1]) <= tol and abs(b - bg[2]) <= tol):
+                n += 1
+        if n >= share * len(ys):
+            cols.add(x)
+    return cols
+
+
+def row_is_background(px, y, w, bg, tol=6, max_run_frac=0.0, chrome=None):
     """Whether one row is page background, judged by its widest non-background run.
 
     The test used to allow not one outlier pixel. On 2026-12-25 that failed the
@@ -788,12 +813,21 @@ def row_is_background(px, y, w, bg, tol=6, max_run_frac=0.010):
     happen is removing a card that was whole, which no row test can see - that is
     content_below_cut's question.
     """
-    limit = max(6, int(w * max_run_frac))
+    # Zero by default, and measured rather than chosen: this app draws its cards
+    # as shadows whose fill IS the page background, so any tolerance wide enough
+    # to clear a scrollbar also lets a card's interior read as background. At 1%
+    # of the width the ten-inch budget frame went from an 81-row trim to 0 and
+    # shipped a card sliced by the edge, and goals from 150 to 12 with a sliver
+    # of two cards left hanging. Chrome is excluded by persistence instead.
+    limit = max(0, int(w * max_run_frac))
     run = 0
     # The rail's vertical divider runs the full height at x~194, so no row is
     # ever wholly background if it is counted. The row test is over the content
     # area, right of the rail; the rail is 97dp of the width.
     for x in range(int(w * 0.10), w):
+        if chrome and x in chrome:
+            run = 0
+            continue
         r, g, b = px[x, y][:3]
         if abs(r - bg[0]) <= tol and abs(g - bg[1]) <= tol and abs(b - bg[2]) <= tol:
             run = 0
@@ -817,6 +851,9 @@ def content_below_cut(im, dump, trim):
     if not trim or not dump or not os.path.exists(dump):
         return []
     top = im.info.get('crop_top', 0)
+    nav = im.info.get('crop_nav', 0)
+    cap_h = im.info.get('capture_height')
+    edge = (cap_h - nav) if cap_h else None
     cut = top + im.height - trim
     out = []
     txt = open(dump, encoding='utf-8', errors='replace').read()
@@ -826,6 +863,13 @@ def content_below_cut(im, dump, trim):
         if y2 <= y1:
             continue
         if y1 < cut:
+            continue
+        # A node that runs past the device edge was sliced by that edge, and
+        # removing it whole is what the trim is for. A node that ends above the
+        # edge was complete in the capture, so cutting it away deletes content -
+        # which is the case that produced a finished-looking frame with a card
+        # missing on 2026-12-25.
+        if edge is not None and y2 >= edge - 4:
             continue
         # Content-bearing means the node says something. Every page in this app
         # has container views that end at the device edge - the taskbar's own
