@@ -233,6 +233,13 @@ expect = dh if nav_top is None else nav_top
 print('window %s: display %d rows, app window [%d,%d][%d,%d], %s at %d'
       % (name, dh, app[0], app[1], app[2], app[3],
          'navigation bar' if nav_top is not None else 'display bottom', expect))
+if bottom == dh:
+    # The app fills the display: immersive took. A bar window can still be listed -
+    # API 30 keeps the navigation bar's window record at its old frame while the app
+    # covers it - so the presence of a bar is not evidence that it is over the app.
+    print('window %s: display %d rows, app window fills it - immersive took' % (name, dh))
+    open(sys.argv[3], 'w').write('immersive: the app window is the display\n')
+    raise SystemExit(0)
 if taskbar is not None:
     print('REFUSED %s: a Taskbar window is on screen at [%d,%d][%d,%d] - the launcher is'
           % (name, taskbar[0], taskbar[1], taskbar[2], taskbar[3]))
@@ -365,7 +372,13 @@ shot() {
       # with system controls in it fails here, before any sidecar is written:
       # a wrong sidecar is a wrong compose, and a cropped frame loses real app
       # content at 10 inches, which is worse than a missing frame.
-      if ! python3 tool/bar_probe.py "$OUT/$name.png"; then
+      # The window test already proved the app fills the display; on a fullscreen
+      # capture a dark band at the bottom is the app's own content, and bar_probe's
+      # heuristic reads it as a system bar. It runs only when the window is short.
+      # The window test runs first: it is the fact the rest of this depends on.
+      adb shell dumpsys window windows 2>/dev/null | tr -d '\r' > /tmp/win_$name.txt || true
+      window_check "$name" || return 1
+      if [ ! -s "$OUT/$name.nobars" ] && ! python3 tool/bar_probe.py "$OUT/$name.png"; then
         echo "SYSTEM BAR IN $name: the capture carries the taskbar or the"
         echo "navigation buttons, so the app is not immersive and this frame is"
         echo "not a frame. No sidecar written, run stopped. Do not crop it: fix"
@@ -373,7 +386,6 @@ shot() {
         exit 1
       fi
       record_insets "$name"
-      window_check "$name" || return 1
       bar_slice "$name"; local brc=$?
       if [ "$brc" -eq 1 ]; then
         rm -f "$OUT/$name.png" "$OUT/$name.insets"
