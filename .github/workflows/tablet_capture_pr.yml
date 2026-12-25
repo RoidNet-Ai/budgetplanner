@@ -90,8 +90,15 @@ jobs:
         run: |
           set -e
           for loc in en ar; do
+            # STORE_IMMERSIVE is what actually hides the system bars: the app asks
+            # its own window for immersive sticky, and the flag is read at build
+            # time (lib/main.dart gates it to non-release builds, so a shipped app
+            # is unaffected). Without it the emulator's policy_control setting reads
+            # back as written and does nothing, which is why every capture of
+            # 25 December carried the launcher's taskbar and a short window.
             flutter build apk --debug --target-platform android-x64 \
-              --dart-define=CAPTURE_MODE=true --dart-define=CAPTURE_LOCALE=$loc
+              --dart-define=CAPTURE_MODE=true --dart-define=CAPTURE_LOCALE=$loc \
+              --dart-define=STORE_IMMERSIVE=true
             cp build/app/outputs/flutter-apk/app-debug.apk "build/app/outputs/flutter-apk/app-$loc.apk"
           done
           ls -l build/app/outputs/flutter-apk/
