@@ -1145,8 +1145,18 @@ screen() { # name locale size
     # scroll_end did not move this page: the composed frame still shows the
     # page's own subheading and its first card, and the bottom edge landed in
     # the fourth card's progress bar. A nudge that proves it moved, instead.
+    # The nudge is a slow swipe that starts where a card sits, and on the shorter
+    # device that is a tap: it pushes a route rather than opening a sheet, so the
+    # scrim check sees nothing and only the route assertion catches it. If the
+    # marker is gone after the nudge, go back and shoot the page unscrolled.
     goals)    launch; tap_retry "$T_GOALS" && expect_screen "$M_GOALS" goals &&
-              nudge_goals "$loc" && shot "${size}_${loc}_03_goals" ;;
+              nudge_goals "$loc" &&
+              { if ! ui_has "$M_GOALS"; then
+                  echo "goals: the nudge left the page; going back and shooting it unscrolled"
+                  back
+                  expect_screen "$M_GOALS" goals || return 1
+                fi; } &&
+              shot "${size}_${loc}_03_goals" ;;
     report)   launch; tap_retry "$T_REPORTS" && expect_screen "$M_REPORT" report &&
               shot "${size}_${loc}_04_report" ;;
     # Shot at the page's natural top, not scrolled to the end of the list: at the
