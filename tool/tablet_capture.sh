@@ -452,9 +452,22 @@ shot() {
         # gap is refused, not scrolled until something passes.
         h=$(adb shell wm size | sed -n 's/.*size: *[0-9]*x\([0-9]*\).*/\1/p' | head -1)
         [ -n "$h" ] || h=1600
-        nudge=$((h / 40))
+        # Measured, not guessed: the fixed nudge moved the invoices cut from
+        # seven rows deep to twelve and the frame was refused for a scroll that
+        # made it worse. The dump knows where the last card ends, so the edge can
+        # be put in the gap under it.
+        nudge=$(python3 tool/nudge_rows.py --dump "/tmp/ui-shot-$name.xml" --height "$h" 2>/dev/null)
+        if [ -z "$nudge" ]; then
+          nudge=$((h / 40))
+          echo "  no card in the dump to measure against; falling back to $nudge rows"
+        fi
+        cap=$((h / 6))
+        if [ "$nudge" -gt "$cap" ]; then
+          echo "  the measured nudge ($nudge rows) would jump too much of the page; capped at $cap"
+          nudge=$cap
+        fi
         echo "edge $name: $why"
-        echo "  scrolling $nudge rows once to look for a gap under the last line"
+        echo "  scrolling $nudge rows once, measured from the last card's bottom, to look for a gap"
         if scroll_rows "$nudge"; then
           ui_dump_retry "/tmp/ui-shot-$name.xml" || true
           adb exec-out screencap -p > "$OUT/$name.png" 2>/dev/null || true
