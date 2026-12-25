@@ -140,10 +140,12 @@ PeriodFrame frameForHistory(List<PaySchedule> schedules, List<DateTime?> since) 
     frames.add(f);
     final from = since[i];
     if (i == 0) continue;
-    // The new era starts at the first period start it produces on or after the
-    // date it was chosen, and never before the era it follows: switching back
-    // to a shorter cycle can produce a start earlier than the previous
-    // boundary, and taking it would hand two eras the same date.
+    // An era starts at the period start of its own frame that contains the day
+    // it was chosen - which can be up to 27 days before that day, because that
+    // is when the period the person is actually living through began - and never
+    // before the era it follows: switching back to a shorter cycle can produce a
+    // start earlier than the previous boundary, and taking it would hand two
+    // eras the same date.
     var boundary = f.startOf(from ?? DateTime(1970));
     if (boundaries.isNotEmpty) {
       var guard = 0;
@@ -153,6 +155,22 @@ PeriodFrame frameForHistory(List<PaySchedule> schedules, List<DateTime?> since) 
       }
     }
     boundaries.add(boundary);
+  }
+  // The schedule chosen last owns the day it was chosen. Without this the guard
+  // above can push the final boundary past today: two switches on one day,
+  // ending on a cycle whose current period began before the previous boundary,
+  // gave 24 December, 25 December and 21 January, so for four weeks the app was
+  // governed by the second-to-last schedule while showing the last one as
+  // chosen - a person on a four-weekly cycle told they were monthly. When that
+  // would happen the guard yields: every boundary after the last era's own start
+  // collapses onto it, and the eras in between are eras of no length, which is
+  // what a second switch on the same day is.
+  final chosenOn = since.last;
+  if (boundaries.isNotEmpty && chosenOn != null) {
+    final own = frames.last.startOf(chosenOn);
+    for (var j = boundaries.length - 1; j >= 0 && boundaries[j].isAfter(own); j--) {
+      boundaries[j] = own;
+    }
   }
   return SegmentFrame(frames, boundaries);
 }
