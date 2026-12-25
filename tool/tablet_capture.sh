@@ -1809,6 +1809,18 @@ if [ -n "${REFUSED:-}" ]; then
   echo "REFUSED frames, not in the set:$REFUSED"
   rc=1
 fi
+# The summary runs on every exit, including the refusals that stop the run: a run
+# that dies at frame three must still say three captured, one refused, zero shipped
+# anyway. A missing summary reads as a clean run, which is how a harness lies.
+summary() {
+  local captured refused shipped
+  captured=$(ls "$OUT"/*.png 2>/dev/null | wc -l | tr -d ' ')
+  refused=$(printf '%s' "${REFUSED:-}" | wc -w | tr -d ' ')
+  shipped=$(printf '%s' "${SHIPPED_ANYWAY:-}" | wc -w | tr -d ' ')
+  echo "frames captured $captured, refused $refused, failed-a-criterion-and-shipped-anyway $shipped"
+}
+trap summary EXIT
+
 # Four numbers, because three of them cannot tell a set that is whole from a set
 # that shipped a frame it had already failed. "Shipped anyway" is the count of
 # frames a criterion rejected and the walk kept: it must be zero, and it is printed
