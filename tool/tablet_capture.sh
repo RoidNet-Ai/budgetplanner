@@ -323,15 +323,38 @@ bar_slice() {  # name
 # a line of text under it. Candidates are tried in order and the first offset
 # that cuts nothing wins. If none does, the frame is refused by name instead of
 # shot: a frame with a sliced line is worse than a missing frame.
+# One clock for the whole set.
+CAPTURE_DATE="${CAPTURE_DATE:-121512002026.00}"   # 15 December 2026, 12:00
+CAPTURE_TZ="${CAPTURE_TZ:-Europe/Istanbul}"
+
+pin_clock() {
+  adb root >/dev/null 2>&1 || true
+  sleep 2
+  adb wait-for-device >/dev/null 2>&1 || true
+  adb shell setprop persist.sys.timezone "$CAPTURE_TZ" >/dev/null 2>&1 || true
+  adb shell "date $CAPTURE_DATE" >/dev/null 2>&1 || true
+  local now
+  now=$(adb shell date 2>/dev/null | tr -d '\r')
+  echo "clock: now reads '$now' (pinned to $CAPTURE_DATE $CAPTURE_TZ, best effort)"
+}
+
 nudge_clean() {  # name rows...
   local name="$1"; shift
   local prev=0 cand delta
+  # The dump taken before the first scroll: the page's own top, to judge every
+  # later candidate against. On 26 December the loop accepted 392 rows on
+  # seven/en budget because the bottom thinned out there, and 392 rows had
+  # already taken the period header off the top - a clean bottom bought with a
+  # lost headline, which is the trade the composer's rule exists to refuse.
+  local base="/tmp/nudge-top-$name.xml"
+  rm -f "$base" 2>/dev/null || true
   for cand in "$@"; do
     delta=$((cand - prev)); prev=$cand
     if [ "$delta" -ne 0 ]; then scroll_rows "$delta" || true; sleep 1; fi
     adb wait-for-device >/dev/null 2>&1 || true
     adb exec-out screencap -p > /tmp/nudge-probe.png 2>/dev/null || true
     ui_dump_retry /tmp/nudge-probe.xml || true
+    [ -s "$base" ] || cp /tmp/nudge-probe.xml "$base" 2>/dev/null || true
     python3 tool/bar_slice_check.py --dump /tmp/nudge-probe.xml \
       --frame /tmp/nudge-probe.png --name "probe-$name@$cand"; local rc=$?
     if [ "$rc" -eq 0 ]; then
@@ -344,6 +367,12 @@ nudge_clean() {  # name rows...
       local thin trc
       thin=$(python3 tool/edge_thin.py /tmp/nudge-probe.png 2>&1); trc=$?
       if [ "$trc" -eq 0 ]; then
+        if [ "$cand" -ne 0 ] && [ -s "$base" ] && \
+           ! python3 tool/nav_slice_check.py --dump /tmp/nudge-probe.xml \
+               --same-top "$base" --name "$name" >/dev/null 2>&1; then
+          echo "nudge_clean $name: $cand rows clears the bottom but takes the page's top off; next candidate"
+          continue
+        fi
         echo "nudge_clean $name: the bar's edge is in a gap and the bottom thins out at $cand rows"
         return 0
       fi
@@ -1979,6 +2008,13 @@ for loc in ${LOCALE:-en ar}; do
   if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != "1" ]; then
     echo "emulator is gone before the $loc pass"; exit 1
   fi
+  # One date for every job and every language. The Today page's daily figure is
+  # the period's remainder over the days left, so two language jobs captured on
+  # different days show the same app with different numbers - the same class of
+  # untruth as a currency that follows the interface language, and invisible to
+  # every check that looks at one frame. Best effort: an image that will not give
+  # root keeps its own clock, and the line printed says which it was.
+  pin_clock
   # One language per job: the second install is what killed the emulator on the
   # two previous runs, so a job installs its own language once and shoots both
   # widths from it.
