@@ -61,7 +61,51 @@ def _arabic(line):
     return any("\u0600" <= ch <= "\u06ff" for ch in line)
 
 
-def device(canvas, screen, cx, top, width):
+CORNER_CUTS = []   # (label, corner, ink, thick, across) the mask would slice
+
+
+def corner_ink(scr, rad):
+    """What the rounded mask will cut at each of the four corners.
+
+    The mask keeps an arc of radius `rad` and removes the square outside it, so
+    whatever the capture has in that square is lost. The bottom-edge rule cannot
+    see this: on ten-inch today the last row is blank across the middle, so the
+    rule returns "flush" while the device corner slices the rail's own "Budget
+    Planner" label, both languages, 26 December 2026.
+
+    Ink is anything that is not the corner's own dominant colour. A border and a
+    glyph are told apart by shape: a container border crossing the corner is thin
+    (maxRow 1-3) and long in one direction, a glyph fragment is thicker than a
+    hairline in both. Measured across the 29 committed frames: glyph fragments
+    85/10/15 and 13/3/3 (ink, thick, across), the rail's own border 35/3/12, and
+    antialiasing specks 3/3/1.
+    """
+    w, h = scr.size
+    px = scr.load()
+    out = []
+    for name, x0, y0, sx, sy in (("top-left", 0, 0, 1, 1),
+                                 ("top-right", w - 1, 0, -1, 1),
+                                 ("bottom-left", 0, h - 1, 1, -1),
+                                 ("bottom-right", w - 1, h - 1, -1, -1)):
+        box = [(x0 + sx * x, y0 + sy * y)
+               for y in range(rad) for x in range(rad)
+               if (x - rad) ** 2 + (y - rad) ** 2 > rad * rad]
+        if not box:
+            continue
+        ref = Counter(px[p_] for p_ in box).most_common(1)[0][0]
+        ink = [(x, y) for (x, y) in box
+               if max(abs(px[x, y][c] - ref[c]) for c in range(3)) > 8]
+        if not ink:
+            continue
+        rc = Counter(y for _x, y in ink)
+        cc = Counter(x for x, _y in ink)
+        thick, across = max(rc.values()), max(cc.values())
+        if len(ink) >= 12 and thick >= 3 and across <= 2 * thick:
+            out.append((name, len(ink), thick, across))
+    return out
+
+
+def device(canvas, screen, cx, top, width, label=None):
     """Paste a capture, whole, into a bezel of its own aspect.
 
     A tablet has thinner bezels and squarer corners than a phone, and the
@@ -87,9 +131,21 @@ def device(canvas, screen, cx, top, width):
                         radius=rad, fill=(16, 24, 23, 255))
 
     scr = screen.convert("RGB").resize((inner_w, inner_h), Image.LANCZOS)
+    # The screen's own corner is drawn tighter than the bezel's, and it has to
+    # be: at rad - bez (70px on the 2170-wide ten-inch screen) the arc reached
+    # the app's own rail label and sliced it - "Budget Planner" lost its B and
+    # "مخطط الميزانية" its ة on ten-inch today, both languages. 0.55 of the
+    # bezel's radius (50px there, 24px on the seven-inch) clears the label and
+    # still reads as a rounded screen inside a rounded bezel.
+    rad_screen = max(6, int(rad * 0.55))
     mask = Image.new("L", (inner_w, inner_h), 0)
     ImageDraw.Draw(mask).rounded_rectangle(
-        [0, 0, inner_w, inner_h], radius=max(6, rad - bez), fill=255)
+        [0, 0, inner_w, inner_h], radius=rad_screen, fill=255)
+    for corner, n_ink, thick, across in corner_ink(scr, rad_screen):
+        CORNER_CUTS.append((label or "?", corner, n_ink, thick, across))
+        print("CORNER CUT %s at the %s: %d ink pixel(s) inside the square the mask "
+              "removes, %d thick, %d across - a glyph fragment, not a border"
+              % (label or "?", corner, n_ink, thick, across))
     canvas.paste(scr, (cx - width // 2 + bez, top + bez), mask)
     return outer_h
 
@@ -328,7 +384,7 @@ def bottom_verdict(im, dump):
             "%.0f%% of the width" % (len(runs), 100.0 * longest / w))
 
 
-def full_bleed(W, H, screen, idx, fill_width=False):
+def full_bleed(W, H, screen, idx, fill_width=False, label=None):
     """The device alone on the canvas, with one small margin.
 
     The tablet sets carry no headline band. Two reasons, and both are the same
@@ -350,7 +406,7 @@ def full_bleed(W, H, screen, idx, fill_width=False):
     dev_w = int(min(avail_w, avail_h * aspect))
     bez = max(8, int(dev_w * (0.010 if aspect > 0.55 else 0.016)))
     dev_h = int(dev_w / aspect + 2 * bez)
-    device(im, screen, W // 2, max(margin, (H - dev_h) // 2), dev_w)
+    device(im, screen, W // 2, max(margin, (H - dev_h) // 2), dev_w, label=label)
     return im.convert("RGB")
 
 
@@ -1024,7 +1080,8 @@ def main():
                     os.remove(old)
             os.makedirs(staging, exist_ok=True)
             for i, scr in enumerate(shots, 1):
-                im = full_bleed(size[0], size[1], scr, i, fill_width=(inch == 7))
+                im = full_bleed(size[0], size[1], scr, i, fill_width=(inch == 7),
+                                label="%s/%s/%s" % ("seven" if inch == 7 else "ten", lang, slug))
                 path = f"{staging}/{i:02d}.png"
                 im.save(path, "PNG")
                 print("wrote", path, im.size)
