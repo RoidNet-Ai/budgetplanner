@@ -198,6 +198,32 @@ def _pad_to_device(im):
     return out
 
 
+def lane_cuts(root):
+    """Every capture the capture lane itself recorded as cut, by stem.
+
+    The lane and the composer judge the same bottom edge with different
+    instruments, and on 26 December they disagreed: the lane logged
+    "CUT ten_ar_05_invoices: a line straddles the content edge ... shoot this
+    screen at a different offset" and the composer composed that frame anyway.
+    The only reason it was caught is that a person read the log and looked at
+    the picture. So the lane's own verdict is read here, and a capture it called
+    cut is refused by name - two instruments that disagree on one frame is a
+    refusal, not a pass.
+    """
+    import glob as _glob
+    out = {}
+    for path in _glob.glob(os.path.join(root, "**", "run*.log"), recursive=True):
+        try:
+            text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        for line in text.splitlines():
+            m = re.match(r"\s*CUT\s+([A-Za-z0-9_]+):\s*(.*)$", line)
+            if m and m.group(1) not in out:
+                out[m.group(1)] = (m.group(2), os.path.basename(path))
+    return out
+
+
 def tablet_frame(lang, number, slug, inch):
     """The cropped capture, then trimmed until its last row is background.
 
@@ -225,6 +251,15 @@ def tablet_frame(lang, number, slug, inch):
               f"{_modal['buttons']} button(s)); the frame is a photograph of a state the "
               f"app was never meant to be in")
         PROBLEMS.append(f"{slug} ({width}/{lang}): shot with a sheet up")
+        return None
+    _stem = f"{width}_{lang}_{number:02d}_{slug}"
+    _cut = lane_cuts(_root).get(_stem)
+    if _cut:
+        print(f"LANE SAID CUT {width}/{lang}/{slug}: the capture lane recorded "
+              f"\"{_cut[0]}\" in {_cut[1]}. The composer would have kept this frame and "
+              f"the lane refused it; two instruments disagreeing on one frame is a "
+              f"refusal, so the frame is not written")
+        PROBLEMS.append(f"{slug} ({width}/{lang}): the lane recorded the capture as cut")
         return None
     verdict, trim, why = bottom_verdict(im, _dump)
     if verdict == 'cut':
