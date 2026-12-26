@@ -230,6 +230,53 @@ def lane_cuts(root):
     return out
 
 
+def card_bottom(txt, cap_h, w, nav_edge, top=0):
+    """The lowest row at which no card is cut in half, from the dump.
+
+    Musa's rule on the tablet set: no slices and no half cards at any edge. The
+    pixels cannot answer it - a card's own bottom border landing on the frame's
+    edge looks exactly like a border cut through by that edge - so the tree does:
+    a card is a wide, card-height node, and one whose box straddles the bottom
+    row is a half card.
+
+    Asked of the NAV EDGE, never of a row the pixel trim already moved to. An
+    earlier version of this rule ran after the trim and inherited its error: on
+    Arabic ten-inch paydays the trim had landed inside a card, the rule then
+    ended the frame at that card's top, and the frame came back 285 rows short.
+    A structural rule may not inherit a pixel decision it cannot see.
+
+    Returns None when no card straddles the edge (the trim's own answer stands).
+    """
+    try:
+        import xml.etree.ElementTree as ET
+        root = ET.fromstring(txt)
+    except Exception:
+        return None
+    boxes = []
+    for node in root.iter():
+        m = re.match(r'\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', node.get('bounds') or '')
+        if m:
+            boxes.append(tuple(int(m.group(i)) for i in range(1, 5)))
+    if not boxes:
+        return None
+    w = max(b[2] for b in boxes) or w
+    best = None
+    for x1, y1, x2, y2 in boxes:
+        if (x2 - x1) < 0.2 * w:
+            continue
+        if (y2 - y1) < 0.02 * cap_h:
+            continue
+        if (x2 - x1) > 0.3 * w and (y2 - y1) > 0.6 * cap_h:
+            continue                      # the page's own column, not a card in it
+        if y1 <= top + 8 or y1 >= nav_edge:
+            continue
+        if y2 <= nav_edge:
+            continue
+        if best is None or y1 < best:
+            best = y1
+    return best
+
+
 def rail_crosses(txt, cap_h, bottom, top=0):
     """A side rail that runs past the frame's bottom edge.
 
@@ -413,6 +460,32 @@ def tablet_frame(lang, number, slug, inch):
                       f"{_full.height - im.height} rows lower, so the rail is whole")
                 im = _full
                 trim = 0
+    # No half cards at the ten-inch bottom edge, decided from the tree against the
+    # NAV edge - before, and instead of, whatever the pixel trim wanted.
+    if inch != 7 and _dump and os.path.exists(_dump) and im.info.get('capture_height'):
+        _cap_h = im.info['capture_height']
+        _nav_edge = _cap_h - im.info.get('crop_nav', 0)
+        _ct = im.info.get('crop_top', 0)
+        try:
+            _txt = open(_dump, encoding='utf-8', errors='replace').read()
+        except OSError:
+            _txt = None
+        _card_top = card_bottom(_txt, _cap_h, im.width, _nav_edge, top=_ct) if _txt else None
+        if _card_top is not None:
+            _want = _card_top - _ct
+            _have = im.height
+            if _want < 0.4 * (_nav_edge - _ct):
+                print(f"HALF CARD TOO HIGH {width}/{lang}/{slug}: the lowest whole-card edge "
+                      f"is row {_card_top}, less than 40% of the page - the page cannot be "
+                      f"shown whole at this size, so the frame is refused rather than cut")
+                PROBLEMS.append(f"{slug} ({width}/{lang}): no whole-card bottom at this size")
+                return None
+            if _want < _have:
+                print(f"half card {width}/{lang}/{slug}: a card straddles the bottom edge; the "
+                      f"frame ends at its top, row {_card_top}, "
+                      f"{_have - _want} rows above the trim's answer")
+                im = im.crop((0, 0, im.width, _want))
+                trim += _have - _want
     if inch == 7:
         im = _pad_to_device(im)
     # The edge question, asked of the app's pixels rather than the composer's
