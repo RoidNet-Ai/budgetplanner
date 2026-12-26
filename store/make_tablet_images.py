@@ -343,14 +343,6 @@ def tablet_frame(lang, number, slug, inch):
     _stem = f"{width}_{lang}_{number:02d}_{slug}"
     _lane_cut = lane_cuts(_root).get(_stem)
     verdict, trim, why = bottom_verdict(im, _dump)
-    if _lane_cut and verdict == 'trim' and trim:
-        print(f"LANE HANDED IT OVER AS CUT {width}/{lang}/{slug}: the lane logged it in "
-              f"\"BOTTOM CUT frames, kept for the composer to trim or refuse\" "
-              f"({_lane_cut}), and the composer's own answer is to crop {trim} rows off a "
-              f"frame the lane called cut. Two instruments disagreeing is a refusal")
-        PROBLEMS.append(f"{slug} ({width}/{lang}): the lane handed it over as cut and the "
-                        f"composer would have cropped it")
-        return None
     if verdict == 'cut':
         # A composed frame must never end inside the device image. The crop that
         # takes the bottom bar's rows off is what slices a screen whose action
@@ -462,7 +454,7 @@ def tablet_frame(lang, number, slug, inch):
                 trim = 0
     # No half cards at the ten-inch bottom edge, decided from the tree against the
     # NAV edge - before, and instead of, whatever the pixel trim wanted.
-    if inch != 7 and _dump and os.path.exists(_dump) and im.info.get('capture_height'):
+    if _dump and os.path.exists(_dump) and im.info.get('capture_height'):
         _cap_h = im.info['capture_height']
         _nav_edge = _cap_h - im.info.get('crop_nav', 0)
         _ct = im.info.get('crop_top', 0)
@@ -481,11 +473,34 @@ def tablet_frame(lang, number, slug, inch):
                 PROBLEMS.append(f"{slug} ({width}/{lang}): no whole-card bottom at this size")
                 return None
             if _want < _have:
+                _cut_rows = _have - _want
+                if inch == 7 and _cut_rows > 0.08 * _cap_h:
+                    # A seven-inch frame keeps the device's own 2:3 shape, so a crop
+                    # here is padded back with the page's own background. A few
+                    # percent is invisible; more is filler, and filler is what made
+                    # the earlier seven-inch attempt worse than the defect.
+                    print(f"HALF CARD TOO DEEP {width}/{lang}/{slug}: the lowest whole-card "
+                          f"edge is {_cut_rows} rows above the frame's bottom, more than 8% "
+                          f"of the picture, so the frame is refused rather than padded")
+                    PROBLEMS.append(f"{slug} ({width}/{lang}): a half card more than 8% deep")
+                    return None
                 print(f"half card {width}/{lang}/{slug}: a card straddles the bottom edge; the "
                       f"frame ends at its top, row {_card_top}, "
-                      f"{_have - _want} rows above the trim's answer")
+                      f"{_cut_rows} rows above the trim's answer")
                 im = im.crop((0, 0, im.width, _want))
-                trim += _have - _want
+                trim += _cut_rows
+    # The lane's hand-over is judged last: by now the composer may have a
+    # positive reason the frame ends where it does - a control at the edge, a bar,
+    # or a rail that reaches the device's own bottom edge - and in each of those
+    # cases trim is zero and nothing is being cropped.
+    if _lane_cut and verdict == 'trim' and trim:
+        print(f"LANE HANDED IT OVER AS CUT {width}/{lang}/{slug}: the lane logged it in "
+              f"\"BOTTOM CUT frames, kept for the composer to trim or refuse\" "
+              f"({_lane_cut}), and the composer's own answer is to crop {trim} rows off a "
+              f"frame the lane called cut. Two instruments disagreeing is a refusal")
+        PROBLEMS.append(f"{slug} ({width}/{lang}): the lane handed it over as cut and the "
+                        f"composer would have cropped it")
+        return None
     if inch == 7:
         im = _pad_to_device(im)
     # The edge question, asked of the app's pixels rather than the composer's
