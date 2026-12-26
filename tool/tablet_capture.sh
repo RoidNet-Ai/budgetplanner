@@ -373,6 +373,28 @@ nudge_clean() {  # name rows...
           echo "nudge_clean $name: $cand rows clears the bottom but takes the page's top off; next candidate"
           continue
         fi
+        # The probe and the shot are two pictures. On 26 December a candidate
+        # passed here and the frame was cut when it was shot: ten_ar_05_invoices
+        # came back with a line sliced at the bottom edge, and the lane's own
+        # check said so while nudge_clean had already accepted the offset. So a
+        # candidate is confirmed the way shot() takes a picture - settle, dump,
+        # screencap - and must pass the same two checks on the second picture
+        # before it is accepted.
+        sleep 2
+        adb wait-for-device >/dev/null 2>&1 || true
+        adb exec-out screencap -p > /tmp/nudge-confirm.png 2>/dev/null || true
+        ui_dump_retry /tmp/nudge-confirm.xml || true
+        if [ -s /tmp/nudge-confirm.png ] && \
+           ! python3 tool/bar_slice_check.py --dump /tmp/nudge-confirm.xml \
+               --frame /tmp/nudge-confirm.png --name "confirm-$name@$cand" >/dev/null 2>&1; then
+          echo "nudge_clean $name: $cand rows passed the probe and is cut on the second look; next candidate"
+          continue
+        fi
+        if [ -s /tmp/nudge-confirm.png ] && \
+           ! python3 tool/edge_thin.py /tmp/nudge-confirm.png >/dev/null 2>&1; then
+          echo "nudge_clean $name: $cand rows passed the probe and its bottom thins out only on the first look; next candidate"
+          continue
+        fi
         echo "nudge_clean $name: the bar's edge is in a gap and the bottom thins out at $cand rows"
         return 0
       fi
