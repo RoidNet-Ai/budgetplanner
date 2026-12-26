@@ -363,6 +363,34 @@ nudge_clean() {  # name rows...
   return 1
 }
 
+
+# The nudge, and then the end of the list.
+#
+# Every offset lands mid-row on a page whose list runs past the frame, so on
+# 26 December three screens refused every candidate including their own measured
+# pitch: ten/en budget, seven/ar bills, seven/en invoices. Scrolling to the top
+# of the list and hunting for a gap is the wrong end to search from - a list that
+# ENDS has background under its last row, and that is a bottom edge the composer
+# can trim to without cutting anything. So: try the offsets from where the page
+# stands, and if none clears, go to the end of the list and try again there.
+nudge_or_end() {  # name dumpbase
+  local name="$1" base="$2" pitch
+  ui_dump_retry "/tmp/ui-pitch-$base.xml" || true
+  pitch=$(python3 tool/row_pitch.py --dump "/tmp/ui-pitch-$base.xml" || true)
+  # The page's own pitch first, then the fixed list the lane used before it could
+  # measure one: budget has cleared at 140 rows on that list, and dropping it
+  # would trade one refusal for another.
+  if nudge_clean "$name" 0 "${pitch:-0}" "$(( ${pitch:-0} * 2 ))" "$(( ${pitch:-0} * 3 ))" \
+       140 20 40 120 100 60 180; then
+    return 0
+  fi
+  echo "$name: no offset cleared from where the page stands; scrolling to the end of the list"
+  scroll_end
+  ui_dump_retry "/tmp/ui-pitch-$base.xml" || true
+  pitch=$(python3 tool/row_pitch.py --dump "/tmp/ui-pitch-$base.xml" || true)
+  nudge_clean "$name" 0 "${pitch:-0}" "$(( ${pitch:-0} * 2 ))" "$(( ${pitch:-0} * 3 ))"
+}
+
 shot() {
   local name="$1" try=0
   while [ $try -lt 2 ]; do
@@ -1425,10 +1453,7 @@ screen() { # name locale size
               # path that did not exist on every run: it returned nothing, the
               # four candidates became 0 0 0 0, and the fixed fallback list did
               # the work. The pitch measurement has never once run on budget.
-              ui_dump_retry /tmp/ui-pitch-budget.xml || true
-              pitch=$(python3 tool/row_pitch.py --dump /tmp/ui-pitch-budget.xml || true)
-              nudge_clean budget 0 "${pitch:-0}" "$(( ${pitch:-0} * 2 ))" "$(( ${pitch:-0} * 3 ))" \
-                "$NUDGE_BUDGET" 20 40 120 100 60 180 || return 1
+              nudge_or_end budget budget || return 1
               shot "${size}_${loc}_02_budget" ;;
     # The screen is checked before the list is scrolled, not after: the marker
     # for debts is the page heading, which the scroll takes off the top of an
@@ -1462,9 +1487,7 @@ screen() { # name locale size
     # passed, which is a coin flip presented as a check. It now takes its own
     # dump, measures its own pitch and nudges like budget and bills.
     invoices) launch; tap_retry "$T_EXPENSES" && expect_screen "$M_EXPENSES" invoices &&
-              { ui_dump_retry /tmp/ui-pitch-invoices.xml || true;
-                pitch=$(python3 tool/row_pitch.py --dump /tmp/ui-pitch-invoices.xml || true);
-                nudge_clean invoices 0 "${pitch:-0}" "$(( ${pitch:-0} * 2 ))" "$(( ${pitch:-0} * 3 ))"; } &&
+              nudge_or_end invoices invoices &&
               shot "${size}_${loc}_05_invoices" ;;
     # The 50/30/20 calculator is a learning tool with empty space under its
     # inputs at any width; the bills list is the app in use and fills the screen.
@@ -1481,9 +1504,7 @@ screen() { # name locale size
               # Same wrong path as budget, same consequence: /tmp/ui-shot-bills.xml
               # is never written, so bills tried 0 0 0 0 and nothing else. The dump
               # is taken here, from the page as it stands.
-              { ui_dump_retry /tmp/ui-pitch-bills.xml || true;
-                pitch=$(python3 tool/row_pitch.py --dump /tmp/ui-pitch-bills.xml || true);
-                nudge_clean bills 0 "${pitch:-0}" "$(( ${pitch:-0} * 2 ))" "$(( ${pitch:-0} * 3 ))"; } &&
+              nudge_or_end bills bills &&
               shot "${size}_${loc}_06_bills" ;;
     # scroll_end swipes the page to its end, and at the end the top row sits under the
     # app bar: run 51561024154 refused this frame for exactly that - "the app bar cut a
@@ -1798,7 +1819,7 @@ PYW
 # A function that an edit removed is not caught by bash -n and only shows up when
 # a chunk refuses its first screen, which is how all sixteen jobs produced
 # nothing. Check the ones the walk depends on before spending a boot.
-for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end launch \
+for fn in shot find_node tap tap_retry expect_screen ui_has scroll_end launch nudge_or_end \
           screen_sig scroll_rows nudge_goals nudge_clean bar_slice nav_slice ui_dump_retry add_amount \
           set_size set_size_physical slots_for verify_width record_meta \
           hide_system_bars wait_for_app; do
