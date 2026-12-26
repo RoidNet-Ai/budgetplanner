@@ -249,6 +249,15 @@ def lane_cuts(root):
 # card's top border from its bottom one, and the pixels cannot tell content from
 # a shadow without the lane's ink count. Each distinction names which instrument
 # decides it, and no rule below may decide either one on its own.
+#
+# And the third thing, which decides whether a frame exists at all: the SAME page
+# is a different height in each language. English labels wrap to a second line
+# where the Arabic fits on one, so the English budget page at ten inches runs a
+# few rows longer and the next card's border lands inside the viewport, while the
+# Arabic one ends on page background. That is not a screen that cannot be shot at
+# a size - it is a page whose height is language-dependent, and any frame whose
+# bottom edge depends on page height will exist in one language and not the other.
+# Measure it before concluding anything about the size.
 EDGE_INK_ROWS = 6
 
 
