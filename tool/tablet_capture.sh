@@ -534,12 +534,19 @@ shot() {
       fi
       case "$verdict" in
         0) echo "edge $name: $why" ;;
-        1) echo "REFUSED $name: $why"
-           echo "  the bottom edge cuts a line flat and one scroll found no gap."
-           echo "  The frame is not in the set and is named as missing."
-           REFUSED="${REFUSED:-} $name"
-           rm -f "$OUT/$name.png" "$OUT/$name.insets"
-           return 1 ;;
+        1) # Kept, not refused. The composer decides what a good bottom edge is,
+           # and since 26 December its rule is that a frame must never end inside
+           # the device image: when no gap exists above the device's bottom, the
+           # frame ends at the device's own bottom edge, which is where the
+           # picture ends. Screens with a pinned action button - report's Export
+           # CSV, the expense list's Add an expense, debts' Add a debt - have no
+           # gap at any scroll position, so refusing them here is refusing a
+           # screen for being what it is. The cut is reported and the composer
+           # rules on it.
+           echo "edge $name: $why"
+           echo "  kept: the composer ends this frame at the device's own bottom edge"
+           echo "  when it finds no gap above it. Reported here so the trim is not silent."
+           OFFSET_CUT="${OFFSET_CUT:-} $name" ;;
         *) echo "ERROR $name: the bottom edge could not be judged (exit $verdict): $why"
            echo "  A check that cannot run is not a pass: refused as an error, not"
            echo "  as a decision, and named here so it cannot be read as either."
