@@ -201,6 +201,17 @@ def tablet_frame(lang, number, slug, inch):
     ceiling = int(im.height * TRIM_CEILING)
     _root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
     _dump = f"{_root}/{width}_{lang}_{number:02d}_{slug}.ui.xml"
+    # A shot of a sheet or a dialog is not a picture of the screen. Two frames of
+    # run 51956020285 came back that way and both were refused here rather than
+    # shipped: the app was never in the state the frame claims to show.
+    _modal = modal_in_dump(_dump) if os.path.exists(_dump) else None
+    if _modal:
+        print(f"MODAL STATE, compose refused: {width}/{lang}/{slug} was shot with a sheet "
+              f"or dialog up at {_modal['box']} ({_modal['edit_texts']} text field(s), "
+              f"{_modal['buttons']} button(s)); the frame is a photograph of a state the "
+              f"app was never meant to be in")
+        PROBLEMS.append(f"{slug} ({width}/{lang}): shot with a sheet up")
+        return None
     verdict, trim, why = bottom_verdict(im, _dump)
     if verdict == 'cut':
         # A composed frame must never end inside the device image. The crop that
@@ -282,6 +293,17 @@ def tablet_frame(lang, number, slug, inch):
     except Exception as _exc:                                  # noqa: BLE001
         print(f"edge ink {width}/{lang}/{slug}: could not be measured ({_exc})")
     TRIMMED[key] = trim
+    # The window the frame actually shows, in the dump's own coordinates. The
+    # control-bounds check needs it and cannot recover it from the picture: the
+    # frame is a composition, and where the device image starts inside it is a
+    # number only this function knows. One line, so the check reads the window
+    # that was taken rather than one recomputed after the fact.
+    _ct = im.info.get('crop_top', 0)
+    _cn = im.info.get('crop_nav', 0)
+    _ch = im.info.get('capture_height')
+    if _ch:
+        print(f"window {width}/{lang}/{slug}: capture {_ch} rows, top {_ct} "
+              f"nav {_cn} trim {trim} -> shows rows [{_ct},{_ch - _cn - trim})")
     return im
 
 
@@ -319,6 +341,99 @@ def _tablet_frame_raw(lang, number, slug, inch, keep_bottom=False):
     except Exception:                                          # noqa: BLE001
         pass
     return im
+
+
+def _nodes(dump):
+    """Every node's class and box, with its parent, from the dump."""
+    try:
+        import xml.etree.ElementTree as ET
+        root = ET.parse(dump).getroot()
+    except Exception:                                          # noqa: BLE001
+        return []
+    out = []
+
+    def walk(el, parent):
+        box = None
+        m = re.search(r'\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', el.get('bounds', '') or '')
+        if m:
+            box = tuple(map(int, m.groups()))
+        out.append({'cls': (el.get('class') or '').split('.')[-1], 'box': box,
+                    'parent': parent, 'el': el})
+        for ch in el:
+            walk(ch, len(out) - 1)
+    walk(root, None)
+    return out
+
+
+def modal_in_dump(dump):
+    """Is a sheet or dialog up in this dump?
+
+    Two frames of run 51956020285 were photographs of a state the app was never
+    meant to be in: the Change this expense sheet with its numeric keyboard, and
+    the same sheet over the budget page. Both were caused by a six-row nudge that
+    Android read as a tap, and both would have shipped if nobody had looked. A
+    sheet is a container inset from both screen edges that holds a text field and
+    at least two buttons; the app's own pages never look like that.
+    """
+    nodes = _nodes(dump)
+    if not nodes:
+        return None
+    boxes = [n['box'] for n in nodes if n['box']]
+    if not boxes:
+        return None
+    w = max(b[2] for b in boxes)
+    for i, n in enumerate(nodes):
+        b = n['box']
+        if not b:
+            continue
+        x1, y1, x2, y2 = b
+        if x1 < 0.02 * w or x2 > 0.98 * w:
+            continue                     # the page itself is edge to edge
+        if (y2 - y1) > 0.85 * max(bb[3] for bb in boxes):
+            continue
+        kids = [k for k in nodes if k['box'] and k is not n
+                and k['box'][0] >= x1 and k['box'][2] <= x2
+                and k['box'][1] >= y1 and k['box'][3] <= y2]
+        edits = [k for k in kids if k['cls'] == 'EditText']
+        buttons = [k for k in kids if k['cls'] in ('Button', 'MaterialButton', 'ImageButton')]
+        if edits and len(buttons) >= 2:
+            return {'box': list(b), 'edit_texts': len(edits), 'buttons': len(buttons)}
+    return None
+
+
+def fixed_bottom_bar(txt, w, h, edge):
+    """A bar the page keeps at its bottom, whose own bottom is the content edge.
+
+    report's Export CSV is the case: the trim looked for a background row, found
+    one exactly at the bar's top, and cut the bar off the ten-inch frame while the
+    seven-inch frame kept it. The same screen showed its action at one size and
+    not the other.
+
+    A card that happens to end at the edge is not a bar, and the first version of
+    this rule took bills' last card for one and stopped trimming a frame that was
+    already right. The difference is in the tree, not the picture: a fixed bar
+    sits BELOW the scrollable, and a card is inside it.
+    """
+    scroll_bottom = 0
+    for m in re.finditer(r'<node[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"[^>]*>', txt):
+        if 'scrollable="true"' in m.group(0):
+            scroll_bottom = max(scroll_bottom, int(m.group(4)))
+    if not scroll_bottom:
+        return None
+    for m in re.finditer(r'<node[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"[^>]*>', txt):
+        x1, y1, x2, y2 = (int(m.group(i)) for i in range(1, 5))
+        if (x2 - x1) < 0.8 * w:
+            continue
+        if abs(y2 - edge) > 8:
+            continue
+        if not (0.04 * h <= (y2 - y1) <= 0.2 * h):
+            continue
+        if y1 < 0.4 * h:
+            continue
+        if scroll_bottom > y1 + 8:
+            continue                     # the content runs past it: a card, not a bar
+        return (x1, y1, x2, y2)
+    return None
 
 
 def bottom_verdict(im, dump):
@@ -364,6 +479,25 @@ def bottom_verdict(im, dump):
             stop = max(0, min(starts) - top)
         if cap_h:
             edge = cap_h - nav
+    # A bar the page keeps at its bottom is part of the frame. The trim looks for
+    # a background row and the row above a fixed bar is background by definition,
+    # so the rule as written cut the bar off: ten/en report lost its Export CSV
+    # while the seven-inch frame kept it. Asked before the trim, not after.
+    if dump and os.path.exists(dump) and cap_h:
+        try:
+            _txt = open(dump, encoding='utf-8', errors='replace').read()
+            _bxs = [tuple(map(int, m.groups())) for m in re.finditer(
+                r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', _txt)]
+            if _bxs:
+                _bw = max(b[2] for b in _bxs)
+                _bar = fixed_bottom_bar(_txt, _bw, cap_h, cap_h - nav)
+                if _bar:
+                    return ('flush', 0,
+                            'a fixed bottom bar at rows %d..%d sits on the content edge: '
+                            'the frame keeps it and ends at the device edge'
+                            % (_bar[1], _bar[3]))
+        except OSError:
+            pass
     # One implementation of "where is the background row": the same function the
     # canvas trim uses. A hand-rolled copy of it here found a background row five
     # rows up on the Today page where the real rule finds it at twenty-seven,
@@ -901,8 +1035,27 @@ def app_bar_top_from_dump(dump):
         return None
     w = max(b[2] for b in boxes)
     h = max(b[3] for b in boxes)
+    # A bar does not have to start at row 0. It starts under the status bar, and
+    # on the ten-inch captures that status bar is 80 to 112 rows tall. Requiring
+    # a bar at row 8 or above found nothing on those captures, so the clamp was
+    # blind exactly where it was needed: ten/en budget was cropped 80 rows off a
+    # capture whose bar starts at row 0 and came back with no app bar at all.
+    # The status bar is the wide, short node pinned to row 0; the app bar is the
+    # next wide, short node below it.
+    status = [b for b in boxes
+              if b[1] <= 8 and (b[2] - b[0]) >= 0.5 * w and 0 < b[3] <= 0.12 * h]
+    status_bottom = max((b[3] for b in status), default=0)
+    # The original rule first, so nothing that already worked moves: a bar whose
+    # top is the capture's top edge. Only when that finds nothing does the rule
+    # below look under a status bar, which is the case it was blind to.
+    first = [b for b in boxes
+             if b[1] <= 8 and (b[2] - b[0]) >= 0.5 * w and b[3] < 0.3 * h]
+    if first:
+        return min(b[1] for b in first)
     cand = [b for b in boxes
-            if b[1] <= 8 and (b[2] - b[0]) >= 0.5 * w and b[3] < 0.3 * h]
+            if b[1] >= status_bottom and b[1] <= 0.12 * h
+            and (b[2] - b[0]) >= 0.5 * w
+            and 0.03 * h <= (b[3] - b[1]) <= 0.15 * h]
     return min((b[1] for b in cand), default=None)
 
 

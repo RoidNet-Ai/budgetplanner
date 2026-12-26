@@ -1140,6 +1140,16 @@ scroll_rows() { # rows
     echo "scroll_rows $rows: no nudge asked for, not swiping (a zero-length swipe is a tap)"
     return 0
   fi
+  # A swipe shorter than a finger's slop is a tap, and a tap on a list row opens
+  # an edit sheet. Run 51956020285 asked for six rows on invoices; Android read it
+  # as a tap, the Change this expense sheet came up with its keyboard, and the
+  # shot was taken of that. The scroll-back was then refused for the same reason
+  # and the page stayed where the tap had left it. So the minimum is explicit and
+  # a nudge under it fails loudly instead of being taken.
+  if [ "$rows" -lt "${MIN_SWIPE_ROWS:-40}" ]; then
+    echo "scroll_rows $rows: REFUSED - a swipe under ${MIN_SWIPE_ROWS:-40} rows is a tap, and a tap on a row opens a sheet; asking for a real scroll instead"
+    return 1
+  fi
   w=$(adb shell wm size | sed -n 's/.*size: *\([0-9]*\)x.*/\1/p' | head -1)
   [ -n "$w" ] || w=1080
   sig_before=$(screen_sig)
