@@ -83,10 +83,11 @@ void main() {
     final store = await Store.open();
     // Billing.start is what reads the seeded entitlement into Billing.isPro, and
     // it is only ever called from main(), which this test does not run - so the
-    // seed above was written and never read. Same call, same read, no poking a
-    // notifier: with no store account in a test the SDK call fails and is caught,
-    // leaving the cached entitlement in place.
-    await Billing.start(store);
+    // seed above was written and never read and every frame drew the free state.
+    // This line stands in for Billing.start, which the test never runs: calling
+    // the real one here hangs, because its store SDK call has no platform channel
+    // in a widget test and never returns (the run timed out at ten minutes).
+    Billing.isPro.value = store.cachedPro;
     await store.setCategories([
       const Category(
         id: 'home',
