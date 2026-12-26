@@ -366,7 +366,22 @@ nudge_clean() {  # name rows...
   # and, when no gap exists, it ends at the device's own bottom edge. So the page
   # goes back to the top and is shot as it stands.
   echo "no gap for $name at any offset ($*); shooting it where it stands and letting the composer end the frame at the device's own bottom edge"
-  if [ "$prev" -ne 0 ]; then scroll_rows "-$prev" || true; sleep 1; fi
+  # Back to the TRUE top, not merely by the last offset: the offset loop leaves
+  # the page wherever the last candidate put it, and on ten/en budget that was
+  # enough for the app bar to cut the page's first line - a different refusal
+  # from the bottom edge this function is about. Four swipes down is the same
+  # shape as scroll_end, in the other direction.
+  local w
+  w=$(adb shell wm size | sed -n 's/.*size: *\([0-9]*\)x.*/\1/p' | head -1)
+  [ -n "$w" ] || w=1080
+  local i=0
+  while [ $i -lt 4 ]; do
+    adb shell input swipe $((w / 4)) 700 $((w / 4)) 1500 250 >/dev/null 2>&1 || true
+    adb shell input swipe $((w * 3 / 4)) 700 $((w * 3 / 4)) 1500 250 >/dev/null 2>&1 || true
+    sleep 1
+    i=$((i + 1))
+  done
+  sleep 1
   return 0
 }
 
