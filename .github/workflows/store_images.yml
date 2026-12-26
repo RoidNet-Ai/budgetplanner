@@ -48,12 +48,9 @@ jobs:
       - run: pip install --quiet pillow
       - name: Design store images from the real frames
         run: python3 store/make_store_images.py
-      # The Play tablet sets (7-inch and 10-inch, en + ar). store/make_tablet_images.py composes them
-      # from the same captures as the phone set and nothing ran it, so store/frames/tablet held frames
-      # from 19 December while the app was fixed on the 22nd - and the Arabic tablet frame still drew
-      # riyals three weeks later. A tree that ships must be written by the lane that ships it.
-      - name: Design the Play tablet sets from the same captures
-        run: python3 store/make_tablet_images.py
+      # The tablet sets are composed by the tablet lane's own workflow
+      # (tablet_capture_pr.yml) from emulator captures; this lane never shoots
+      # build/tablet-shots, so composing here could only ever fail or lie.
       - name: Commit frames and designed images
         run: |
           git config user.name "github-actions[bot]"
