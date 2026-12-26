@@ -150,6 +150,9 @@ class S {
     'delete_debt': 'Delete this debt',
     'bills_intro': 'A bill comes back every period until you delete it. Marking it paid only covers this period.',
     'bills_left': 'Still to pay',
+    'bills_total': 'Total this period',
+    'bills_paid_sum': 'Paid',
+    'bills_next_due': 'Next due',
     'bill_due_on': 'due {date}',
     'bill_name': 'What is it?',
     'bill_day': 'Day of the month it is due',
@@ -312,6 +315,10 @@ class S {
     'plan_lifetime_welcome': 'Lifetime · welcome price',
     'currency_label': 'Currency',
     'lesson_goal': 'Your goal',
+    // Two counters, two words. The bar under the app bar is where you are in
+    // the lesson's pages; the label above the body is which of the lesson's
+    // four steps this page is. Calling both "Step" left a reader with no way
+    // to tell "2 of 9" from "1 of 4".
     'lesson_step': 'Step {step} of {total}',
     'lesson_page': 'Page {page} of {total}',
     'lesson_example': 'A real example',
@@ -586,6 +593,9 @@ class S {
     'bills_intro':
         'الفاتورة تعود كل فترة حتى تحذفها. تعليمها مدفوعة يخص هذه الفترة فقط.',
     'bills_left': 'المتبقي للدفع',
+    'bills_total': 'الإجمالي لهذه الفترة',
+    'bills_paid_sum': 'المدفوع',
+    'bills_next_due': 'الاستحقاق التالي',
     'bill_due_on': 'تستحق {date}',
     'bill_name': 'ما هي؟',
     'bill_day': 'يوم الاستحقاق في الشهر',
@@ -759,7 +769,7 @@ class S {
     'lesson_pro_tag': 'برو',
     'expenses_title': 'مصاريفك',
     'expenses_intro':
-        'اضغط مصروفًا لتغييره. الحذف يسأل أولًا. بياناتك حرة للتعديل دائمًا.',
+        'اضغط مصروفًا لتغييره. الحذف يسأل أولًا. بياناتك لك، تعدّلها وقتما تشاء.',
     'expenses_empty': 'لا مصاريف بعد. أضف أول مصروف.',
     'expenses_search': 'ابحث بالمجموعة أو المبلغ',
     'expenses_all': 'كل المجموعات',
@@ -780,7 +790,7 @@ class S {
     'category_delete': 'احذف هذه المجموعة؟ مصاريفها تنتقل إلى مجموعة أخرى.',
     'category_last': 'أبقِ مجموعة واحدة على الأقل.',
     'income_title': 'راتبك',
-    'income_body': 'الراتب الذي تتوقعه، يُستخدم لتوقع المال. حر للتغيير.',
+    'income_body': 'الراتب الذي تتوقعه، يُستخدم لتوقع المال. تعدّله وقتما تشاء.',
     'income_edit': 'غيّر راتبك',
     'income_saved': 'حُفظ الراتب.',
     'reset_title': 'ابدأ من جديد',

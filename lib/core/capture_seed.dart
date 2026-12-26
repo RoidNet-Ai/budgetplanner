@@ -37,6 +37,12 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
   // One currency for every capture, whatever the interface language: the same
   // figures in two languages must not read as two different currencies.
   await prefs.setString('currency', AppConfig.defaultCurrency);
+  // Pro, because a store frame may not offer a tier or draw its boundary:
+  // store frames show the product at full value; the paywall is not the product.
+  // Without this every frame carried a Pro chip on the forecast row, the goals
+  // page told the reader Pro opens more goals, and the lesson list marked eight
+  // of twelve rows. A subscriber's app is a real state.
+  await prefs.setBool('is_premium', true);
 
   const planned = <String, int>{
     'home': 120000,
@@ -81,6 +87,26 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
     e('c18', 'saving', 15000, 12),
     e('c19', 'saving', 15000, 1),
     e('c20', 'food', 3250, 0),
+    e('c21', 'food', 8900, 20),
+    e('c22', 'food', 11400, 18),
+    e('c23', 'food', 6200, 16),
+    e('c24', 'food', 14950, 14),
+    e('c25', 'transport', 3400, 19),
+    e('c26', 'transport', 4600, 15),
+    e('c27', 'transport', 3900, 6),
+    e('c28', 'home', 7200, 21),
+    e('c29', 'home', 5400, 17),
+    e('c30', 'health', 9100, 20),
+    e('c31', 'health', 3300, 11),
+    e('c32', 'school', 6800, 19),
+    e('c33', 'school', 2400, 9),
+    e('c34', 'debt', 9000, 20),
+    e('c35', 'saving', 7500, 19),
+    e('c36', 'food', 7800, 4),
+    e('c37', 'food', 4300, 3),
+    e('c38', 'transport', 2900, 2),
+    e('c39', 'home', 6100, 5),
+    e('c40', 'health', 5200, 4),
   ];
   await prefs.setString('entries', jsonEncode([for (final x in entries) x.toJson()]));
 
@@ -104,14 +130,86 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
       cents: 21500,
       dayOfMonth: now.add(const Duration(days: 11)).day,
     ),
+    Bill(
+      id: 'internet',
+      nameEn: 'Internet',
+      nameAr: 'الإنترنت',
+      categoryId: 'home',
+      cents: 18900,
+      dayOfMonth: now.add(const Duration(days: 2)).day,
+    ),
+    Bill(
+      id: 'electricity',
+      nameEn: 'Electricity',
+      nameAr: 'الكهرباء',
+      categoryId: 'home',
+      cents: 26400,
+      dayOfMonth: now.add(const Duration(days: 16)).day,
+    ),
+    Bill(
+      id: 'gym',
+      nameEn: 'Gym',
+      nameAr: 'النادي',
+      categoryId: 'health',
+      cents: 12000,
+      dayOfMonth: now.add(const Duration(days: 21)).day,
+    ),
   ];
   await prefs.setString('bills', jsonEncode([for (final b in bills) b.toJson()]));
+  // Four goals, not one: the goals page measured 37% of a ten-inch frame and
+  // 47% of a seven-inch one, which is the empty space a reviewer names. A month
+  // in, a person has more than one thing saved for.
   final goals = [
     SavingsGoal(
       id: 'trip',
       name: captureLocale == 'ar' ? 'رحلة العائلة' : 'Family trip',
       targetCents: 300000,
       savedCents: 185000,
+    ),
+    SavingsGoal(
+      id: 'car',
+      name: captureLocale == 'ar' ? 'صيانة السيارة' : 'Car service',
+      targetCents: 120000,
+      savedCents: 74000,
+    ),
+    SavingsGoal(
+      id: 'school',
+      name: captureLocale == 'ar' ? 'رسوم المدرسة' : 'School fees',
+      targetCents: 450000,
+      savedCents: 210000,
+    ),
+    SavingsGoal(
+      id: 'emergency',
+      name: captureLocale == 'ar' ? 'طوارئ' : 'Emergency fund',
+      targetCents: 600000,
+      savedCents: 128000,
+    ),
+    // Four goals took the page from 37% to 55% of a ten-inch frame; the page is
+    // a list of goal cards, so more goals is the honest way to fill it. Six is
+    // still ordinary for someone a month in.
+    SavingsGoal(
+      id: 'laptop',
+      name: captureLocale == 'ar' ? 'حاسوب جديد' : 'New laptop',
+      targetCents: 220000,
+      savedCents: 96000,
+    ),
+    SavingsGoal(
+      id: 'eid',
+      name: captureLocale == 'ar' ? 'العيد' : 'Eid',
+      targetCents: 80000,
+      savedCents: 52000,
+    ),
+    SavingsGoal(
+      id: 'bike',
+      name: captureLocale == 'ar' ? 'دراجة' : 'Bike',
+      targetCents: 90000,
+      savedCents: 31000,
+    ),
+    SavingsGoal(
+      id: 'gift',
+      name: captureLocale == 'ar' ? 'هدية' : 'Gift fund',
+      targetCents: 60000,
+      savedCents: 44000,
     ),
   ];
   await prefs.setString('goals', jsonEncode([for (final g in goals) g.toJson()]));

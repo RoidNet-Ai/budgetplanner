@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:budgetplanner/core/config/app_config.dart';
+import 'package:budgetplanner/core/billing.dart';
 import 'package:budgetplanner/core/daily_budget.dart';
 import 'package:budgetplanner/core/debt.dart';
 import 'package:budgetplanner/core/period.dart';
@@ -74,8 +75,19 @@ void main() {
       '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
     ]);
 
-    SharedPreferences.setMockInitialValues({'locale': locale, 'payday': 25});
+    // Pro, because a store frame may not offer a tier or draw its boundary:
+    // store frames show the product at full value; the paywall is not the product.
+    // Without this every frame carried the Pro chip on the forecast row and the
+    // locked-lesson row, and the set has been shot in the free state since it began.
+    SharedPreferences.setMockInitialValues({'locale': locale, 'payday': 25, 'is_premium': true});
     final store = await Store.open();
+    // Billing.start is what reads the seeded entitlement into Billing.isPro, and
+    // it is only ever called from main(), which this test does not run - so the
+    // seed above was written and never read and every frame drew the free state.
+    // This line stands in for Billing.start, which the test never runs: calling
+    // the real one here hangs, because its store SDK call has no platform channel
+    // in a widget test and never returns (the run timed out at ten minutes).
+    Billing.isPro.value = store.cachedPro;
     await store.setCategories([
       const Category(
         id: 'home',

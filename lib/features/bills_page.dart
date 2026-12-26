@@ -160,6 +160,17 @@ class _BillsPageState extends State<BillsPage> {
     final left = dueBills
         .where((d) => !isPaid(d.bill))
         .fold<int>(0, (sum, d) => sum + d.bill.cents);
+    // The right pane carried one number and a button, and at ten inches that is
+    // half a page of nothing. The three figures below are the ones a person
+    // asks for when they open this page: what the period costs in total, how
+    // much of it is already paid, and when the next one falls due. All three
+    // are already computed for the list on the left.
+    final total = dueBills.fold<int>(0, (sum, d) => sum + d.bill.cents);
+    final paid = total - left;
+    final unpaid = dueBills.where((d) => !isPaid(d.bill)).toList();
+    final nextDue = unpaid.isEmpty
+        ? null
+        : unpaid.map((d) => d.due).reduce((a, b) => a.isBefore(b) ? a : b);
     return Scaffold(
       appBar: AppBar(title: Text(s.t('bills_title'))),
       body: SafeArea(
@@ -316,6 +327,47 @@ class _BillsPageState extends State<BillsPage> {
                     s.money(left),
                     style: theme.textTheme.headlineSmall,
                   ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(s.t('bills_total'),
+                      style: theme.textTheme.bodyMedium),
+                ),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(s.money(total),
+                      style: theme.textTheme.titleMedium),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(s.t('bills_paid_sum'),
+                      style: theme.textTheme.bodyMedium),
+                ),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(s.money(paid),
+                      style: theme.textTheme.titleMedium),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(s.t('bills_next_due'),
+                      style: theme.textTheme.bodyMedium),
+                ),
+                Text(
+                  nextDue == null ? '-' : dateLabel(s, nextDue),
+                  style: theme.textTheme.titleMedium,
                 ),
               ],
             ),

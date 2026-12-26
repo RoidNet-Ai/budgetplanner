@@ -1,4 +1,4 @@
 # Feature graphics the store uploads.
 # path<TAB>sha256<TAB>painted lesson count (0 = no count claim).
-fastlane/metadata/android/ar/images/featureGraphic.png	7cbf4d07fc02030d5eaa7458487c607c1fbd666b8e4082fa228caccc1be35bf8	0
-fastlane/metadata/android/en-US/images/featureGraphic.png	837af2984d1cee6578b2558d17dc71a2f8d5ffa2d248e0dfe61f27e1bc3c1632	0
+fastlane/metadata/android/ar/images/featureGraphic.png	fad7e2ae9ceb4708f97e5a4493239e4193ed1b7c4aad9ab919d8aa01186f51e2	0
+fastlane/metadata/android/en-US/images/featureGraphic.png	d6952b1d3494ff87abc249023e71455ee98830cb1a9421ec2328b98bdc8f5bde	0

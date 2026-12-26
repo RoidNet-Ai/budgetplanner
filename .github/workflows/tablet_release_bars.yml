@@ -1,0 +1,71 @@
+name: Release build still shows the system bars
+
+# The capture build hides the system bars so the store frames show the app and
+# nothing else. The failure mode of that change is a SHIPPED app with no status
+# bar, which nobody notices until a store review - so it gets its own proof
+# rather than a code reading.
+#
+# This builds a release APK with the same --dart-define the capture lane passes,
+# runs it on the same emulator profile, and requires the opposite answer from the
+# capture guard: the navigation buttons must be ON SCREEN. If this job fails, the
+# kReleaseMode gate in lib/main.dart is not doing its job and nothing ships.
+#
+# Dispatch only. Nothing here uploads to a store.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/tablet_release_bars.yml
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get
+      - name: Build a RELEASE APK with the capture flag on
+        run: |
+          flutter build apk --release --target-platform android-x64 \
+            --dart-define=STORE_IMMERSIVE=true
+          ls -l build/app/outputs/flutter-apk/
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Launch the release build and require the bars to be there
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-boot-timeout: 600
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: |
+            mkdir -p build/release-proof
+            adb install -r -t build/app/outputs/flutter-apk/app-release.apk
+            adb shell monkey -p com.roidnet.budgetplanner -c android.intent.category.LAUNCHER 1
+            sleep 12
+            adb exec-out screencap -p > build/release-proof/release.png
+            ls -l build/release-proof/
+            bash tool/release_bars_check.sh build/release-proof/release.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-bars-proof
+          path: build/release-proof/
+          if-no-files-found: warn

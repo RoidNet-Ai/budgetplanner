@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' hide Store;
 
-import 'config/iap_config.dart';
 import 'ads/ad_config.dart';
+import 'config/iap_config.dart';
 import 'store.dart';
 
 /// Pro entitlement state, fail-closed.

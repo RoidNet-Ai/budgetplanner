@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,8 +16,27 @@ import 'features/home_page.dart';
 import 'features/onboarding_page.dart';
 import 'features/paywall_page.dart';
 
+/// Capture builds only: hide the system bars so the store frames show the app
+/// and nothing else.
+///
+/// Two gates, on purpose. The flag is off unless the build passes
+/// --dart-define=STORE_IMMERSIVE=true, and the call is inside a kReleaseMode
+/// check as well, so a release build behaves like this code is not here even if
+/// the flag is set: a shipped app that hides the status bar is a defect nobody
+/// notices until a review.
+///
+/// Why the app and not the emulator: `settings put global policy_control
+/// immersive.full=*` still reads back exactly as written on Android 13+, and it
+/// no longer drives the bars. The capture lane set it, confirmed it, relaunched
+/// the app, and every frame still carried the taskbar and the navigation
+/// buttons. Immersive is a request the app makes of its own window.
+const bool _storeImmersive = bool.fromEnvironment('STORE_IMMERSIVE');
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (_storeImmersive && !kReleaseMode) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  }
   // Capture builds only: an ordinary month, so no frame opens on zeros.
   await seedCaptureHistory(await SharedPreferences.getInstance());
   final store = await Store.open();

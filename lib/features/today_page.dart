@@ -92,6 +92,21 @@ class _TodayPageState extends State<TodayPage> {
     if (mounted) setState(() {});
   }
 
+  /// The eight most recent expenses, newest first: the row a user expects on
+  /// the home page, and at tablet width the thing that keeps the two panes from
+  /// ending at wildly different heights.
+  List<Entry> get _recentEntries {
+    final all = [...store.entries]..sort((a, b) => b.date.compareTo(a.date));
+    return all.take(8).toList();
+  }
+
+  String _categoryName(String id) {
+    for (final c in store.categories) {
+      if (c.id == id) return c.name(s.code);
+    }
+    return id;
+  }
+
   int? get _nextLockedLesson {
     if (Billing.isPro.value) return null;
     for (var i = 1; i <= lessonCount; i++) {
@@ -215,6 +230,42 @@ class _TodayPageState extends State<TodayPage> {
             ),
           ),
         ],
+        // Tablet width only. The two panes are independent lists and each ends
+        // where its content ends, so at 800dp the left pane stopped after one
+        // bill card while the right ran on - half the home screen blank, which
+        // is what a tablet user sees too. The recent list is the row that page
+        // is missing, built from the same tile the expenses page uses: no new
+        // card type, no new section.
+        if (isTwoPaneWidth(context)) ...[
+          const SizedBox(height: 24),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              s.t('expenses_title'),
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final e in _recentEntries)
+            Card(
+              child: ListTile(
+                key: ValueKey('today-recent-${e.id}'),
+                title: Text(
+                  _categoryName(e.categoryId),
+                  style: theme.textTheme.titleMedium,
+                ),
+                subtitle: Text(dateLabel(s, e.date)),
+                trailing: Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    s.money(e.cents),
+                    style: theme.textTheme.titleLarge,
+                  ),
+                ),
+                onTap: () => _open(ExpensesPage(store: store, s: s)),
+              ),
+            ),
+        ],
       ],
       right: [
         const SizedBox(height: 20),
@@ -319,7 +370,10 @@ class _TodayPageState extends State<TodayPage> {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (pro)
+            // A Pro reader gets no badge on a feature they already have: it is
+            // the tier boundary drawn on their own screen, and a store frame may
+            // not draw it either.
+            if (pro && !Billing.isPro.value)
               Chip(
                 label: Text(s.t('pro_tag')),
                 visualDensity: VisualDensity.compact,
