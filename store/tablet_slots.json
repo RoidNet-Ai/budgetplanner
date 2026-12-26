@@ -1,5 +1,5 @@
 {
-  "note": "The tablet set's eight slots. One list, two readers: tool/tablet_capture.sh shoots exactly these slugs and store/make_tablet_images.py places exactly these. A screen cannot be in one and not the other, which is how the last run shot paydays and debts (no slot) and never shot addexpense or lesson3 (both slots). number is the capture's own number, as it appears in the filename; overrides replace the slot at one width.",
+  "note": "The tablet set's eight slots. One list, two readers: tool/tablet_capture.sh shoots exactly these slugs and store/make_tablet_images.py places exactly these. Eight is Play's cap per device type per locale, so the set is the listing rather than a folder of candidates. Chosen 26 December: today, budget, expenses, goals, reports, bills, paydays, debts. Calculator and settings are out - the calculator is the most generic screen in the app and settings sells the subscription rather than showing it. Paydays is in because it is the screen the payday fix was about.",
   "slots": [
     {
       "number": 1,
@@ -10,6 +10,14 @@
       "slug": "budget"
     },
     {
+      "number": 5,
+      "slug": "invoices"
+    },
+    {
+      "number": 3,
+      "slug": "goals"
+    },
+    {
       "number": 4,
       "slug": "report"
     },
@@ -18,26 +26,12 @@
       "slug": "bills"
     },
     {
-      "number": 5,
-      "slug": "invoices"
+      "number": 7,
+      "slug": "paydays"
     },
     {
-      "number": 5,
-      "slug": "calc",
-      "overrides": {
-        "ten": {
-          "number": 11,
-          "slug": "addexpense"
-        }
-      }
-    },
-    {
-      "number": 3,
-      "slug": "goals"
-    },
-    {
-      "number": 14,
-      "slug": "lesson3"
+      "number": 8,
+      "slug": "debts"
     }
   ]
 }
