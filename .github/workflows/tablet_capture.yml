@@ -113,10 +113,26 @@ jobs:
           api-level: 34
           target: default
           arch: x86_64
-          profile: pixel_6
+          # The panel IS the claim, because the script no longer overrides the
+          # size: since 24 December it refuses a panel outside the set's band
+          # (600-719dp for seven, 720+ for ten) and drives the app at whatever
+          # width the device really has. This step booted pixel_6 - a 411dp phone
+          # panel - for all four jobs, so from that day until 26 December the
+          # lane refused every frame at the width gate in four minutes and looked
+          # like a lane that ran. The gate was right and the profile was right;
+          # together they could not pass.
+          #
+          # Nexus 10 is 2560x1600 at 300dpi: 1365dp across, the ten-inch band, and
+          # the landscape panel the ten-inch set has always been shot on. The
+          # seven-inch set takes the same profile with the panel and density
+          # pinned to 1280x1920 at 320dpi = 640dp, which is the recipe the PR 58
+          # lane proved: a real 600-719dp panel rather than the Nexus 7 profile's
+          # 601dp at 213dpi, which the app reads at its own density and draws as a
+          # phone.
+          profile: Nexus 10
           disable-animations: true
           emulator-boot-timeout: 600
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect ${{ matrix.size == 'seven' && '-skin 1280x1920 -prop qemu.sf.lcd_density=320' || '' }}
           # The pipeline's exit status is tee's, not the capture script's, so a run
           # that stopped at the first capture - "INSETS NOT MEASURED" - reported
           # success and uploaded one frame as though it were a set. bash -o pipefail
