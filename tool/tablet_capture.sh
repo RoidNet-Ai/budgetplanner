@@ -74,6 +74,7 @@ NUDGE_GOALS_AR=${NUDGE_GOALS_AR:-0}    # goals page, Arabic
 # scrolling to the end, one row later. So the page is shot where it opens; the guard
 # refuses it if the bottom is cut, which is the honest way to find the right number.
 NUDGE_PAYDAYS=${NUDGE_PAYDAYS:-0}      # paydays page, both languages
+NUDGE_DEBTS=${NUDGE_DEBTS:-40}          # debts page: one nudge, asserted before the shot
 
 # A capture that comes back empty is not a frame: the last shot of the English
 # job landed as a 0-byte file on three runs in a row. One retry, then a loud
@@ -1437,8 +1438,15 @@ screen() { # name locale size
     paydays)  launch; tap_retry "$T_PAYDAYS" && expect_screen "$M_PAYDAYS" paydays &&
               { scroll_rows "${NUDGE_PAYDAYS:-140}" || echo "paydays: nothing moved, shooting the page as it is"; } &&
               shot "${size}_${loc}_07_paydays" ;;
+    # scroll_end put the first row under the app bar and the frame was refused for
+    # it on 26 December, in three of the four sets - the same failure the paydays
+    # note above describes. The debts page is short (it ends after two cards), so
+    # there is nothing at the end worth scrolling to: nudge_clean probes a few
+    # offsets and asserts the bar's bottom edge sits in a gap BEFORE the frame is
+    # taken, rather than taking it and refusing it afterwards.
     debts)    launch; tap_retry "$T_DEBTS" && expect_screen "$M_DEBTS" debts &&
-              scroll_end && shot "${size}_${loc}_08_debts" ;;
+              nudge_clean debts 0 "${NUDGE_DEBTS:-40}" 80 120 20 || return 1 &&
+              shot "${size}_${loc}_08_debts" ;;
     # The ninth screen exists so a set can be eight frames when one screen will
     # not come back: a different real screen in the slot, captioned for what it
     # is, rather than seven frames and a paragraph of explanation.
