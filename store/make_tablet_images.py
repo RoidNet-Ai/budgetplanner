@@ -307,7 +307,12 @@ def _tablet_frame_raw(lang, number, slug, inch, keep_bottom=False):
         # itself, so the path travels with the picture.
         im.info['capture_path'] = cap
         if bars:
-            im.info['crop_top'], im.info['crop_nav'] = bars
+            # The crop that was ACTUALLY taken, not the one the band walk wanted:
+            # the app-bar clamp may have reduced it, and the trim rule is judged
+            # against the picture that exists.
+            _nav = bars[1]
+            im.info['crop_top'] = max(0, full.height - im.height - _nav)
+            im.info['crop_nav'] = _nav
         else:
             im.info['crop_top'] = full.height - im.height - nav_bar_height(full)
             im.info['crop_nav'] = nav_bar_height(full)
@@ -873,6 +878,34 @@ def content_below_cut(im, dump, trim):
     return out
 
 
+def app_bar_top_from_dump(dump):
+    """Where the app's own bar starts, from the app's hierarchy.
+
+    The crop may not go below this row. bars_from_image infers chrome from ink
+    density, and on the seven-inch captures it read the app bar's title as the
+    status bar's clock and the rail's first label as the app bar's title, so its
+    midpoint landed at 101 and the crop took the app bar off every seven-inch
+    frame - with the period header and the label over the budget value. A system
+    bar sits above the app's window; the app bar is the app. Asking the dump
+    where the bar starts is a measurement, not a better guess.
+    """
+    if not dump or not os.path.exists(dump):
+        return None
+    try:
+        txt = open(dump, encoding='utf-8', errors='replace').read()
+    except OSError:
+        return None
+    boxes = [tuple(map(int, m.groups())) for m in
+             re.finditer(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', txt)]
+    if not boxes:
+        return None
+    w = max(b[2] for b in boxes)
+    h = max(b[3] for b in boxes)
+    cand = [b for b in boxes
+            if b[1] <= 8 and (b[2] - b[0]) >= 0.5 * w and b[3] < 0.3 * h]
+    return min((b[1] for b in cand), default=None)
+
+
 def _tablet_frame_cropped(lang, number, slug, inch, keep_bottom=False):
     """The capture, shot at that tablet's own width, with the system bars off."""
     width = "seven" if inch == 7 else "ten"
@@ -923,6 +956,16 @@ def _tablet_frame_cropped(lang, number, slug, inch, keep_bottom=False):
     # the frame came back with the fourth card's progress bar cut in half.
     measured = measured_insets(path, im)
     black = black_top(im)
+    # The crop may not go below the app bar's own top, whichever branch decides
+    # it. Measured here once so every return below is clamped by the same rule.
+    _bar_top = app_bar_top_from_dump(path[:-4] + ".ui.xml")
+
+    def _clamp(top):
+        if _bar_top is not None and top > _bar_top:
+            print(f"crop {os.path.basename(path)}: {top} rows off the top would cut the app "
+                  f"bar, which starts at row {_bar_top}; cropping to the bar's top instead")
+            return _bar_top
+        return top
     # A zero is a claim of absence, and absence is the one claim that needs a second
     # witness. Seven frames from run 51561024154 shipped .insets reading
     # "immersive=1 bars=0x0" while the status bar and the tablet taskbar were plainly
@@ -933,10 +976,16 @@ def _tablet_frame_cropped(lang, number, slug, inch, keep_bottom=False):
         guess = bars_from_image(im)
         if guess is not None and (guess[0] > 0 or guess[1] > 0):
             top = max(guess[0], black)
+            bar_top = app_bar_top_from_dump(path[:-4] + ".ui.xml")
+            if bar_top is not None and top > bar_top:
+                print(f"crop {os.path.basename(path)}: the band walk wanted {top} rows off "
+                      f"the top, but the app bar starts at row {bar_top}; cropping to the "
+                      f"bar's top instead, because the app bar is the app and not chrome")
+                top = bar_top
             print(f"insets {os.path.basename(path)}: the sidecar says no bars, the pixels "
                   f"show top {guess[0]} bottom {guess[1]} - the pixels win and the sidecar "
                   f"is wrong")
-            return _cut(im, top, guess[1], keep_bottom)
+            return _cut(im, _clamp(top), guess[1], keep_bottom)
     if measured is not None:
         top, nav = measured
         if 0 <= top < im.height // 8 and 0 <= nav < im.height // 8:
@@ -945,7 +994,7 @@ def _tablet_frame_cropped(lang, number, slug, inch, keep_bottom=False):
                       f"status-bar space above the app, dropped")
             top = max(top, black)
             print(f"insets {os.path.basename(path)}: top {top} bottom {nav}")
-            return _cut(im, top, nav, keep_bottom)
+            return _cut(im, _clamp(top), nav, keep_bottom)
         # A bar reported at more than an eighth of the screen is a parse that
         # went wrong, not a bar: crop that and the frame loses app content the
         # same way the heuristic did.
@@ -955,11 +1004,11 @@ def _tablet_frame_cropped(lang, number, slug, inch, keep_bottom=False):
     if insets is not None:
         print(f"bars {os.path.basename(path)}: top {insets[0]} bottom {insets[1]}")
         top = max(insets[0], black)
-        return _cut(im, top, insets[1], keep_bottom)
+        return _cut(im, _clamp(top), insets[1], keep_bottom)
     nav = nav_bar_height(im)
     top = max(top_crop(im, width), black)
     print(f"guessed {os.path.basename(path)}: top {top} bottom {nav}")
-    return _cut(im, top, nav, keep_bottom)
+    return _cut(im, _clamp(top), nav, keep_bottom)
 
 
 def _cut(im, top, bottom, keep_bottom=False):
