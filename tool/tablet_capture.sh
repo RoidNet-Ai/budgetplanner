@@ -359,8 +359,15 @@ nudge_clean() {  # name rows...
       return 0
     fi
   done
-  echo "REFUSED $name: every offset tried ($*) left a line cut by the app bar or the frame's bottom edge."
-  return 1
+  # No offset cleared. That is a fact about the screen, not a fault in the
+  # frame: report, the expense list and debts pin an action button to the bottom
+  # of the window, so no scroll position has a gap above it. Since 26 December
+  # the composer's rule is that a frame must never end inside the device image
+  # and, when no gap exists, it ends at the device's own bottom edge. So the page
+  # goes back to the top and is shot as it stands.
+  echo "no gap for $name at any offset ($*); shooting it where it stands and letting the composer end the frame at the device's own bottom edge"
+  if [ "$prev" -ne 0 ]; then scroll_rows "-$prev" || true; sleep 1; fi
+  return 0
 }
 
 
@@ -1511,7 +1518,13 @@ screen() { # name locale size
               # Same wrong path as budget, same consequence: /tmp/ui-shot-bills.xml
               # is never written, so bills tried 0 0 0 0 and nothing else. The dump
               # is taken here, from the page as it stands.
-              nudge_or_end bills bills &&
+              # Shot where it stands: the nudge that found a gap at 144 rows
+              # scrolled the intro line off the top, and that line is the only
+              # marker the Arabic page has (its title truncates at 720dp), so the
+              # route check refused the frame at shot time. The composer ends the
+              # bottom at the device's own edge when there is no gap, which is
+              # what this page has.
+              true &&
               shot "${size}_${loc}_06_bills" ;;
     # scroll_end swipes the page to its end, and at the end the top row sits under the
     # app bar: run 51561024154 refused this frame for exactly that - "the app bar cut a
