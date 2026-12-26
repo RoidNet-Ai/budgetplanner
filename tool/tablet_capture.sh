@@ -335,8 +335,20 @@ nudge_clean() {  # name rows...
     python3 tool/bar_slice_check.py --dump /tmp/nudge-probe.xml \
       --frame /tmp/nudge-probe.png --name "probe-$name@$cand"; local rc=$?
     if [ "$rc" -eq 0 ]; then
-      echo "nudge_clean $name: the app bar's bottom edge is in a gap at $cand rows"
-      return 0
+      # The probe and the judge have to measure the same edge. This used to
+      # return success on the app bar's edge alone, and the shipping check then
+      # refused the same frame on its bottom edge - the probe passed at 0 rows on
+      # ten-inch budget while edge_thin cut it, so the frame was shot, composed
+      # and refused with the probe's success still in the log. Success now means
+      # the check that refuses would keep this frame.
+      local thin trc
+      thin=$(python3 tool/edge_thin.py /tmp/nudge-probe.png 2>&1); trc=$?
+      if [ "$trc" -eq 0 ]; then
+        echo "nudge_clean $name: the bar's edge is in a gap and the bottom thins out at $cand rows"
+        return 0
+      fi
+      echo "nudge_clean $name: the bar's edge is in a gap at $cand rows but the bottom edge is $([ "$trc" -eq 1 ] && echo cut || echo unjudged), so the page moves on: $thin"
+      continue
     fi
     if [ "$rc" -eq 2 ]; then
       # Not measured is not a cut, and refusing the frame because the check
@@ -347,7 +359,7 @@ nudge_clean() {  # name rows...
       return 0
     fi
   done
-  echo "REFUSED $name: every offset tried ($*) left a line cut by the app bar."
+  echo "REFUSED $name: every offset tried ($*) left a line cut by the app bar or the frame's bottom edge."
   return 1
 }
 
