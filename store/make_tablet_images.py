@@ -230,6 +230,34 @@ def lane_cuts(root):
     return out
 
 
+def lane_clean(root):
+    """Captures the lane measured as clean at the bottom edge, by stem.
+
+    The lane's edge check answers a question the composer's card rule cannot:
+    whether the cut at the boundary goes through a card's text or through its
+    own padding. "bottom <stem>: clean (no ink in the 6 rows above the content
+    edge)" means nothing readable is clipped there - a card continues past the
+    edge, which reads as "there is more below" and is what a scrolled page looks
+    like, not a half card.
+
+    Musa, 26 December: no slices and no half cards. Main, the same evening: a card
+    continuing past the bottom edge is not the same defect as a card sliced
+    mid-row. This is the lane's measurement of which one it is.
+    """
+    import glob as _glob
+    out = set()
+    for path in _glob.glob(os.path.join(root, "**", "run*.log"), recursive=True):
+        try:
+            text = open(path, encoding="utf-8", errors="replace").read()
+        except OSError:
+            continue
+        for line in text.splitlines():
+            m = re.match(r"\s*bottom\s+(\S+?):\s*clean", line)
+            if m:
+                out.add(m.group(1))
+    return out
+
+
 def card_bottom(txt, cap_h, w, nav_edge, top=0):
     """The lowest row at which no card is cut in half, from the dump.
 
@@ -462,7 +490,9 @@ def tablet_frame(lang, number, slug, inch):
             _txt = open(_dump, encoding='utf-8', errors='replace').read()
         except OSError:
             _txt = None
-        _card_top = card_bottom(_txt, _cap_h, im.width, _nav_edge, top=_ct) if _txt else None
+        _clean = _stem in lane_clean(_root)
+        _card_top = None if _clean else (
+            card_bottom(_txt, _cap_h, im.width, _nav_edge, top=_ct) if _txt else None)
         if _card_top is not None:
             _want = _card_top - _ct
             _have = im.height

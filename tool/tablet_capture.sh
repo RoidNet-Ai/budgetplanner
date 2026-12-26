@@ -1646,14 +1646,33 @@ screen() { # name locale size
               # route check refused the frame at shot time. The composer ends the
               # bottom at the device's own edge when there is no gap, which is
               # what this page has.
-              true &&
+              # The search runs now, with the marker re-checked after it: the
+              # nudge that once scrolled the intro off the top is a reason to
+              # check the route after the scroll, not a reason never to scroll.
+              # Main, 26 December: a cap or a decision not to try is not the same
+              # as a page that cannot be shot.
+              nudge_or_end bills bills &&
+              { if ! ui_has "$M_BILLS_BODY"; then
+                  echo "bills: the nudge left the page; going back and shooting it unscrolled"
+                  back
+                  { expect_screen "$T_BILLS_MARK" 06_bills soft ||
+                    expect_screen "$M_BILLS_BODY" 06_bills; } || return 1
+                fi; } &&
               shot "${size}_${loc}_06_bills" ;;
     # scroll_end swipes the page to its end, and at the end the top row sits under the
     # app bar: run 51561024154 refused this frame for exactly that - "the app bar cut a
     # line of text ... fix the scroll before this screen, not the frame". One card pitch
     # instead, the same shape as the budget nudge, so the first row stays below the bar.
     paydays)  launch; tap_retry "$T_PAYDAYS" && expect_screen "$M_PAYDAYS" paydays &&
-              { scroll_rows "${NUDGE_PAYDAYS:-140}" || echo "paydays: nothing moved, shooting the page as it is"; } &&
+              # One fixed scroll was not a search. It probes its own pitch and
+              # its own multiples now, and keeps the page it lands on only if the
+              # marker survives.
+              nudge_or_end paydays paydays &&
+              { if ! ui_has "$M_PAYDAYS"; then
+                  echo "paydays: the nudge left the page; going back and shooting it unscrolled"
+                  back
+                  expect_screen "$M_PAYDAYS" paydays || return 1
+                fi; } &&
               shot "${size}_${loc}_07_paydays" ;;
     # scroll_end put the first row under the app bar and the frame was refused for
     # it on 26 December, in three of the four sets - the same failure the paydays
