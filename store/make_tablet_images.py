@@ -230,6 +230,28 @@ def lane_cuts(root):
     return out
 
 
+# Two distinctions at the bottom edge, and they are the same question one level
+# apart. Both were settled by main on 26 December, and both live here so a later
+# change does not have to rediscover them.
+#
+#   1. What the edge cuts THROUGH. Text, a control, an icon or a card's own border
+#      is content: a person reads it, so clipping it is a refusal. A shadow of a
+#      few pixels at the boundary is not content and is not a refusal. That is
+#      what the lane's CUT line is classified by, in lane_cuts().
+#   2. Where a card's CONTENT ends. A card whose content finishes above the edge
+#      and whose own padding continues past it reads as "there is more below" and
+#      is what a scrolled page looks like - it is in the set. A card whose content
+#      the edge cuts is a half card and is refused. That is what lane_clean()
+#      answers, with the lane's own measurement: "no ink in the 6 rows above the
+#      content edge" means the cut goes through padding.
+#
+# Both are measurements of the picture, not of the tree: the tree cannot tell a
+# card's top border from its bottom one, and the pixels cannot tell content from
+# a shadow without the lane's ink count. Each distinction names which instrument
+# decides it, and no rule below may decide either one on its own.
+EDGE_INK_ROWS = 6
+
+
 def lane_clean(root):
     """Captures the lane measured as clean at the bottom edge, by stem.
 
