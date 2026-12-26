@@ -65,9 +65,15 @@ class ReportsPage extends StatelessWidget {
         child: TwoPane(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           left: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
+            // The card keeps its own height. A pane with a single child hands that
+            // child the whole pane height, so the summary card stretched to the
+            // bottom of a tablet and read as half a page of nothing (Musa, 26
+            // December). Aligned to the top it ends where its content ends.
+            Align(
+              alignment: Alignment.topLeft,
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -107,6 +113,7 @@ class ReportsPage extends StatelessWidget {
                       ),
                     ],
                   ],
+                ),
                 ),
               ),
             ),
