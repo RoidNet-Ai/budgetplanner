@@ -180,8 +180,17 @@ def main(argv):
     # glyph test above cannot see it when the buttons are thin or the bar is
     # drawn without them (the ten-inch expense frame carried a 1440x126 black
     # band with 18px glyphs, under the size floor, and read as clean).
+    # The band has to reach the frame's bottom edge, because that is where the
+    # navigation bar is: it is the bottom of the window, so nothing of the app
+    # can be below it. Without that test the rule also matched the app's own
+    # full-width button - ten-inch report's "Export CSV" is 2496x116, dark, and
+    # ends 76 rows above the bottom - and refused a frame whose immersive was
+    # never lost, stopping both ten-inch sets at their fourth screen on
+    # 26 December. A wide dark control inside the page is content; a wide dark
+    # band that ends at the edge is the system.
     dark = [b for b in blobs(w, h, px, channels, band, light=False)
             if b[0] <= w * 0.02 and b[2] >= w * 0.98
+            and b[3] >= h - 2
             and h * 0.02 <= (b[3] - b[1] + 1) <= h * 0.12]
     if dark:
         b = max(dark, key=lambda b: b[4])
