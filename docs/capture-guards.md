@@ -46,3 +46,17 @@ The last one is the difference between a guard and a silence. Every guard in thi
 lane now names the frame it refused and why, and the job goes red if its chunk is
 short. A guard that quietly drops a frame is worse than no guard, because the set
 still looks complete.
+
+## The viewer downscales, so "I looked at it" is a claim with a size
+
+A 1080x1920 capture opens in the file viewer at 804x1429, and a 1600x2560 one
+opens smaller still. The viewer fits the picture to the screen; it does not show
+it at 1:1. Everything that matters at the bottom edge of these frames - a glyph
+cut through its middle, an Arabic-Indic digit where a Latin one belongs, a
+one-pixel band under a card - lives in the rows the downscale averages away.
+
+So: a frame inspected through the viewer has been inspected at 804x1429, not at
+1080x1920. Say it that way when reporting, and when a defect turns on a few
+pixels, crop that region out of the file and look at the crop at 1:1 before
+calling the frame clean or torn. The crop is the instrument; the full frame is
+the overview.

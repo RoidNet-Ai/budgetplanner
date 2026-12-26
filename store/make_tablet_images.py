@@ -521,9 +521,11 @@ def tablet_frame(lang, number, slug, inch):
             _txt = open(_dump, encoding='utf-8', errors='replace').read()
         except OSError:
             _txt = None
-        _clean = _stem in lane_clean(_root)
-        _card_top = None if _clean else (
-            card_bottom(_txt, _cap_h, im.width, _nav_edge, top=_ct) if _txt else None)
+        # The lane's "clean" verdict does not switch this off. It was allowed to
+        # once, and a seven-inch frame the lane called clean shipped with the last
+        # card's third line cut through the glyphs: the lane measures ink at the
+        # edge, and a card border is ink, so a torn card reads to it as a clean end.
+        _card_top = card_bottom(_txt, _cap_h, im.width, _nav_edge, top=_ct) if _txt else None
         if _card_top is not None:
             _want = _card_top - _ct
             _have = im.height
@@ -534,17 +536,12 @@ def tablet_frame(lang, number, slug, inch):
                 PROBLEMS.append(f"{slug} ({width}/{lang}): no whole-card bottom at this size")
                 return None
             if _want < _have:
+                # No percentage allowance. A card whose text is cut is a torn card
+                # whatever fraction of it is showing - the pixels cannot tell "ends
+                # here" from "cut here", so the only clean answer is to end the frame
+                # at the card's top. The 8% cap that used to sit here let a frame
+                # through with half-height glyphs at the bottom edge.
                 _cut_rows = _have - _want
-                if inch == 7 and _cut_rows > 0.08 * _cap_h:
-                    # A seven-inch frame keeps the device's own 2:3 shape, so a crop
-                    # here is padded back with the page's own background. A few
-                    # percent is invisible; more is filler, and filler is what made
-                    # the earlier seven-inch attempt worse than the defect.
-                    print(f"HALF CARD TOO DEEP {width}/{lang}/{slug}: the lowest whole-card "
-                          f"edge is {_cut_rows} rows above the frame's bottom, more than 8% "
-                          f"of the picture, so the frame is refused rather than padded")
-                    PROBLEMS.append(f"{slug} ({width}/{lang}): a half card more than 8% deep")
-                    return None
                 print(f"half card {width}/{lang}/{slug}: a card straddles the bottom edge; the "
                       f"frame ends at its top, row {_card_top}, "
                       f"{_cut_rows} rows above the trim's answer")
