@@ -731,6 +731,7 @@ def record_fill(inch, lang, path, im):
 # capture used to be skipped with a printed line and the run went green over a
 # set that was short.
 PROBLEMS = []
+SLOT_SLUG = {}   # slot number -> slug, for naming a frame in a log line
 EDGE_INK = []
 
 
@@ -1043,6 +1044,7 @@ def main():
             shots = []
             seen = []
             for pos, (number, slug) in enumerate(SLOTS):
+                SLOT_SLUG[number] = slug
                 if pos in SLOT_OVERRIDE.get(inch, {}):
                     number, slug = SLOT_OVERRIDE[inch][pos]
                 cap = tablet_frame(lang, number, slug, inch)
@@ -1055,7 +1057,14 @@ def main():
                           f"frame skipped rather than shipped twice")
                     continue
                 seen.append((slug, h))
-                shots.append(cap)
+                # The slot number travels with the frame. Numbering by position
+                # among the shots that happened to succeed meant a single failed
+                # capture renumbered every frame after it: ten/en without budget
+                # composed invoices as 02, goals as 03, report as 04 - the store
+                # order became a function of which captures worked, and nothing
+                # in the output said so. A set with a gap keeps its numbering and
+                # leaves the hole.
+                shots.append((number, cap))
                 SHIPPED.add(("seven" if inch == 7 else "ten", lang, slug))
             dst = f"{ROOT}/fastlane/metadata/android/{locale}/images/{folder}"
             os.makedirs(dst, exist_ok=True)
@@ -1071,6 +1080,8 @@ def main():
             # whatever the sets hold. The refusal below is the only guard on set
             # size here.
             existing = sorted(glob.glob(os.path.join(dst, "*.png")))
+            numbers = sorted(n for n, _c in shots)
+            gaps = [n for n in range(1, 9) if n not in numbers]
             if len(shots) < len(existing) and os.environ.get("ALLOW_SHRINK") != "1":
                 raise SystemExit(
                     f"REFUSED: {len(shots)} frames composed for {dst}, "
@@ -1086,10 +1097,11 @@ def main():
                 for old in glob.glob(os.path.join(staging, "*.png")):
                     os.remove(old)
             os.makedirs(staging, exist_ok=True)
-            for i, scr in enumerate(shots, 1):
-                im = full_bleed(size[0], size[1], scr, i, fill_width=(inch == 7),
-                                label="%s/%s/%s" % ("seven" if inch == 7 else "ten", lang, slug))
-                path = f"{staging}/{i:02d}.png"
+            for number, scr in shots:
+                im = full_bleed(size[0], size[1], scr, number, fill_width=(inch == 7),
+                                label="%s/%s/%s" % ("seven" if inch == 7 else "ten", lang,
+                                                    SLOT_SLUG.get(number, str(number))))
+                path = f"{staging}/{number:02d}.png"
                 im.save(path, "PNG")
                 print("wrote", path, im.size)
             # How much came off each device image, written next to the frames: a
@@ -1160,6 +1172,11 @@ def main():
                         "%s %d rows from %d" % b for b in banded)))
             for old in existing:
                 os.remove(old)
+            if gaps:
+                print("GAP %s/%s: slot(s) %s have no capture this run; the set keeps its "
+                      "numbering and ships with the hole rather than closing it"
+                      % ("seven" if inch == 7 else "ten", lang,
+                         ", ".join("%02d" % g for g in gaps)))
             for f in sorted(glob.glob(os.path.join(staging, "*.png"))):
                 os.replace(f, os.path.join(dst, os.path.basename(f)))
             # The trim table is written into staging with the frames, so it has
