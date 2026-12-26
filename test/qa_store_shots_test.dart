@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:budgetplanner/core/config/app_config.dart';
+import 'package:budgetplanner/core/billing.dart';
 import 'package:budgetplanner/core/daily_budget.dart';
 import 'package:budgetplanner/core/debt.dart';
 import 'package:budgetplanner/core/period.dart';
@@ -80,6 +81,12 @@ void main() {
     // locked-lesson row, and the set has been shot in the free state since it began.
     SharedPreferences.setMockInitialValues({'locale': locale, 'payday': 25, 'is_premium': true});
     final store = await Store.open();
+    // Billing.start is what reads the seeded entitlement into Billing.isPro, and
+    // it is only ever called from main(), which this test does not run - so the
+    // seed above was written and never read. Same call, same read, no poking a
+    // notifier: with no store account in a test the SDK call fails and is caught,
+    // leaving the cached entitlement in place.
+    await Billing.start(store);
     await store.setCategories([
       const Category(
         id: 'home',
