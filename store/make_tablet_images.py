@@ -199,16 +199,20 @@ def _pad_to_device(im):
 
 
 def lane_cuts(root):
-    """Every capture the capture lane itself recorded as cut, by stem.
+    """Captures the lane handed to the composer as bottom-cut, by stem.
 
-    The lane and the composer judge the same bottom edge with different
-    instruments, and on 26 December they disagreed: the lane logged
-    "CUT ten_ar_05_invoices: a line straddles the content edge ... shoot this
-    screen at a different offset" and the composer composed that frame anyway.
-    The only reason it was caught is that a person read the log and looked at
-    the picture. So the lane's own verdict is read here, and a capture it called
-    cut is refused by name - two instruments that disagree on one frame is a
-    refusal, not a pass.
+    The lane has two instruments on the bottom edge and they do not always
+    agree. edge_thin judges the frame it kept; bar_slice_check prints a CUT line
+    for anything that straddles the edge, including a two-pixel shadow, so its
+    warning alone is not the lane's decision. The decision is the line the lane
+    writes when it keeps a frame it knows is cut and hands it over:
+    "BOTTOM CUT frames, kept for the composer to trim or refuse: <names>".
+
+    For those frames the composer may only keep the picture whole - a control or
+    a bar at the edge, which is a positive reason the frame ends where it does.
+    A crop of a frame the lane called cut is two instruments disagreeing, and on
+    26 December that is how a sliced line shipped: the lane called it, the
+    composer trimmed it, and only a person reading the log noticed.
     """
     import glob as _glob
     out = {}
@@ -218,10 +222,47 @@ def lane_cuts(root):
         except OSError:
             continue
         for line in text.splitlines():
-            m = re.match(r"\s*CUT\s+([A-Za-z0-9_]+):\s*(.*)$", line)
-            if m and m.group(1) not in out:
-                out[m.group(1)] = (m.group(2), os.path.basename(path))
+            if "kept for the composer to trim or refuse:" not in line:
+                continue
+            names = line.split("kept for the composer to trim or refuse:")[-1].split()
+            for n in names:
+                out.setdefault(n, os.path.basename(path))
     return out
+
+
+def rail_crosses(txt, cap_h, bottom, top=0):
+    """A side rail that runs past the frame's bottom edge.
+
+    Musa, 26 December: the bottom icon in the side rail is half cut. The rail is
+    a narrow full-height column, so unlike a card it is not something the frame
+    may end inside - and unlike a page it is small enough to recognise. A
+    seven-inch frame cannot be trimmed (the device keeps its own shape), so the
+    frame ends at the device's own bottom edge instead and the rail is whole.
+    """
+    try:
+        import xml.etree.ElementTree as ET
+        root = ET.fromstring(txt)
+    except Exception:
+        return None
+    boxes = []
+    for node in root.iter():
+        b = node.get('bounds') or ''
+        m = re.match(r'\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', b)
+        if m:
+            boxes.append(tuple(int(m.group(i)) for i in range(1, 5)))
+    if not boxes:
+        return None
+    w = max(b[2] for b in boxes)
+    for x1, y1, x2, y2 in boxes:
+        if (x2 - x1) > 0.25 * w:
+            continue
+        if (y2 - y1) < 0.5 * cap_h:
+            continue
+        if y1 <= top + 8:
+            continue
+        if y1 < bottom < y2:
+            return (x1, y1, x2, y2)
+    return None
 
 
 def tablet_frame(lang, number, slug, inch):
@@ -253,15 +294,16 @@ def tablet_frame(lang, number, slug, inch):
         PROBLEMS.append(f"{slug} ({width}/{lang}): shot with a sheet up")
         return None
     _stem = f"{width}_{lang}_{number:02d}_{slug}"
-    _cut = lane_cuts(_root).get(_stem)
-    if _cut:
-        print(f"LANE SAID CUT {width}/{lang}/{slug}: the capture lane recorded "
-              f"\"{_cut[0]}\" in {_cut[1]}. The composer would have kept this frame and "
-              f"the lane refused it; two instruments disagreeing on one frame is a "
-              f"refusal, so the frame is not written")
-        PROBLEMS.append(f"{slug} ({width}/{lang}): the lane recorded the capture as cut")
-        return None
+    _lane_cut = lane_cuts(_root).get(_stem)
     verdict, trim, why = bottom_verdict(im, _dump)
+    if _lane_cut and verdict == 'trim' and trim:
+        print(f"LANE HANDED IT OVER AS CUT {width}/{lang}/{slug}: the lane logged it in "
+              f"\"BOTTOM CUT frames, kept for the composer to trim or refuse\" "
+              f"({_lane_cut}), and the composer's own answer is to crop {trim} rows off a "
+              f"frame the lane called cut. Two instruments disagreeing is a refusal")
+        PROBLEMS.append(f"{slug} ({width}/{lang}): the lane handed it over as cut and the "
+                        f"composer would have cropped it")
+        return None
     if verdict == 'cut':
         # A composed frame must never end inside the device image. The crop that
         # takes the bottom bar's rows off is what slices a screen whose action
@@ -354,6 +396,23 @@ def tablet_frame(lang, number, slug, inch):
             trim = 0
         else:
             im = im.crop((0, 0, im.width, im.height - trim))
+    if inch == 7 and _dump and os.path.exists(_dump) and im.info.get('capture_height'):
+        _cap_h = im.info['capture_height']
+        _bottom = _cap_h - im.info.get('crop_nav', 0)
+        try:
+            _txt = open(_dump, encoding='utf-8', errors='replace').read()
+        except OSError:
+            _txt = None
+        _rail = rail_crosses(_txt, _cap_h, _bottom, top=im.info.get('crop_top', 0)) if _txt else None
+        if _rail:
+            _full = _tablet_frame_raw(lang, number, slug, inch, keep_bottom=True)
+            if _full is not None and _full.height > im.height:
+                print(f"rail cut {width}/{lang}/{slug}: the side rail at rows "
+                      f"{_rail[1]}..{_rail[3]} runs past the frame's bottom edge; the frame "
+                      f"ends at the device's own bottom edge, "
+                      f"{_full.height - im.height} rows lower, so the rail is whole")
+                im = _full
+                trim = 0
     if inch == 7:
         im = _pad_to_device(im)
     # The edge question, asked of the app's pixels rather than the composer's

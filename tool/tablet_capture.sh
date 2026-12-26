@@ -387,12 +387,26 @@ nudge_clean() {  # name rows...
         if [ -s /tmp/nudge-confirm.png ] && \
            ! python3 tool/bar_slice_check.py --dump /tmp/nudge-confirm.xml \
                --frame /tmp/nudge-confirm.png --name "confirm-$name@$cand" >/dev/null 2>&1; then
-          echo "nudge_clean $name: $cand rows passed the probe and is cut on the second look; next candidate"
+          echo "nudge_clean $name: $cand rows passed the probe and is cut on the second look"
+          if takes_labelled_figure "$name"; then
+            # A labelled figure is shot at the page top and never scrolled, so
+            # the second look may not send this screen to another offset: doing
+            # that on 26 December took the Arabic budget page's period header off
+            # the top, which is the frame Musa asked for.
+            echo "nudge_clean $name: this screen is shot at the page top, so it stays at $cand rows"
+            return 0
+          fi
+          echo "nudge_clean $name: next candidate"
           continue
         fi
         if [ -s /tmp/nudge-confirm.png ] && \
            ! python3 tool/edge_thin.py /tmp/nudge-confirm.png >/dev/null 2>&1; then
-          echo "nudge_clean $name: $cand rows passed the probe and its bottom thins out only on the first look; next candidate"
+          echo "nudge_clean $name: $cand rows passed the probe and its bottom thins out only on the first look"
+          if takes_labelled_figure "$name"; then
+            echo "nudge_clean $name: this screen is shot at the page top, so it stays at $cand rows"
+            return 0
+          fi
+          echo "nudge_clean $name: next candidate"
           continue
         fi
         echo "nudge_clean $name: the bar's edge is in a gap and the bottom thins out at $cand rows"
