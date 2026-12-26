@@ -1446,7 +1446,16 @@ screen() { # name locale size
     # end the top of the frame is a row cut in half by the app bar (the chips row
     # on the seven-inch frames, 2026-12-24), while a row running off the bottom
     # edge is what a scrollable page looks like and is accepted.
+    # The expense list is a list like the other two, and it was the only one shot
+    # with no nudge at all: whether its bottom edge landed in a gap was luck. On
+    # 26 December that luck ran out in three of the four sets - "ink cut flat at
+    # the edge, 1 stroke, the last row at 1.0000 of the peak" - while the fourth
+    # passed, which is a coin flip presented as a check. It now takes its own
+    # dump, measures its own pitch and nudges like budget and bills.
     invoices) launch; tap_retry "$T_EXPENSES" && expect_screen "$M_EXPENSES" invoices &&
+              { ui_dump_retry /tmp/ui-pitch-invoices.xml || true;
+                pitch=$(python3 tool/row_pitch.py --dump /tmp/ui-pitch-invoices.xml || true);
+                nudge_clean invoices 0 "${pitch:-0}" "$(( ${pitch:-0} * 2 ))" "$(( ${pitch:-0} * 3 ))"; } &&
               shot "${size}_${loc}_05_invoices" ;;
     # The 50/30/20 calculator is a learning tool with empty space under its
     # inputs at any width; the bills list is the app in use and fills the screen.
