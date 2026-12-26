@@ -1372,7 +1372,16 @@ PYPREFS
 screen() { # name locale size
   local name="$1" loc="$2" size="$3"
   case "$name" in
+    # Today is a list page like the others and was shot with no nudge, so where
+    # its bottom landed was luck. On 26 December that luck put a new card's top
+    # edge 30 rows above the frame's bottom on both ten-inch sets: a sliver,
+    # which the ink test cannot see because the card surface and the page
+    # background are six levels apart. It takes its own dump, measures its own
+    # pitch and nudges like budget, bills and invoices.
     today)    launch && expect_screen "$M_TODAY" today &&
+              { ui_dump_retry /tmp/ui-pitch-today.xml || true;
+                pitch=$(python3 tool/row_pitch.py --dump /tmp/ui-pitch-today.xml || true);
+                nudge_clean today 0 "${pitch:-0}" "$(( ${pitch:-0} * 2 ))" "$(( ${pitch:-0} * 3 ))"; } &&
               shot "${size}_${loc}_01_today" ;;
     # The budget page is proved by the Today page being gone, not by a word the
     # bar above it also carries: a marker that the previous screen can satisfy
