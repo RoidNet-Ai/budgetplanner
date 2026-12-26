@@ -74,7 +74,11 @@ void main() {
       '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
     ]);
 
-    SharedPreferences.setMockInitialValues({'locale': locale, 'payday': 25});
+    // Pro, because a store frame may not offer a tier or draw its boundary:
+    // store frames show the product at full value; the paywall is not the product.
+    // Without this every frame carried the Pro chip on the forecast row and the
+    // locked-lesson row, and the set has been shot in the free state since it began.
+    SharedPreferences.setMockInitialValues({'locale': locale, 'payday': 25, 'is_premium': true});
     final store = await Store.open();
     await store.setCategories([
       const Category(
