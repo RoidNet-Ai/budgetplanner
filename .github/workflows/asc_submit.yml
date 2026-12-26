@@ -1,51 +1,35 @@
-name: ASC submit for review
+name: ASC submit - DISABLED (a human submits com.roidnet.budgetplanner)
 
-# Combined review submission: version + subscriptions + IAPs + subscription
-# group in one reviewSubmission (tools/ios/asc_submit.py). Default inspect
-# is read-only and prints the item list and blockers. Submit refuses while
-# blockers exist and keeps releaseType MANUAL.
+# DISABLED 2026-12-26. On 25 Dec a dispatch of a publish workflow sent
+# migrainediary to App Store review without Muhammad's word. His standing rule:
+# nothing is published or submitted for review without it. A lane cannot supply
+# a human decision, so the submit path is not reachable from Actions at all.
+#
+# What it did: send com.roidnet.budgetplanner for App Store review (version + IAPs in one reviewSubmission).
+#
+# A human does this in the store console, not a lane:
+#   App Store Connect > My Apps > the app > the version.
+#   Build attached, screenshots and metadata final, App Privacy answered.
+#   Add for Review > Submit to App Review.
+#   Release: automatic after approval unless Muhammad says otherwise.
 
 on:
   workflow_dispatch:
-    inputs:
-      mode:
-        description: 'inspect (read only) or submit (send for review)'
-        type: choice
-        options: [inspect, submit]
-        default: inspect
-      version:
-        description: 'ASC version string'
-        required: false
-        default: '1.0.3'
 
 permissions:
   contents: read
 
-concurrency:
-  group: asc-submit
-  cancel-in-progress: false
-
 jobs:
-  submit:
+  disabled:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      BUNDLE_ID: com.roidnet.budgetplanner
-      ASC_KEY_ID: XNCL6YSP92
-      ASC_ISSUER_ID: b2ce6a35-e81a-49bf-8d70-71266b8ae739
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: pip install --quiet pyjwt cryptography requests
-      - name: Release type gate (releaseType must be AFTER_APPROVAL)
-        if: inputs.mode == 'submit'
-        env:
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: python3 tools/ios/asc_release_type_gate.py "$BUNDLE_ID" "${{ inputs.version }}"
-
-      - name: ASC ${{ inputs.mode }} ${{ inputs.version }}
-        env:
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: python3 tools/ios/asc_submit.py "${{ inputs.mode }}" "${{ inputs.version }}"
+      - name: Refuse, and name the human path
+        run: |
+          echo "::error::DISABLED: this workflow no longer submits anything."
+          echo "App Store Connect > My Apps > the app > the version."
+          echo "Build attached, screenshots and metadata final, App Privacy answered."
+          echo "Add for Review > Submit to App Review."
+          echo "Release: automatic after approval unless Muhammad says otherwise."
+          echo "Nothing was sent to Apple."
+          exit 1
