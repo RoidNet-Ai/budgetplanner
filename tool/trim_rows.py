@@ -144,6 +144,114 @@ def cut_at_edge(dump, edge):
     return bool(hit)
 
 
+# --- the bottom-edge rule, one implementation ---------------------------------
+#
+# The composer used to hold its own copy of this rule in PIL, and tool/trim_rows.py
+# held another in the stdlib decoder. Two copies drifted: the PIL one excluded
+# chrome columns by persistence and judged a row by its widest run, the stdlib one
+# judged a row by every pixel and accepted a card's rounded corner as background.
+# The rule lives here now and the composer calls it, judged on the same picture the
+# composer composes: the capture with its two system bars cropped off.
+CHROME_TOL = 6
+CHROME_SHARE = 0.8
+CHROME_SAMPLES = 64
+# A row is background only when it holds no run of non-background pixels at all.
+# A tolerance wide enough to swallow a scrollbar also swallows the interior of a
+# card drawn as a shadow filled with the page background, which is how an 81-row
+# "trim" once shipped a card sliced by the edge.
+MAX_RUN_FRAC = 0.0
+
+
+def page_background(lines, w, ch, y0, y1, stride_y=17, stride_x=11):
+    """The picture's own background colour, as its modal colour over the content."""
+    counts = {}
+    for y in range(y0, y1, stride_y):
+        line = lines[y]
+        for x in range(0, w, stride_x):
+            i = x * ch
+            key = (line[i], line[i + 1], line[i + 2])
+            counts[key] = counts.get(key, 0) + 1
+    return max(counts, key=counts.get)
+
+
+def chrome_columns(w, lines, ch, bg, y0, y1, tol=CHROME_TOL, share=CHROME_SHARE,
+                   samples=CHROME_SAMPLES):
+    """Columns that are non-background in most rows: the rail's divider, a scrollbar.
+
+    Chrome runs the height of the page; a card's rounded corner appears in a
+    handful of rows. That is what separates them, not width.
+    """
+    ys = [min(y1 - 1, y0 + int((y1 - y0) * (i + 0.5) / samples)) for i in range(samples)]
+    cols = set()
+    for x in range(int(w * RAIL_SKIP), w):
+        n = 0
+        for y in ys:
+            line = lines[y]
+            i = x * ch
+            if not (abs(line[i] - bg[0]) <= tol and abs(line[i + 1] - bg[1]) <= tol
+                    and abs(line[i + 2] - bg[2]) <= tol):
+                n += 1
+        if n >= share * len(ys):
+            cols.add(x)
+    return cols
+
+
+def row_is_background(line, w, ch, bg, chrome, tol=TOL, max_run_frac=MAX_RUN_FRAC):
+    """Whether one row is page background, judged by its widest non-background run."""
+    limit = max(0, int(w * max_run_frac))
+    run = 0
+    for x in range(int(w * RAIL_SKIP), w):
+        if chrome and x in chrome:
+            run = 0
+            continue
+        i = x * ch
+        if abs(line[i] - bg[0]) <= tol and abs(line[i + 1] - bg[1]) <= tol \
+                and abs(line[i + 2] - bg[2]) <= tol:
+            run = 0
+        else:
+            run += 1
+            if run > limit:
+                return False
+    return True
+
+
+def trim_to_background(path, crop_top=0, crop_nav=0, ceiling=None, bg=None):
+    """Rows to drop from the bottom so the last visible row is page background.
+
+    `path` is the raw capture. `crop_top` and `crop_nav` are the rows the composer
+    takes off for the two system bars, so the walk starts at the last row of the
+    device image and not at the last row of the file. `ceiling` bounds the search
+    in those same cropped rows.
+
+    Returns None when no background row turns up inside the bound: the bottom is
+    solid content, which means the offset was wrong, not that the crop should eat
+    a card.
+    """
+    w, h, lines, ch = png_top(path, 10 ** 9)
+    y0 = max(0, crop_top)
+    y1 = h - max(0, crop_nav)
+    if y1 - y0 < 2:
+        return None
+    # The background colour is an input, not a decision of this function: the
+    # composer measures it on the picture it composes (the modal colour of the
+    # frame), and on this app the page surface and the cards drawn as shadows are
+    # six points apart, so a modal colour sampled differently picks the cards and
+    # every card row then reads as background. Measured here only when nobody
+    # supplied one.
+    if bg is None:
+        bg = page_background(lines, w, ch, y0, y1)
+    chrome = chrome_columns(w, lines, ch, bg, y0, y1)
+    last = y1 - 1
+    bound = (y1 - y0 - 1) if ceiling is None else ceiling
+    for k in range(0, bound + 1):
+        y = last - k
+        if y <= y0:
+            return k
+        if row_is_background(lines[y], w, ch, bg, chrome):
+            return k
+    return None
+
+
 def trim_rows(path, ceiling_pct=100.0, bottom=None, dump=None):
     bg = modal_colour(path)
     w, h, lines, ch = png_top(path, 10 ** 9)

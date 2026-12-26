@@ -37,6 +37,7 @@ import make_store_images as M  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))), 'tool'))
 import edge_slice_check  # noqa: E402  - the lane's edge witness
+import trim_rows  # noqa: E402  - the bottom-edge rule, shared with the lane
 
 ROOT = M.ROOT
 PLAY_LOCALE = {"en": "en-US", "ar": "ar"}
@@ -302,6 +303,9 @@ def _tablet_frame_raw(lang, number, slug, inch, keep_bottom=False):
         full = M.load(cap)
         bars = bars_from_image(full)
         im.info['capture_height'] = full.height
+        # The bottom rule lives in tool/trim_rows.py and judges the capture file
+        # itself, so the path travels with the picture.
+        im.info['capture_path'] = cap
         if bars:
             im.info['crop_top'], im.info['crop_nav'] = bars
         else:
@@ -359,7 +363,12 @@ def bottom_verdict(im, dump):
     # canvas trim uses. A hand-rolled copy of it here found a background row five
     # rows up on the Today page where the real rule finds it at twenty-seven,
     # because a sampled test accepts a card's rounded corner as background.
-    found = trim_to_background(im, max(1, h - stop) - 1)
+    cap = im.info.get('capture_path')
+    if not cap:
+        raise RuntimeError("no capture path on the frame: the bottom rule judges the "
+                           "capture, and a frame without one cannot be judged")
+    found = trim_rows.trim_to_background(
+        cap, top, nav, max(1, h - stop) - 1, bg=page_background(im))
     if found is not None:
         return ('trim', found, 'background row %d rows up' % found)
     # The picture decides, on its last row, and the stroke count is the
@@ -807,106 +816,6 @@ def page_background(im):
     for px in small.getdata():
         counts[px] = counts.get(px, 0) + 1
     return max(counts, key=counts.get)
-
-
-def trim_to_background(im, ceiling_px):
-    """Rows to drop from the bottom so the last visible row is page background.
-
-    The device edge must not slice anything. Pixels cannot tell a sliver from a
-    fold on this app - its cards are drawn as shadows whose fill is the page
-    background, and the accessibility tree does not describe a card at all - so
-    the property is made true by construction instead: end the device in a gap.
-    Bounded, because a screen whose bottom is solid content for a hundred rows is
-    telling you the offset is wrong, not that the crop should eat a card.
-    """
-    bg = page_background(im)
-    px = im.load()
-    w, h = im.size
-    chrome = chrome_columns(im, bg)
-    step = max(1, w // 200)
-    for k in range(0, ceiling_px + 1):
-        y = h - 1 - k
-        if y <= 0:
-            return k
-        # Every pixel, and not one outlier allowed. A sampled 95% rule called a
-        # card's rounded corner background: the arc is forty pixels wide in a
-        # 2560-wide row and the sampler stepped over it. The corner is exactly
-        # the thing this rule exists to remove, so it is the thing the test must
-        # not step past.
-        if row_is_background(px, y, w, bg, chrome=chrome):
-            return k
-    return None
-
-
-def chrome_columns(im, bg, tol=6, share=0.8, samples=64):
-    """Columns that are non-background in most rows: the rail's divider, a scrollbar.
-
-    These are not content and must not decide whether a row is empty. They are
-    also not identifiable by width alone - a card's rounded corner starts as a
-    run of two or three pixels, exactly like a scrollbar - but they are
-    identifiable by persistence: chrome runs the height of the page, a corner
-    appears in a handful of rows.
-    """
-    w, h = im.size
-    px = im.load()
-    ys = [min(h - 1, int(h * (i + 0.5) / samples)) for i in range(samples)]
-    cols = set()
-    for x in range(int(w * 0.10), w):
-        n = 0
-        for y in ys:
-            r, g, b = px[x, y][:3]
-            if not (abs(r - bg[0]) <= tol and abs(g - bg[1]) <= tol and abs(b - bg[2]) <= tol):
-                n += 1
-        if n >= share * len(ys):
-            cols.add(x)
-    return cols
-
-
-def row_is_background(px, y, w, bg, tol=6, max_run_frac=0.0, chrome=None):
-    """Whether one row is page background, judged by its widest non-background run.
-
-    The test used to allow not one outlier pixel. On 2026-12-25 that failed the
-    true bottom row of the Arabic goals capture because a scrollbar two pixels
-    wide sat in it, so the search walked up 466 rows to the next row with no
-    outlier at all - and took a whole savings-goal card with it. The frame looked
-    finished, because a list cut between two cards looks exactly like a list that
-    ends there.
-
-    The discriminator is width, not count: the things that sit in an otherwise
-    empty row are thin vertical features - the rail's divider at x~194, a
-    scrollbar, a hairline between two panes - while content is wide. A card's
-    edge crosses hundreds of pixels and its rounded corner tens. One per cent of
-    the width is 12 px at 1280 and 25 px at 2560, which clears every hairline on
-    this app by a factor of five and no corner or edge anywhere.
-
-    A narrow sliver of a card top can still pass, and that is the trim working as
-    intended: a card the device edge cuts through is removed whole. What must not
-    happen is removing a card that was whole, which no row test can see - that is
-    content_below_cut's question.
-    """
-    # Zero by default, and measured rather than chosen: this app draws its cards
-    # as shadows whose fill IS the page background, so any tolerance wide enough
-    # to clear a scrollbar also lets a card's interior read as background. At 1%
-    # of the width the ten-inch budget frame went from an 81-row trim to 0 and
-    # shipped a card sliced by the edge, and goals from 150 to 12 with a sliver
-    # of two cards left hanging. Chrome is excluded by persistence instead.
-    limit = max(0, int(w * max_run_frac))
-    run = 0
-    # The rail's vertical divider runs the full height at x~194, so no row is
-    # ever wholly background if it is counted. The row test is over the content
-    # area, right of the rail; the rail is 97dp of the width.
-    for x in range(int(w * 0.10), w):
-        if chrome and x in chrome:
-            run = 0
-            continue
-        r, g, b = px[x, y][:3]
-        if abs(r - bg[0]) <= tol and abs(g - bg[1]) <= tol and abs(b - bg[2]) <= tol:
-            run = 0
-        else:
-            run += 1
-            if run > limit:
-                return False
-    return True
 
 
 def content_below_cut(im, dump, trim):
