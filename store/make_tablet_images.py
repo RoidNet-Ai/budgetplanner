@@ -202,6 +202,22 @@ def tablet_frame(lang, number, slug, inch):
     _dump = f"{_root}/{width}_{lang}_{number:02d}_{slug}.ui.xml"
     verdict, trim, why = bottom_verdict(im, _dump)
     if verdict == 'cut':
+        # A composed frame must never end inside the device image. The crop that
+        # takes the bottom bar's rows off is what slices a screen whose action
+        # button is pinned to the bottom: report's Export CSV, the expense list's
+        # Add an expense, debts' Add a debt are at the edge at every scroll
+        # position, so no offset and no end-of-list can produce a gap above them.
+        # The frame then ends at the device's OWN bottom edge - the full screen,
+        # bottom crop undone - which is where the picture ends and is not a fade
+        # and not a crop. Decided by main, 26 December.
+        full_bottom = _tablet_frame_raw(lang, number, slug, inch, keep_bottom=True)
+        if full_bottom is not None and full_bottom.height > im.height:
+            v2, t2, w2 = bottom_verdict(full_bottom, _dump)
+            print("bottom edge %s/%s/%s: %s. The device's own bottom edge is inside the "
+                  "canvas, so the frame ends there instead: %s"
+                  % (width, lang, slug, why, w2))
+            im, verdict, trim, why = full_bottom, v2, t2, w2
+    if verdict == 'cut':
         print(f"BOTTOM CUT {width}/{lang}/{slug}: {why}. The frame is not in the set: "
               f"the content runs past the device edge, so no crop is honest - shoot it "
               f"again with the page scrolled to its end")
@@ -268,7 +284,7 @@ def tablet_frame(lang, number, slug, inch):
     return im
 
 
-def _tablet_frame_raw(lang, number, slug, inch):
+def _tablet_frame_raw(lang, number, slug, inch, keep_bottom=False):
     """The capture with its bars off, plus where the crop landed.
 
     The bottom rule needs the device image and the dump in the same coordinates:
@@ -276,7 +292,7 @@ def _tablet_frame_raw(lang, number, slug, inch):
     two bars. Recording the crop on the image keeps that mapping in one place
     instead of recomputing it in the rule.
     """
-    im = _tablet_frame_cropped(lang, number, slug, inch)
+    im = _tablet_frame_cropped(lang, number, slug, inch, keep_bottom=keep_bottom)
     if im is None:
         return None
     width = "seven" if inch == 7 else "ten"
@@ -948,7 +964,7 @@ def content_below_cut(im, dump, trim):
     return out
 
 
-def _tablet_frame_cropped(lang, number, slug, inch):
+def _tablet_frame_cropped(lang, number, slug, inch, keep_bottom=False):
     """The capture, shot at that tablet's own width, with the system bars off."""
     width = "seven" if inch == 7 else "ten"
     root = CAPTURES if os.path.isabs(CAPTURES) else f"{ROOT}/{CAPTURES}"
@@ -1011,7 +1027,7 @@ def _tablet_frame_cropped(lang, number, slug, inch):
             print(f"insets {os.path.basename(path)}: the sidecar says no bars, the pixels "
                   f"show top {guess[0]} bottom {guess[1]} - the pixels win and the sidecar "
                   f"is wrong")
-            return im.crop((0, top, im.width, im.height - guess[1]))
+            return _cut(im, top, guess[1], keep_bottom)
     if measured is not None:
         top, nav = measured
         if 0 <= top < im.height // 8 and 0 <= nav < im.height // 8:
@@ -1020,7 +1036,7 @@ def _tablet_frame_cropped(lang, number, slug, inch):
                       f"status-bar space above the app, dropped")
             top = max(top, black)
             print(f"insets {os.path.basename(path)}: top {top} bottom {nav}")
-            return im.crop((0, top, im.width, im.height - nav))
+            return _cut(im, top, nav, keep_bottom)
         # A bar reported at more than an eighth of the screen is a parse that
         # went wrong, not a bar: crop that and the frame loses app content the
         # same way the heuristic did.
@@ -1030,11 +1046,16 @@ def _tablet_frame_cropped(lang, number, slug, inch):
     if insets is not None:
         print(f"bars {os.path.basename(path)}: top {insets[0]} bottom {insets[1]}")
         top = max(insets[0], black)
-        return im.crop((0, top, im.width, im.height - insets[1]))
+        return _cut(im, top, insets[1], keep_bottom)
     nav = nav_bar_height(im)
     top = max(top_crop(im, width), black)
     print(f"guessed {os.path.basename(path)}: top {top} bottom {nav}")
-    return im.crop((0, top, im.width, im.height - nav))
+    return _cut(im, top, nav, keep_bottom)
+
+
+def _cut(im, top, bottom, keep_bottom=False):
+    """Crop the bars off, or only the top one when the bottom is the device's edge."""
+    return im.crop((0, top, im.width, im.height - (0 if keep_bottom else bottom)))
 
 
 def main():
