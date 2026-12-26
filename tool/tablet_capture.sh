@@ -380,6 +380,14 @@ nudge_clean() {  # name rows...
         # candidate is confirmed the way shot() takes a picture - settle, dump,
         # screencap - and must pass the same two checks on the second picture
         # before it is accepted.
+        #
+        # The lesson from the first version of this step, and it generalises: a
+        # guard you add to protect a screen has to be checked against the guard
+        # that already protects that screen. This confirmation scrolled the one
+        # screen that must never be scrolled - a labelled figure is shot at the
+        # page top - and took the Arabic budget page's period header off the
+        # frame. Two guards, each correct alone, wrong together. Any step added
+        # here that can move the page must ask takes_labelled_figure first.
         sleep 2
         adb wait-for-device >/dev/null 2>&1 || true
         adb exec-out screencap -p > /tmp/nudge-confirm.png 2>/dev/null || true
