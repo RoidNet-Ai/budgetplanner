@@ -254,7 +254,30 @@ def tablet_frame(lang, number, slug, inch):
         PROBLEMS.append(f"{slug} ({width}/{lang}): {why}")
         return None
     if verdict == 'flush':
-        print(f"bottom flush {width}/{lang}/{slug}: {why}, whole, no trim")
+        # The bar is whole in the capture and the nav crop is what cut it. The
+        # device's own bottom edge is inside the capture, so the frame ends
+        # there: the seven-inch report and debts frames lost the bottom of
+        # Export CSV and Add a debt to a 76-row and a 40-row nav crop while the
+        # buttons were whole in the pictures (Musa, 26 December: the button
+        # whole inside the frame, or a scroll that ends in a whole row).
+        if ends_in_gap(im):
+            # The nav crop already ends on a gap: the control is whole and the
+            # frame needs nothing. Extending here anyway put a sliced card into
+            # the invoices frames, which is the defect the extension exists to
+            # prevent - a rule accepted because the thing it measured was clean,
+            # without asking what it cost.
+            print(f"bottom flush {width}/{lang}/{slug}: {why}, and the nav crop already ends "
+                  f"on a gap, so the frame is kept as it is")
+        else:
+            full_bottom = _tablet_frame_raw(lang, number, slug, inch, keep_bottom=True)
+            if full_bottom is not None and full_bottom.height > im.height:
+                print(f"bottom flush {width}/{lang}/{slug}: {why}. The nav crop ends inside "
+                      f"it, so the frame ends at the device's own bottom edge, "
+                      f"{full_bottom.height - im.height} rows lower, instead of at the "
+                      f"nav-adjusted one")
+                im = full_bottom
+            else:
+                print(f"bottom flush {width}/{lang}/{slug}: {why}, whole, no trim")
         trim = 0
     else:
         print(f"bottom trim {width}/{lang}/{slug}: {trim} rows to a {why}")
@@ -282,11 +305,18 @@ def tablet_frame(lang, number, slug, inch):
         print(f"trim {width}/{lang}/{slug}: {trim} rows off the bottom so the frame "
               f"ends in a gap")
         if inch == 7:
-            # The number is recorded and the guards above still refuse, but the
-            # seven-inch device keeps its own 2:3 shape: cropping the picture to
-            # its content reshaped the tablet rather than shortening it, and the
-            # empty band it produced was read as filler. See _pad_to_device.
-            pass
+            # The seven-inch device keeps its own 2:3 shape: cropping the picture
+            # to its content reshaped the tablet rather than shortening it, and
+            # the empty band it produced was read as filler. See _pad_to_device.
+            # The picture is therefore NOT cropped, so the window may not claim
+            # it was: the trim is reported as the zero rows it takes, and the
+            # row it wanted is named. On 26 December this number was logged as
+            # taken while the file kept the rows, and the log then described a
+            # different picture than the one it wrote.
+            print(f"trim {width}/{lang}/{slug}: not taken - the seven-inch device keeps its "
+                  f"own shape, so the frame keeps its rows; the rule wanted {trim} rows off "
+                  f"the bottom")
+            trim = 0
         else:
             im = im.crop((0, 0, im.width, im.height - trim))
     if inch == 7:
@@ -316,9 +346,78 @@ def tablet_frame(lang, number, slug, inch):
     _cn = im.info.get('crop_nav', 0)
     _ch = im.info.get('capture_height')
     if _ch:
+        _claim = (_ct, _ch - _cn - trim)
+        ok, note = window_matches(im, im.info.get('capture_path'), _claim)
         print(f"window {width}/{lang}/{slug}: capture {_ch} rows, top {_ct} "
-              f"nav {_cn} trim {trim} -> shows rows [{_ct},{_ch - _cn - trim})")
+              f"nav {_cn} trim {trim} -> shows rows [{_claim[0]},{_claim[1]})")
+        if ok is False:
+            print(f"WINDOW LIE {width}/{lang}/{slug}: the frame does not show the rows its "
+                  f"own log claims ({_claim[0]}..{_claim[1]}): {note}. Refused: a frame "
+                  f"whose window cannot be trusted cannot be reviewed")
+            PROBLEMS.append(f"{slug} ({width}/{lang}): the frame does not show the rows "
+                            f"the log claims ({note})")
+            return None
+        if ok:
+            print(f"window check {width}/{lang}/{slug}: the picture is the claimed rows, "
+                  f"{note}")
     return im
+
+
+def window_matches(im, cap_path, claim):
+    """Does this picture actually show the rows the log says it shows?
+
+    The composer prints the window it took and the reviewer reads the frame it
+    wrote. On 26 December those two disagreed on seven/en/debts: the log said
+    rows [0,1764) and the file held the button that lives below 1764, because
+    the seven-inch path recorded the trim and never applied it. A number that
+    describes a different snapshot than the artifact is the same defect as a
+    guard that never fires, so it is asserted here, per frame, before the frame
+    can be written.
+
+    The rows beyond the claimed window are allowed only as the padding
+    _pad_to_device adds, which is the claimed window's last row repeated.
+    """
+    if not cap_path or not os.path.exists(cap_path):
+        return None, 'the capture is not on disk to compare against'
+    try:
+        full = M.load(cap_path).convert('RGB')
+    except Exception as exc:                                   # noqa: BLE001
+        return None, f'the capture could not be re-read ({exc})'
+    top, bottom = claim
+    if bottom <= top or bottom > full.height:
+        return False, f'the claim {claim} is not inside the capture ({full.height} rows)'
+    want = full.crop((0, top, full.width, bottom))
+    got = im.convert('RGB')
+    if got.width != want.width:
+        return False, f'the picture is {got.width} wide and the claim is {want.width}'
+    if got.height < want.height:
+        return False, (f'the picture is {got.height} rows and the claim is {want.height}: '
+                       f'{want.height - got.height} claimed rows are not in the frame')
+    n = want.height
+    a, b = want, got.crop((0, 0, got.width, n))
+    px_a, px_b = a.load(), b.load()
+    bad = 0
+    for y in range(0, n, 2):
+        for x in range(0, a.width, 2):
+            if px_a[x, y] != px_b[x, y]:
+                bad += 1
+    total = (n // 2 + 1) * (a.width // 2 + 1)
+    frac = bad / total if total else 0.0
+    if frac > 0.01:
+        return False, f'{100 * frac:.1f}% of the sampled pixels differ from the claimed rows'
+    if got.height > n:
+        pad = got.crop((0, n, got.width, got.height))
+        cols = pad.getcolors(1 << 16)
+        if cols is None or len(cols) > 1:
+            return False, (f'{got.height - n} rows sit below the claimed window and they are '
+                           f'not the padding: the frame holds content the log does not claim')
+        last_row = got.crop((0, n - 1, got.width, n))
+        want_colour = max(last_row.getcolors(1 << 16))[1]
+        if cols[0][1] != want_colour:
+            return False, ('the rows below the claimed window are a single colour that is '
+                           'not the claimed window\'s last row')
+        return True, f'with {got.height - n} rows of padding'
+    return True, 'exactly'
 
 
 def _tablet_frame_raw(lang, number, slug, inch, keep_bottom=False):
@@ -345,13 +444,20 @@ def _tablet_frame_raw(lang, number, slug, inch, keep_bottom=False):
         if bars:
             # The crop that was ACTUALLY taken, not the one the band walk wanted:
             # the app-bar clamp may have reduced it, and the trim rule is judged
-            # against the picture that exists.
-            _nav = bars[1]
+            # against the picture that exists. With keep_bottom the bottom crop
+            # was undone, so the nav rows are in the picture and the window the
+            # frame claims has to say so - otherwise the log reports a window
+            # 76 rows short of the file it wrote.
+            _nav = 0 if keep_bottom else bars[1]
             im.info['crop_top'] = max(0, full.height - im.height - _nav)
             im.info['crop_nav'] = _nav
         else:
-            im.info['crop_top'] = full.height - im.height - nav_bar_height(full)
-            im.info['crop_nav'] = nav_bar_height(full)
+            # Same accounting as the branch above: with the bottom crop undone
+            # there are no nav rows in the picture, and a negative crop_top is a
+            # window that starts above the capture.
+            _nav = 0 if keep_bottom else nav_bar_height(full)
+            im.info['crop_top'] = max(0, full.height - im.height - _nav)
+            im.info['crop_nav'] = _nav
     except Exception:                                          # noqa: BLE001
         pass
     return im
@@ -415,6 +521,30 @@ def modal_in_dump(dump):
     return None
 
 
+def ends_in_gap(im):
+    """Does the picture already end on the page's own background?
+
+    The bottom crop is the only thing between a pinned control and the frame
+    edge, and whether it cut the control is a question about the picture, not
+    about the dump: the accessibility tree stops short of the last rows (48 dp
+    above the frame bottom on this app), so a control it reports as ending at
+    the edge may be whole or sliced and the tree cannot say which.
+    """
+    try:
+        rgb = im.convert('RGB')
+        w, h = rgb.size
+        last = rgb.crop((0, h - 1, w, h))
+        cols = last.getcolors(1 << 16)
+        if not cols:
+            return False
+        n, colour = max(cols)
+        if n < 0.99 * w:
+            return False
+        return colour == page_background(im)
+    except Exception:                                          # noqa: BLE001
+        return False
+
+
 def fixed_bottom_bar(txt, w, h, edge):
     """A bar the page keeps at its bottom, whose own bottom is the content edge.
 
@@ -423,19 +553,32 @@ def fixed_bottom_bar(txt, w, h, edge):
     seven-inch frame kept it. The same screen showed its action at one size and
     not the other.
 
-    A card that happens to end at the edge is not a bar, and the first version of
-    this rule took bills' last card for one and stopped trimming a frame that was
-    already right. The difference is in the tree, not the picture: a fixed bar
-    sits BELOW the scrollable, and a card is inside it.
+    The difference between a bar and a card is in the tree, not the picture: a
+    fixed bar is a SIBLING of the scrollable, and a card is INSIDE it. The first
+    version of this rule used "does the scrollable run past the node" as a proxy
+    for that, and debts' list scrolls the whole height with the Add a debt bar
+    drawn over it, so the bar read as a card and the frame trimmed into the
+    button (Musa, 26 December: the bottom button cut by the bottom of the
+    frame). Ancestry answers it directly.
     """
-    scroll_bottom = 0
-    for m in re.finditer(r'<node[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"[^>]*>', txt):
-        if 'scrollable="true"' in m.group(0):
-            scroll_bottom = max(scroll_bottom, int(m.group(4)))
-    if not scroll_bottom:
+    try:
+        import xml.etree.ElementTree as ET
+        root = ET.fromstring(txt)
+    except Exception:
         return None
-    for m in re.finditer(r'<node[^>]*bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"[^>]*>', txt):
-        x1, y1, x2, y2 = (int(m.group(i)) for i in range(1, 5))
+    parents = {child: parent for parent in root.iter() for child in parent}
+
+    def bounds(node):
+        b = node.get('bounds') or ''
+        m = re.match(r'\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', b)
+        return tuple(int(m.group(i)) for i in range(1, 5)) if m else None
+
+    best = None
+    for node in root.iter():
+        b = bounds(node)
+        if not b:
+            continue
+        x1, y1, x2, y2 = b
         if (x2 - x1) < 0.8 * w:
             continue
         if abs(y2 - edge) > 8:
@@ -444,10 +587,66 @@ def fixed_bottom_bar(txt, w, h, edge):
             continue
         if y1 < 0.4 * h:
             continue
-        if scroll_bottom > y1 + 8:
-            continue                     # the content runs past it: a card, not a bar
-        return (x1, y1, x2, y2)
-    return None
+        anc = parents.get(node)
+        inside = False
+        while anc is not None:
+            if anc.get('scrollable') == 'true':
+                inside = True
+                break
+            anc = parents.get(anc)
+        if inside:
+            continue                     # a card in the list, not a bar
+        if best is None or y2 > best[3]:
+            best = b
+    return best
+
+
+def edge_button(txt, w, h, edge):
+    """A control the page pins to its bottom, sitting on the content edge.
+
+    debts is the case: the Add a debt button is the last child of the page's
+    ScrollView, so "is the scrollable running past this node" calls it a card,
+    and ancestry calls it a list item. Both are true of the tree and neither
+    answers the question the frame needs, which is whether the picture ends
+    inside a control. A wide clickable node whose bottom is the content edge is
+    a control at the edge, and a frame may not be trimmed into it.
+    """
+    try:
+        import xml.etree.ElementTree as ET
+        root = ET.fromstring(txt)
+    except Exception:
+        return None
+    wide = []
+    for node in root.iter():
+        b = node.get('bounds') or ''
+        m = re.match(r'\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', b)
+        if not m:
+            continue
+        x1, y1, x2, y2 = (int(m.group(i)) for i in range(1, 5))
+        if (x2 - x1) >= 0.8 * w:
+            wide.append((x1, y1, x2, y2, node.get('clickable') == 'true'))
+    best = None
+    for x1, y1, x2, y2, clickable in wide:
+        if not clickable:
+            continue
+        if abs(y2 - edge) > 8:
+            continue
+        if not (0.03 * h <= (y2 - y1) <= 0.10 * h):
+            continue
+        if y1 < 0.4 * h:
+            continue
+        # A gap above it. A pinned action sits alone at the foot of the page;
+        # invoices' list of invoice rows is a stack of buttons that abut each
+        # other, and the last one is sliced by the capture itself, not by the
+        # nav crop. Treating that as a pinned control extended the frame and put
+        # a second sliced row into a frame that had been clean.
+        above = [o[3] for o in wide if o[3] <= y1 + 8 and o is not None]
+        gap = y1 - max(above) if above else 0
+        if gap < 8:
+            continue
+        if best is None or y2 > best[3]:
+            best = (x1, y1, x2, y2)
+    return best
 
 
 def bottom_verdict(im, dump):
@@ -505,11 +704,32 @@ def bottom_verdict(im, dump):
             if _bxs:
                 _bw = max(b[2] for b in _bxs)
                 _bar = fixed_bottom_bar(_txt, _bw, cap_h, cap_h - nav)
+                if not _bar:
+                    # A bar drawn behind the system navigation area ends at the
+                    # capture's own bottom, not at the nav-adjusted edge, and
+                    # cropping the nav rows then cut the bar itself: the
+                    # seven-inch report and debts frames lost the bottom of
+                    # Export CSV and Add a debt while the bar was whole in the
+                    # capture. For a bar that reaches the capture edge, the
+                    # device edge is the capture edge.
+                    _bar = fixed_bottom_bar(_txt, _bw, cap_h, cap_h)
                 if _bar:
                     return ('flush', 0,
                             'a fixed bottom bar at rows %d..%d sits on the content edge: '
                             'the frame keeps it and ends at the device edge'
                             % (_bar[1], _bar[3]))
+        except OSError:
+            pass
+    if dump and os.path.exists(dump) and cap_h:
+        try:
+            _txt = open(dump, encoding='utf-8', errors='replace').read()
+            _bxs = [tuple(map(int, m.groups())) for m in re.finditer(
+                r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', _txt)]
+            _btn = edge_button(_txt, max(b[2] for b in _bxs), cap_h, cap_h - nav) if _bxs else None
+            if _btn:
+                return ('flush', 0,
+                        'a control at rows %d..%d sits on the content edge: the frame keeps '
+                        'it whole and is never trimmed into it' % (_btn[1], _btn[3]))
         except OSError:
             pass
     # One implementation of "where is the background row": the same function the
