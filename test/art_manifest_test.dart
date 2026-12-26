@@ -20,21 +20,80 @@ import 'package:flutter_test/flutter_test.dart';
 /// wrong would make every comparison in this file pass.
 String sha256Hex(List<int> data) {
   const k = <int>[
-    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1,
-    0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3,
-    0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
-    0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147,
-    0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
-    0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
-    0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
-    0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208,
-    0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    0x428a2f98,
+    0x71374491,
+    0xb5c0fbcf,
+    0xe9b5dba5,
+    0x3956c25b,
+    0x59f111f1,
+    0x923f82a4,
+    0xab1c5ed5,
+    0xd807aa98,
+    0x12835b01,
+    0x243185be,
+    0x550c7dc3,
+    0x72be5d74,
+    0x80deb1fe,
+    0x9bdc06a7,
+    0xc19bf174,
+    0xe49b69c1,
+    0xefbe4786,
+    0x0fc19dc6,
+    0x240ca1cc,
+    0x2de92c6f,
+    0x4a7484aa,
+    0x5cb0a9dc,
+    0x76f988da,
+    0x983e5152,
+    0xa831c66d,
+    0xb00327c8,
+    0xbf597fc7,
+    0xc6e00bf3,
+    0xd5a79147,
+    0x06ca6351,
+    0x14292967,
+    0x27b70a85,
+    0x2e1b2138,
+    0x4d2c6dfc,
+    0x53380d13,
+    0x650a7354,
+    0x766a0abb,
+    0x81c2c92e,
+    0x92722c85,
+    0xa2bfe8a1,
+    0xa81a664b,
+    0xc24b8b70,
+    0xc76c51a3,
+    0xd192e819,
+    0xd6990624,
+    0xf40e3585,
+    0x106aa070,
+    0x19a4c116,
+    0x1e376c08,
+    0x2748774c,
+    0x34b0bcb5,
+    0x391c0cb3,
+    0x4ed8aa4a,
+    0x5b9cca4f,
+    0x682e6ff3,
+    0x748f82ee,
+    0x78a5636f,
+    0x84c87814,
+    0x8cc70208,
+    0x90befffa,
+    0xa4506ceb,
+    0xbef9a3f7,
+    0xc67178f2,
   ];
   final h = <int>[
-    0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-    0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+    0x6a09e667,
+    0xbb67ae85,
+    0x3c6ef372,
+    0xa54ff53a,
+    0x510e527f,
+    0x9b05688c,
+    0x1f83d9ab,
+    0x5be0cd19,
   ];
   final msg = Uint8List.fromList(data);
   final bitLen = msg.length * 8;
@@ -49,7 +108,8 @@ String sha256Hex(List<int> data) {
   for (var off = 0; off < padded; off += 64) {
     final w = List<int>.filled(64, 0);
     for (var i = 0; i < 16; i++) {
-      w[i] = (buf[off + i * 4] << 24) |
+      w[i] =
+          (buf[off + i * 4] << 24) |
           (buf[off + i * 4 + 1] << 16) |
           (buf[off + i * 4 + 2] << 8) |
           buf[off + i * 4 + 3];
@@ -97,9 +157,13 @@ String sha256Hex(List<int> data) {
 int bankCount([String file = 'lib/features/learn_tab.dart']) {
   final source = File(file).readAsStringSync();
   final match = RegExp(r'const lessonCount = (\d+);').firstMatch(source);
-  expect(match, isNotNull,
-      reason: 'lessonCount is gone from learn_tab.dart; the art would paint '
-          'nothing and this check would pass over an empty bank');
+  expect(
+    match,
+    isNotNull,
+    reason:
+        'lessonCount is gone from learn_tab.dart; the art would paint '
+        'nothing and this check would pass over an empty bank',
+  );
   return int.parse(match!.group(1)!);
 }
 
@@ -109,21 +173,29 @@ int paintedFor(int bank) => bank < 100 ? bank : (bank ~/ 100) * 100;
 
 void main() {
   test('the sha256 helper matches a known answer', () {
-    expect(sha256Hex(utf8.encode('abc')),
-        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
-        reason: 'a hash function that is quietly wrong would pass every check '
-            'below, so it is pinned to the published value for "abc"');
-    expect(sha256Hex(const <int>[]),
-        'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
+    expect(
+      sha256Hex(utf8.encode('abc')),
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+      reason:
+          'a hash function that is quietly wrong would pass every check '
+          'below, so it is pinned to the published value for "abc"',
+    );
+    expect(
+      sha256Hex(const <int>[]),
+      'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+    );
   });
 
-  test('every shipping feature graphic matches its hash and its painted count',
-      () {
+  test('every shipping feature graphic matches its hash and its painted count', () {
     final manifest = File('store/art_manifest.txt');
-    expect(manifest.existsSync(), isTrue,
-        reason: 'store/art_manifest.txt is written by store/make_store_graphics.py '
-            'and is what ties the shipping image to the bank; without it nothing '
-            'checks the file the store uploads');
+    expect(
+      manifest.existsSync(),
+      isTrue,
+      reason:
+          'store/art_manifest.txt is written by store/make_store_graphics.py '
+          'and is what ties the shipping image to the bank; without it nothing '
+          'checks the file the store uploads',
+    );
 
     final bank = bankCount();
     final floor = paintedFor(bank);
@@ -145,20 +217,28 @@ void main() {
       }
       final actual = sha256Hex(f.readAsBytesSync());
       if (actual != recorded) {
-        bad.add('$path: sha256 is $actual but the manifest records $recorded. '
-            'The shipping image was changed without the generator, or a stale '
-            'copy was left here.');
+        bad.add(
+          '$path: sha256 is $actual but the manifest records $recorded. '
+          'The shipping image was changed without the generator, or a stale '
+          'copy was left here.',
+        );
       }
       // 0 means the art makes no count claim at all, which cannot drift.
       // Any other painted count must state the bank exactly as floored.
       if (painted != 0 && painted != floor) {
-        bad.add('$path: the image paints $painted but the bank of $bank states '
-            '$floor. Regenerate the art.');
+        bad.add(
+          '$path: the image paints $painted but the bank of $bank states '
+          '$floor. Regenerate the art.',
+        );
       }
     }
-    expect(rows, greaterThanOrEqualTo(1),
-        reason: 'the generator ships one graphic per shipping locale; finding '
-            'fewer means the manifest stopped being written');
+    expect(
+      rows,
+      greaterThanOrEqualTo(1),
+      reason:
+          'the generator ships one graphic per shipping locale; finding '
+          'fewer means the manifest stopped being written',
+    );
     expect(bad, isEmpty, reason: bad.join('\n'));
   });
 }
