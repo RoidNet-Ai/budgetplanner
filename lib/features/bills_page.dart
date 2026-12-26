@@ -6,6 +6,7 @@ import '../core/period.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 import 'date_label.dart';
+import 'package:clock/clock.dart';
 
 /// Monthly bills on their own page: what falls due this period, the paid
 /// tick, and what is still to pay. One job per page.
@@ -22,7 +23,7 @@ class _BillsPageState extends State<BillsPage> {
   late List<Bill> bills = widget.store.bills;
   S get s => widget.s;
 
-  DateTime get periodStart => widget.store.frame.startOf(DateTime.now());
+  DateTime get periodStart => widget.store.frame.startOf(clock.now());
 
   List<DueBill> get due => billsDueIn(
     periodStart,
@@ -109,7 +110,7 @@ class _BillsPageState extends State<BillsPage> {
     }
     if (label.isEmpty || cents <= 0 || dueDay < 1 || dueDay > 31) return;
     final bill = Bill(
-      id: existing?.id ?? 'bill${DateTime.now().microsecondsSinceEpoch}',
+      id: existing?.id ?? 'bill${clock.now().microsecondsSinceEpoch}',
       nameEn: label,
       nameAr: label,
       categoryId:

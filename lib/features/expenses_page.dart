@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/layout.dart';
+
 import '../core/budget_math.dart';
 import '../core/period.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 import 'add_expense.dart';
 import 'date_label.dart';
+import 'package:clock/clock.dart';
 
 enum ExpenseSort { newest, oldest, biggest, smallest }
 
@@ -81,10 +84,10 @@ class _ExpensesPageState extends State<ExpensesPage> {
       context,
       s: s,
       categories: store.categories,
-      date: DateTime.now(),
+      date: clock.now(),
     );
     if (result == null || !mounted) return;
-    final now = DateTime.now();
+    final now = clock.now();
     await store.setEntries([
       ...store.entries,
       Entry(
@@ -229,7 +232,7 @@ class _ExpensesPageState extends State<ExpensesPage> {
     return Scaffold(
       appBar: AppBar(title: Text(s.t('expenses_title'))),
       body: SafeArea(
-        child: ListView(
+        child: FillListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
             Text(s.t('expenses_intro'), style: theme.textTheme.bodyLarge),

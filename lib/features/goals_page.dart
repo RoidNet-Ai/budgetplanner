@@ -7,6 +7,7 @@ import '../core/layout.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 import 'paywall_page.dart';
+import 'package:clock/clock.dart';
 
 /// Savings goals. One goal is free; more are Pro. A goal that already
 /// exists is never locked when Pro ends: it stays visible, editable and
@@ -113,7 +114,7 @@ class _GoalsPageState extends State<GoalsPage> {
     await _save([
       ...goals,
       SavingsGoal(
-        id: 'goal${DateTime.now().microsecondsSinceEpoch}',
+        id: 'goal${clock.now().microsecondsSinceEpoch}',
         name: label,
         targetCents: targetCents,
         savedCents: savedCents,
@@ -273,13 +274,14 @@ class _GoalsPageState extends State<GoalsPage> {
     return Scaffold(
       appBar: AppBar(title: Text(s.t('goals_title'))),
       body: SafeArea(
-        child: ListView(
+        child: FillListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           children: [
-            // A Pro reader is never told that Pro opens more: it is their app,
-            // and a store frame may not carry tier language either.
+            // The upsell belongs to the person who has not bought Pro. Telling
+            // a Pro user that one goal is open to them, while they look at
+            // three, was wrong in the app and promotion on the frame.
             Text(
-              s.t(Billing.isPro.value ? 'goals_intro_pro' : 'goals_intro'),
+              s.t(Billing.gating ? 'goals_intro' : 'goals_intro_pro'),
               style: theme.textTheme.bodyLarge,
             ),
             const SizedBox(height: 16),

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/layout.dart';
+
 import '../core/billing.dart';
 import '../core/budget_math.dart';
 import '../core/insights.dart';
@@ -9,6 +11,7 @@ import '../core/store.dart';
 import '../core/strings.dart';
 import 'date_label.dart';
 import 'paywall_page.dart';
+import 'package:clock/clock.dart';
 
 /// Pro cash-flow forecast: from the unpaid bills and the next payday,
 /// will the money last, and if not, when does it run short? An estimate
@@ -27,7 +30,7 @@ class _ForecastPageState extends State<ForecastPage> {
 
   CashflowForecast _forecast() {
     final store = widget.store;
-    final now = DateTime.now();
+    final now = clock.now();
     final today = DateTime(now.year, now.month, now.day);
     final period = buildPeriod(
       categories: store.categories,
@@ -159,7 +162,7 @@ class _ForecastPageState extends State<ForecastPage> {
               );
             }
             final f = _forecast();
-            return ListView(
+            return FillListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
                 Text(s.t('forecast_intro'), style: theme.textTheme.bodyLarge),

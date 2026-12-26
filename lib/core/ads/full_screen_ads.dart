@@ -7,6 +7,7 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import '../billing.dart';
 import 'ad_config.dart';
 import 'ads_init.dart';
+import 'package:clock/clock.dart';
 
 /// Interstitial and app-open placements, kept deliberately rare.
 ///
@@ -73,11 +74,11 @@ class FullScreenAds with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
-      _backgroundedAt = DateTime.now();
+      _backgroundedAt = clock.now();
     } else if (state == AppLifecycleState.resumed) {
       final away = _backgroundedAt == null
           ? Duration.zero
-          : DateTime.now().difference(_backgroundedAt!);
+          : clock.now().difference(_backgroundedAt!);
       _backgroundedAt = null;
       if (away >= _minBackground) _maybeShowAppOpen();
     }
@@ -112,7 +113,7 @@ class FullScreenAds with WidgetsBindingObserver {
         onAdLoaded: (ad) {
           debugPrint('${AdsInit.logTag}: app-open loaded');
           _appOpen = ad;
-          _appOpenLoadedAt = DateTime.now();
+          _appOpenLoadedAt = clock.now();
         },
         onAdFailedToLoad: (error) {
           debugPrint(
@@ -127,7 +128,7 @@ class FullScreenAds with WidgetsBindingObserver {
   bool get _gapPassed {
     final last = _lastFullScreenShown;
     return last == null ||
-        DateTime.now().difference(last) >= _interstitialGap;
+        clock.now().difference(last) >= _interstitialGap;
   }
 
   /// A lesson was finished. Shows the interstitial on every third
@@ -153,14 +154,14 @@ class FullScreenAds with WidgetsBindingObserver {
   void _maybeShowAppOpen() {
     if (!_adsAllowed || _showing) return;
     final last = _lastFullScreenShown;
-    if (last != null && DateTime.now().difference(last) < _appOpenGap) {
+    if (last != null && clock.now().difference(last) < _appOpenGap) {
       return;
     }
     final ad = _appOpen;
     final loadedAt = _appOpenLoadedAt;
     if (ad == null ||
         loadedAt == null ||
-        DateTime.now().difference(loadedAt) >= _appOpenExpiry) {
+        clock.now().difference(loadedAt) >= _appOpenExpiry) {
       ad?.dispose();
       _appOpen = null;
       _loadAppOpen();
@@ -173,7 +174,7 @@ class FullScreenAds with WidgetsBindingObserver {
 
   void _showInterstitial(InterstitialAd ad) {
     _showing = true;
-    _lastFullScreenShown = DateTime.now();
+    _lastFullScreenShown = clock.now();
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdShowedFullScreenContent: (_) =>
           debugPrint('${AdsInit.logTag}: interstitial shown'),
@@ -200,7 +201,7 @@ class FullScreenAds with WidgetsBindingObserver {
 
   void _showAppOpen(AppOpenAd ad) {
     _showing = true;
-    _lastFullScreenShown = DateTime.now();
+    _lastFullScreenShown = clock.now();
     ad.fullScreenContentCallback = FullScreenContentCallback(
       onAdShowedFullScreenContent: (_) =>
           debugPrint('${AdsInit.logTag}: app-open shown'),
@@ -228,6 +229,6 @@ class FullScreenAds with WidgetsBindingObserver {
   /// A rewarded ad is about to show: stamp it so the resume that follows
   /// it can never stack an app-open ad on top.
   void noteRewardedShown() {
-    _lastFullScreenShown = DateTime.now();
+    _lastFullScreenShown = clock.now();
   }
 }

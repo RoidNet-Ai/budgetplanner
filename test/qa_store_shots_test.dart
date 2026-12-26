@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:budgetplanner/core/config/app_config.dart';
 import 'package:budgetplanner/core/daily_budget.dart';
 import 'package:budgetplanner/core/debt.dart';
 import 'package:budgetplanner/core/period.dart';
@@ -262,7 +263,12 @@ void main() {
         savedCents: 90000,
       ),
     ]);
-    await store.setCurrency(locale == 'ar' ? 'SAR' : 'USD');
+    // The same currency in every language. This read `locale == 'ar' ? 'SAR' : 'USD'`, so the
+    // Arabic set showed the same figures as Saudi riyals and the English set as dollars - the
+    // exact defect cb198e9 fixed in the app, left standing in the harness that draws the store
+    // art. capture_seed.dart already pins the currency for the same reason; this line was
+    // overriding it.
+    await store.setCurrency(AppConfig.defaultCurrency);
 
     // A phone frame by default; QA_W/QA_H/QA_DPR capture a tablet instead, at
     // the logical size the tablet reports so the layout is the real one.

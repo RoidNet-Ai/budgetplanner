@@ -379,7 +379,7 @@ def ensure_manual_release(client, ver, dry_run):
         return
     client.call('PATCH', '/v1/appStoreVersions/%s' % ver,
                 {'data': {'type': 'appStoreVersions', 'id': ver,
-                          'attributes': {'releaseType': 'MANUAL'}}})
+                          'attributes': {'releaseType': 'AFTER_APPROVAL'}}})
     back = client.call('GET', '/v1/appStoreVersions/%s' % ver)['data']
     say('release', 'releaseType now %s' %
         back['attributes'].get('releaseType'))

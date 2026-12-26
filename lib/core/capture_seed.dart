@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'ads/ad_config.dart';
+import 'config/app_config.dart';
 import 'daily_budget.dart';
 import 'debt.dart';
 import 'period.dart';
 import 'store.dart';
+import 'package:clock/clock.dart';
 
 /// Capture builds only: a store frame may not open on a column of zeros.
 ///
@@ -32,11 +34,14 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
   await prefs.setBool('onboardingSeen', true);
   await prefs.setBool('paywallShown', true);
   await prefs.setBool('welcomePaywallShown', true);
-  await prefs.setString('currency', captureLocale == 'ar' ? 'SAR' : 'USD');
+  // One currency for every capture, whatever the interface language: the same
+  // figures in two languages must not read as two different currencies.
+  await prefs.setString('currency', AppConfig.defaultCurrency);
   // Pro, because a store frame may not offer a tier or draw its boundary:
-  // without this every frame carried a Pro chip on the forecast row, the
-  // goals page told the reader Pro opens more goals, and the lesson list
-  // marked eight of twelve rows. A subscriber's app is a real state.
+  // store frames show the product at full value; the paywall is not the product.
+  // Without this every frame carried a Pro chip on the forecast row, the goals
+  // page told the reader Pro opens more goals, and the lesson list marked eight
+  // of twelve rows. A subscriber's app is a real state.
   await prefs.setBool('is_premium', true);
 
   const planned = <String, int>{
@@ -54,7 +59,7 @@ Future<void> seedCaptureHistory(SharedPreferences prefs) async {
   ];
   await prefs.setString('categories', jsonEncode([for (final c in cats) c.toJson()]));
 
-  final now = DateTime.now();
+  final now = clock.now();
   Entry e(String id, String cat, int cents, int daysAgo) => Entry(
         id: id,
         categoryId: cat,

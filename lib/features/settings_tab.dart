@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
+
+import '../core/layout.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -16,6 +18,7 @@ import '../core/widgets/roidnet_settings_section.dart';
 import 'categories_page.dart';
 import 'expenses_page.dart';
 import 'paywall_page.dart';
+import 'package:clock/clock.dart';
 
 /// Settings: language, currency, Pro, backup/restore and the store's
 /// subscription page. Backup and restore are free, always: the budget
@@ -228,7 +231,7 @@ class SettingsTab extends StatelessWidget {
     if (all) {
       await store.resetAllData();
     } else {
-      final now = DateTime.now();
+      final now = clock.now();
       final start = store.frame.startOf(now);
       await store.resetPeriod(start, store.frame.next(start));
     }
@@ -273,7 +276,7 @@ class SettingsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ListView(
+    return FillListView(
       padding: const EdgeInsets.all(16),
       children: [
         Text(s.t('language'), style: theme.textTheme.titleMedium),

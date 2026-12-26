@@ -1,0 +1,180 @@
+name: Tablet emulator proof
+
+# The tablet layout on a real tablet-size emulator, both languages: the
+# pages must fill the height instead of ending halfway down. Capture build
+# only (seeded figures, ads off); nothing here ships or uploads anywhere.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'lib/core/layout.dart'
+      - 'lib/features/**'
+      - '.github/workflows/tablet_emulator.yml'
+      - 'tool/tablet_emulator_shots.py'
+
+concurrency:
+  group: tablet-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tablet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        locale: [en, ar]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+      - run: flutter pub get
+      # A retry does not help a registry that throttles the whole runner range: run
+      # 51545503344 retried twice with backoff and the third attempt met the same 429
+      # from Maven Central, while the Arabic leg in the same run got through. The
+      # dependencies do not change between runs, so keep them and stop asking.
+      - name: Cache the Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+      # A Gradle resolve that hits a registry throttle reports exactly like a code
+      # failure. The Arabic leg of run 51541552323 went red on five 429s from Maven
+      # Central and never reached this app's code, and nothing in the log said so in
+      # words a reader would act on. Retry the network failures with backoff, and
+      # name which kind of failure this was when it finally gives up.
+      - name: Build capture APK (seeded, ads off, this language)
+        run: |
+          set -o pipefail
+          attempt=1
+          max=3
+          while true; do
+            log="/tmp/gradle-$attempt.log"
+            if flutter build apk --debug --target-platform android-x64 \
+                 --dart-define=CAPTURE_MODE=true \
+                 --dart-define=CAPTURE_LOCALE=${{ matrix.locale }} 2>&1 | tee "$log"; then
+              exit 0
+            fi
+            # Say what is in the log, not what it might mean. An earlier version of
+            # this step printed "hit the network, not the code" three times for a
+            # range-wide 429 - a diagnosis it had not made. A 429 is a fact about
+            # the registry; "the code is fine" is not something this step can know.
+            code=$(grep -oE 'status code [0-9]{3}' "$log" | head -1 | awk '{print $3}')
+            host=$(grep -oE "Could not GET 'https://[^/']+" "$log" | head -1 | sed "s|.*//||")
+            net=$(grep -cE 'Connection reset|Read timed out|UnknownHost|threw an error while downloading' "$log" || true)
+            if [ -n "$code" ] || [ "$net" -gt 0 ]; then
+              if [ -n "$code" ]; then
+                echo "attempt $attempt: HTTP $code from ${host:-a dependency host} while resolving dependencies"
+              else
+                echo "attempt $attempt: the dependency host did not answer (no HTTP status in the log)"
+              fi
+              grep -E 'status code|Could not GET|Could not resolve' "$log" | tail -3
+              if [ "$attempt" -ge "$max" ]; then
+                echo "::error::the build failed after $attempt attempts resolving dependencies - see the host and status above. Nothing here says the app's code is wrong, and nothing here says it is right."
+                exit 1
+              fi
+              echo "retrying in $((attempt * 20))s"
+              sleep $((attempt * 20))
+              attempt=$((attempt + 1))
+              continue
+            fi
+            echo "::error::the build failed and the log holds no HTTP status and no connection error - this one is the app's code or its build config, and a retry would fail the same way"
+            exit 1
+          done
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Tablet shots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: Nexus 10
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: CAPTURE_LOCALE=${{ matrix.locale }} python3 tool/tablet_emulator_shots.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tablet-shots-${{ matrix.locale }}
+          path: build/tablet-shots/
+          if-no-files-found: error
+
+  # One writer, one commit, and it is the last step of the lane. The captures used to be uploaded as an
+  # artifact and carried into store/frames/tablet by hand once, on 19 December, so the tree nothing wrote
+  # sat there looking like art while the app was fixed underneath it - the Arabic tablet frame drew
+  # riyals for three weeks after the app stopped. A tree that ships is written by a lane, and a lane with
+  # two jobs committing to one tree is a race, so the captures are matrix jobs and this is the only
+  # committer.
+  commit:
+    needs: tablet
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: build/tablet-download
+      # The composer resizes with Pillow, and this job is a fresh runner: the
+      # capture jobs installed their packages in their own jobs. Run 51550844489's
+      # commit job died here with ModuleNotFoundError: No module named 'PIL'.
+      - name: Pillow
+        run: python3 -m pip install --quiet --disable-pip-version-check pillow
+      - name: Put the captures where the composer reads them
+        run: |
+          python3 - <<'PY2'
+          import glob, os, shutil
+          from PIL import Image
+          # The lane captures one tablet size; the Play sets need the 7-inch and 10-inch canvases the
+          # committed tree already uses, so the 7-inch copy is the same capture at its own size.
+          SIZES = {'10': None, '7': (1200, 1920)}
+          for inch, resize in SIZES.items():
+              for lang in ('en', 'ar'):
+                  src = sorted(glob.glob(f'build/tablet-download/tablet-shots-{lang}/{lang}-*.png'))
+                  dst = f'store/frames/tablet/{inch}/{lang}'
+                  os.makedirs(dst, exist_ok=True)
+                  for path in src:
+                      name = 'bp-' + os.path.basename(path).split('-', 1)[1]
+                      target = os.path.join(dst, name)
+                      if resize is None:
+                          shutil.copyfile(path, target)
+                      else:
+                          Image.open(path).convert('RGB').resize(resize, Image.LANCZOS).save(target)
+                      print(target)
+          PY2
+      - name: The captures are built from the head
+        run: |
+          git fetch -q origin "+refs/heads/${{ github.event.repository.default_branch }}:refs/remotes/origin/${{ github.event.repository.default_branch }}" || true
+          head=$(git rev-parse HEAD)
+          upstream=$(git rev-parse "refs/remotes/origin/${{ github.event.repository.default_branch }}" 2>/dev/null || echo "")
+          echo "capture commit $head, head $upstream"
+          if [ -z "$upstream" ] || [ "$head" != "$upstream" ]; then
+            echo "::error::these captures were taken from $head, which is not the head of the default branch ($upstream). Committing them would put older pictures beside newer code."
+            exit 1
+          fi
+      - name: Commit the tablet captures
+        run: |
+          git config user.name "Instinct"
+          git config user.email "agent@roidnet.ai"
+          git add store/frames/tablet
+          git commit -m "tablet: the lane writes store/frames/tablet, captured from $(git rev-parse --short HEAD)" || echo "nothing to commit"
+          git push

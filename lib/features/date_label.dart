@@ -38,3 +38,23 @@ String dateLabel(S s, DateTime d) {
       ? '$day\u00A0${monthsAr[d.month - 1]}'
       : '$day\u00A0${monthsEn[d.month - 1]}';
 }
+
+/// The same date in the shortest form the app writes, for a line that has to
+/// fit a narrow card: "28 Dec". The full month name does not fit the next-bill
+/// row at 800dp two-pane, and an unbreakable unit wider than its line is broken
+/// by the text engine inside the word ("Decem / ber"), which is worse than a
+/// shorter name.
+String shortDateLabel(S s, DateTime d) {
+  const monthsEn = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  const monthsAr = [
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ];
+  final day = s.digits(d.day);
+  return s.rtl
+      ? '$day\u00A0${monthsAr[d.month - 1]}'
+      : '$day\u00A0${monthsEn[d.month - 1]}';
+}

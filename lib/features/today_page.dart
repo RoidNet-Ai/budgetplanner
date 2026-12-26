@@ -17,6 +17,7 @@ import 'learn_tab.dart';
 import 'paydays_page.dart';
 import 'planner_tab.dart';
 import 'reports_page.dart';
+import 'package:clock/clock.dart';
 
 /// The daily home: one number (safe to spend today), what was spent
 /// today, the next bill, and one big action. Everything else is a
@@ -35,7 +36,7 @@ class _TodayPageState extends State<TodayPage> {
   Store get store => widget.store;
 
   DailyBudget get daily {
-    final now = DateTime.now();
+    final now = clock.now();
     final period = buildPeriod(
       categories: store.categories,
       entries: store.entries,
@@ -67,10 +68,10 @@ class _TodayPageState extends State<TodayPage> {
       context,
       s: s,
       categories: store.categories,
-      date: DateTime.now(),
+      date: clock.now(),
     );
     if (result == null || !mounted) return;
-    final now = DateTime.now();
+    final now = clock.now();
     await store.setEntries([
       ...store.entries,
       Entry(
@@ -191,13 +192,17 @@ class _TodayPageState extends State<TodayPage> {
             key: const ValueKey('today-next-bill'),
             leading: const Icon(Icons.receipt_long_outlined, size: 32),
             title: Text(s.t('next_bill'), style: theme.textTheme.titleMedium),
+            // One string, no hard break: the line wraps where the device and
+            // the text scale put it, which is what a localized line has to do.
+            // The date is short ("28 Dec") so the whole unit fits the narrow
+            // pane instead of being broken inside the month.
             subtitle: Text(
               d.nextBill == null
                   ? s.t('no_next_bill')
                   : s.f('next_bill_line', {
                       'name': d.nextBill!.bill.name(s.code),
                       'amount': s.money(d.nextBill!.bill.cents),
-                      'date': dateLabel(s, d.nextBill!.due),
+                      'date': shortDateLabel(s, d.nextBill!.due),
                     }),
               style: theme.textTheme.bodyLarge,
             ),
@@ -297,7 +302,10 @@ class _TodayPageState extends State<TodayPage> {
           Icons.trending_up_outlined,
           s.t('section_forecast'),
           () => _open(ForecastPage(store: store, s: s)),
-          pro: true,
+          // A chip that says the feature is paid, shown to the person who has
+          // already paid for it, is wrong twice: misleading in the app and
+          // promotion on a store screenshot.
+          pro: Billing.gating,
           keyName: 'today-section-forecast',
         ),
         _section(
@@ -311,7 +319,7 @@ class _TodayPageState extends State<TodayPage> {
           theme,
           Icons.calendar_month_outlined,
           s.t('section_paydays'),
-          () => _open(PaydaysPage(store: store, s: s, today: DateTime.now())),
+          () => _open(PaydaysPage(store: store, s: s, today: clock.now())),
           keyName: 'today-section-paydays',
         ),
         _section(

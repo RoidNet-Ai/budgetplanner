@@ -1,6 +1,8 @@
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/layout.dart';
+
 import '../core/ads/ad_config.dart';
 import '../core/ads/ads_init.dart';
 import '../core/ads/full_screen_ads.dart';
@@ -18,6 +20,7 @@ import 'paywall_page.dart';
 import 'period_tab.dart';
 import 'planner_tab.dart';
 import 'reports_page.dart';
+import 'package:clock/clock.dart';
 
 const lessonCount = 12;
 
@@ -63,7 +66,7 @@ class _LearnTabState extends State<LearnTab> {
     final s = widget.s;
     final theme = Theme.of(context);
     final done = widget.store.done;
-    return ListView(
+    return FillListView(
       padding: const EdgeInsets.all(16),
       children: [
         Text(s.t('course_title'), style: theme.textTheme.headlineSmall),
@@ -256,10 +259,10 @@ class _LessonPageState extends State<LessonPage> {
           context,
           s: s,
           categories: store.categories,
-          date: DateTime.now(),
+          date: clock.now(),
         );
         if (result != null) {
-          final now = DateTime.now();
+          final now = clock.now();
           await store.setEntries([
             ...store.entries,
             Entry(
@@ -291,7 +294,7 @@ class _LessonPageState extends State<LessonPage> {
       case 8:
         await push(GoalsPage(store: store, s: s));
       case 11:
-        await push(PaydaysPage(store: store, s: s, today: DateTime.now()));
+        await push(PaydaysPage(store: store, s: s, today: clock.now()));
       case 12:
         await push(DebtsPage(store: store, s: s));
       default:
@@ -454,7 +457,7 @@ class _LessonPageState extends State<LessonPage> {
     return Scaffold(
       appBar: AppBar(title: Text('${s.t('lesson')} ${digits(s, i)}')),
       body: SafeArea(
-        child: ListView(
+        child: FillListView(
           key: ValueKey('lesson-page-$page'),
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           children: [
@@ -464,12 +467,13 @@ class _LessonPageState extends State<LessonPage> {
               borderRadius: BorderRadius.circular(6),
             ),
             const SizedBox(height: 8),
+            // A page of the lesson, not a step of it. The body below counts
+            // the four practice steps, so a progress label that also said
+            // "step" read as a second, contradicting count: the page showed
+            // "Step 2 of 9" above "Step 1 of 4".
             Text(
-              // Page, not step: the bar tracks the lesson's pages, and the label
-              // further down this page counts the lesson's four steps. Two
-              // counters both called "Step" told the reader nothing.
-              s.f('lesson_page_of', {
-                'step': digits(s, page + 1),
+              s.f('lesson_page', {
+                'page': digits(s, page + 1),
                 'total': digits(s, LessonPage.pageCount),
               }),
               key: const ValueKey('lesson-progress'),

@@ -17,6 +17,14 @@ class AppConfig {
   // shared fleet colour.
   static const Color seed = Color(0xFF0B6E4F);
   static const String defaultLocale = 'en';
+
+  /// The currency a person sees before they pick one.
+  ///
+  /// Currency is the person's own setting and is stored with their data. It is
+  /// deliberately not derived from the interface language: an Arabic speaker
+  /// in Turkey budgets in lira, and a language switch must never relabel the
+  /// money already on the screen.
+  static const String defaultCurrency = 'USD';
   static const String feedbackCollection = 'feedback';
   static String get privacyPolicyUrl =>
       'https://roidnet.com/links/app-privacy.html?utm_source=$packageSuffix';

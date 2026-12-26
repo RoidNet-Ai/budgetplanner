@@ -228,7 +228,7 @@ class S {
     'spent_today': 'Spent today',
     'left_period_short': 'Left this period',
     'next_bill': 'Next bill',
-    'next_bill_line': '{name} · {amount} · due {date}',
+    'next_bill_line': '{name} · {amount} · due\u00A0{date}',
     'no_next_bill': 'No unpaid bill is due this period.',
     'add_expense': 'Add an expense',
     'add_expense_amount': 'How much?',
@@ -248,11 +248,8 @@ class S {
     'rewarded_card_title': 'Open one more lesson',
     'rewarded_card_body': 'Watch a short ad to open the next locked lesson.',
     'goals_title': 'Savings goals',
-    // Two versions, because telling a Pro subscriber that Pro opens more goals
-    // is a bug, and because the free one read badly: "one goal is open to
-    // you" is not how anyone says it.
-    'goals_intro': 'One goal comes with the free app. Pro keeps as many as you like. Every goal is yours to edit.',
-    'goals_intro_pro': 'Set a target, add money when you can, and the bar shows how far you have come.',
+    'goals_intro': 'One goal is open to you. Pro opens more goals. Your goal is always yours to edit.',
+    'goals_intro_pro': 'Your goals are yours to edit, any time.',
     'goal_add': 'Add a goal',
     'goal_name': 'Goal name',
     'goal_target': 'Target amount',
@@ -320,7 +317,7 @@ class S {
     // four steps this page is. Calling both "Step" left a reader with no way
     // to tell "2 of 9" from "1 of 4".
     'lesson_step': 'Step {step} of {total}',
-    'lesson_page_of': 'Page {step} of {total}',
+    'lesson_page': 'Page {page} of {total}',
     'lesson_example': 'A real example',
     'lesson_mistake': 'Watch out',
     'lesson_try': 'Try it in the app',
@@ -668,7 +665,7 @@ class S {
     'spent_today': 'صرفت اليوم',
     'left_period_short': 'المتبقي في الفترة',
     'next_bill': 'الفاتورة القادمة',
-    'next_bill_line': '{name} · {amount} · تستحق {date}',
+    'next_bill_line': '{name} · {amount} · تستحق\u00A0{date}',
     'no_next_bill': 'لا فاتورة غير مدفوعة تستحق في هذه الفترة.',
     'add_expense': 'أضف مصروفًا',
     'add_expense_amount': 'كم المبلغ؟',
@@ -689,9 +686,8 @@ class S {
     'rewarded_card_body': 'شاهد إعلانًا قصيرًا لفتح الدرس المقفل التالي.',
     'goals_title': 'أهداف الادخار',
     'goals_intro':
-        'هدف واحد مع النسخة المجانية. وبرو يحفظ ما تشاء من الأهداف. كل هدف لك لتعديله.',
-    'goals_intro_pro':
-        'حدد هدفًا، وأضف ما تستطيع، وسيوضح الشريط كم اقتربت.',
+        'هدف واحد مفتوح لك. برو يفتح أهدافًا أكثر. هدفك دائمًا لك لتعديله.',
+    'goals_intro_pro': 'أهدافك لك، تعدّلها وقتما تشاء.',
     'goal_add': 'أضف هدفًا',
     'goal_name': 'اسم الهدف',
     'goal_target': 'المبلغ المستهدف',
@@ -752,7 +748,7 @@ class S {
     'currency_label': 'العملة',
     'lesson_goal': 'هدفك',
     'lesson_step': 'الخطوة {step} من {total}',
-    'lesson_page_of': 'الصفحة {step} من {total}',
+    'lesson_page': 'الصفحة {page} من {total}',
     'lesson_example': 'مثال حقيقي',
     'lesson_mistake': 'انتبه',
     'lesson_try': 'جرّب في التطبيق',

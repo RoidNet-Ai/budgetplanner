@@ -8,6 +8,7 @@ import '../core/layout.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
 import 'paywall_page.dart';
+import 'package:clock/clock.dart';
 
 /// The debts the person is paying off, and what the interest costs.
 ///
@@ -141,7 +142,7 @@ class _DebtsPageState extends State<DebtsPage> {
     final label = name.text.trim();
     if (label.isEmpty || principalCents <= 0 || paymentCents <= 0) return;
     final debt = Debt(
-      id: existing?.id ?? 'debt${DateTime.now().microsecondsSinceEpoch}',
+      id: existing?.id ?? 'debt${clock.now().microsecondsSinceEpoch}',
       name: label,
       principalCents: principalCents,
       annualBps: bps,
@@ -187,7 +188,7 @@ class _DebtsPageState extends State<DebtsPage> {
     return Scaffold(
       appBar: AppBar(title: Text(s.t('debts_title'))),
       body: SafeArea(
-        child: ListView(
+        child: FillListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
             Text(s.t('debts_intro'), style: theme.textTheme.bodyMedium),

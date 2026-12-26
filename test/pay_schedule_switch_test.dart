@@ -48,6 +48,44 @@ void main() {
     expect(switched.next(boundary).difference(boundary).inDays, 28);
   });
 
+  // Deterministic on purpose: the two tests above read DateTime.now(), and one
+  // of them went red on 25 December simply because December rolled out of the
+  // payday window. These two pin the day instead.
+  test('the schedule chosen last owns the day it was chosen', () {
+    final monthly = const PaySchedule.monthly(25);
+    final four = PaySchedule.fourWeekly(DateTime(2026, 10, 29));
+    final day = DateTime(2026, 12, 25);
+
+    // Two switches on one day: monthly, four-weekly, monthly, four-weekly.
+    final frame = frameForHistory(
+      [monthly, four, monthly, four],
+      [null, day, day, day],
+    );
+
+    // The last choice is in force today. Before this was fixed the guard pushed
+    // its boundary to 21 January and today was read by the monthly era, so the
+    // app said the period started on the 25th while the person was on a
+    // four-weekly cycle whose period began on the 24th.
+    expect(
+      frame.startOf(day),
+      frameFor(four).startOf(day),
+      reason: 'the era in force today is the one chosen last',
+    );
+    expect(frame.startOf(day), DateTime(2026, 12, 24));
+  });
+
+  test('a single switch still reports the true start of the period', () {
+    final monthly = const PaySchedule.monthly(25);
+    final four = PaySchedule.fourWeekly(DateTime(2026, 10, 29));
+    final day = DateTime(2026, 12, 25);
+    final frame = frameForHistory([monthly, four], [null, day]);
+
+    // The four-weekly period containing today began on the last real payday.
+    expect(frame.startOf(day), DateTime(2026, 12, 24));
+    // A date from before the switch is still read by the monthly frame.
+    expect(frame.startOf(DateTime(2026, 11, 1)), DateTime(2026, 10, 25));
+  });
+
   test('switching twice keeps three eras, each reading its own dates', () async {
     // What a curious person does in the first five minutes: monthly, then
     // four-weekly, then back to monthly. Each era must still be read by the

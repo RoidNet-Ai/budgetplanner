@@ -3,6 +3,7 @@ import 'package:purchases_flutter/purchases_flutter.dart' hide Store;
 
 import 'ads/ad_config.dart';
 import 'config/iap_config.dart';
+import 'ads/ad_config.dart';
 import 'store.dart';
 
 /// Pro entitlement state, fail-closed.
@@ -50,13 +51,13 @@ class Billing {
   /// [start] is always configured. Production callers never pass it.
   static Future<void> start(Store store, {String? keyOverride}) async {
     isPro.value = store.cachedPro;
-    // A capture build has no store connection and must not have one: the SDK
-    // answers "no active entitlement" for a device that never bought anything
-    // and _apply then writes that answer back over the seeded entitlement, so
-    // the frames came back in the free state with the upsell line and the Pro
-    // chips on them. The cached entitlement is the whole truth for a capture.
+    // A capture build has no store account behind it, so the store's answer is
+    // "this anonymous identity owns nothing" and it would clear the entitlement
+    // the capture sets, mid-session, several screens into a set. The store check
+    // is skipped there for the same reason ads are: a screenshot lane must show
+    // the app's screens, not the absence of a store account.
     if (AdConfig.captureMode) {
-      debugPrint('Billing: capture build, pro=${isPro.value} from cache');
+      debugPrint('Billing: capture build, store check skipped, pro=${isPro.value}');
       return;
     }
     final key =

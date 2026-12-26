@@ -8,6 +8,7 @@ import 'daily_budget.dart';
 import 'debt.dart';
 import 'paydays.dart';
 import 'period.dart';
+import 'package:clock/clock.dart';
 
 /// On-device settings. Nothing leaves the phone.
 class Store {
@@ -76,9 +77,10 @@ class Store {
       _p.setBool('welcomePaywallShown', true);
 
   /// Currency label the person picked in onboarding (a code like USD or
-  /// SAR), shown beside amounts. Empty until picked; amounts themselves
-  /// are unitless hundredths either way.
-  String get currency => _p.getString('currency') ?? '';
+  /// SAR), shown beside amounts. Amounts themselves are unitless hundredths
+  /// either way. Never derived from the interface language: it falls back to
+  /// AppConfig.defaultCurrency only when the person has not picked one.
+  String get currency => _p.getString('currency') ?? AppConfig.defaultCurrency;
   Future<void> setCurrency(String v) => _p.setString('currency', v);
 
   /// Expected pay on the next payday, for the Pro cash-flow forecast.
@@ -173,7 +175,7 @@ class Store {
 
   PlanBook _migratedPlans() {
     final book = <String, int>{};
-    final now = DateTime.now();
+    final now = clock.now();
     final f = frame;
     final current = f.startOf(now);
     final starts = <DateTime>[];
@@ -327,7 +329,7 @@ class Store {
     final eras = _eras;
     final current = eras.last.schedule;
     if (current.cycle != v.cycle) {
-      await _saveEras([...eras, (schedule: v, since: DateTime.now())]);
+      await _saveEras([...eras, (schedule: v, since: clock.now())]);
     } else {
       await _saveEras([
         ...eras.take(eras.length - 1),
@@ -469,7 +471,7 @@ class Store {
   Map<String, Object?> exportBackup() => {
     'app': 'budgetplanner',
     'backupVersion': 1,
-    'exportedAt': DateTime.now().toIso8601String(),
+    'exportedAt': clock.now().toIso8601String(),
     'data': {
       for (final key in backupKeys)
         if (_p.get(key) != null) key: _p.get(key),
