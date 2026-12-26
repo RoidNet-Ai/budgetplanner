@@ -5,7 +5,7 @@ set -uo pipefail
 out=build/emulator-shots
 mkdir -p "$out"
 
-shot() { adb exec-out screencap -p > "$out/$1.png" || true; echo "captured $1"; }
+shot() { local f="$out/$1.png"; for i in 1 2; do adb exec-out screencap -p > "$f" 2>/dev/null; [ -s "$f" ] && break; sleep 2; done; [ -s "$f" ] || { echo "::error::screencap wrote nothing for $1 after two attempts; this lane's evidence would be missing that frame"; exit 1; }; echo "captured $1"; }
 
 find_node() {
   local pattern="$1"
@@ -66,7 +66,8 @@ EOF2
   else
     echo "tapw '$pat': no node matched - the screen is not the one this step expects"
     adb exec-out uiautomator dump /dev/tty 2>/dev/null | head -c 2000 || true
-    adb exec-out screencap -p > "/tmp/missed_${pat// /_}.png" || true
+    for i in 1 2; do adb exec-out screencap -p > "/tmp/missed_${pat// /_}.png" 2>/dev/null; [ -s "/tmp/missed_${pat// /_}.png" ] && break; sleep 2; done
+    [ -s "/tmp/missed_${pat// /_}.png" ] || { echo "::error::screencap wrote nothing for _}.png after two attempts"; exit 1; }
     echo "dumped the screen to /tmp/missed_${pat// /_}.png; stopping rather than tapping a guessed point"
     exit 1
   fi
