@@ -1410,7 +1410,14 @@ screen() { # name locale size
               # gap between two rows. The fixed list below is the fallback, and it
               # is why this frame was refused six times - the budget page's pitch is
               # 196 rows and no number in that list reaches one full card.
-              pitch=$(python3 tool/row_pitch.py --dump /tmp/ui-shot-budget.xml 2>/dev/null || true)
+              # The dump has to be this page's, taken now. This read
+              # /tmp/ui-shot-budget.xml, a file shot() never writes (it writes
+              # ui-shot-<size>_<loc>_<n>_<slug>.xml), so row_pitch was handed a
+              # path that did not exist on every run: it returned nothing, the
+              # four candidates became 0 0 0 0, and the fixed fallback list did
+              # the work. The pitch measurement has never once run on budget.
+              ui_dump_retry /tmp/ui-pitch-budget.xml || true
+              pitch=$(python3 tool/row_pitch.py --dump /tmp/ui-pitch-budget.xml || true)
               nudge_clean budget 0 "${pitch:-0}" "$(( ${pitch:-0} * 2 ))" "$(( ${pitch:-0} * 3 ))" \
                 "$NUDGE_BUDGET" 20 40 120 100 60 180 || return 1
               shot "${size}_${loc}_02_budget" ;;
@@ -1453,7 +1460,11 @@ screen() { # name locale size
               # edge on seven/ar (6 strokes). Its pitch comes from the dump like the
               # budget page's, so the candidates are its own card multiples rather
               # than a number chosen here.
-              { pitch=$(python3 tool/row_pitch.py --dump "/tmp/ui-shot-bills.xml" 2>/dev/null || true);
+              # Same wrong path as budget, same consequence: /tmp/ui-shot-bills.xml
+              # is never written, so bills tried 0 0 0 0 and nothing else. The dump
+              # is taken here, from the page as it stands.
+              { ui_dump_retry /tmp/ui-pitch-bills.xml || true;
+                pitch=$(python3 tool/row_pitch.py --dump /tmp/ui-pitch-bills.xml || true);
                 nudge_clean bills 0 "${pitch:-0}" "$(( ${pitch:-0} * 2 ))" "$(( ${pitch:-0} * 3 ))"; } &&
               shot "${size}_${loc}_06_bills" ;;
     # scroll_end swipes the page to its end, and at the end the top row sits under the
