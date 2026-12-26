@@ -1393,7 +1393,14 @@ screen() { # name locale size
               # finer candidates, because its title sits lower and every coarse
               # offset tried on 24 December (140 120 100 60 180) put a line under
               # the bar while the English page cleared at 140.
-              nudge_clean budget 0 "$NUDGE_BUDGET" 20 40 120 100 60 180 || return 1
+              # The candidates start from the page's own pitch, measured from the
+              # dump: multiples of it are the offsets that put the bottom edge in a
+              # gap between two rows. The fixed list below is the fallback, and it
+              # is why this frame was refused six times - the budget page's pitch is
+              # 196 rows and no number in that list reaches one full card.
+              pitch=$(python3 tool/row_pitch.py --dump /tmp/ui-shot-budget.xml 2>/dev/null || true)
+              nudge_clean budget 0 "${pitch:-0}" "$(( ${pitch:-0} * 2 ))" "$(( ${pitch:-0} * 3 ))" \
+                "$NUDGE_BUDGET" 20 40 120 100 60 180 || return 1
               shot "${size}_${loc}_02_budget" ;;
     # The screen is checked before the list is scrolled, not after: the marker
     # for debts is the page heading, which the scroll takes off the top of an
@@ -1430,6 +1437,12 @@ screen() { # name locale size
     bills)    launch; tap_retry "$T_BILLS" &&
               { expect_screen "$T_BILLS_MARK" 06_bills soft ||
                 expect_screen "$M_BILLS_BODY" 06_bills; } &&
+              # The bills list is shot as it stands today and refused at the bottom
+              # edge on seven/ar (6 strokes). Its pitch comes from the dump like the
+              # budget page's, so the candidates are its own card multiples rather
+              # than a number chosen here.
+              { pitch=$(python3 tool/row_pitch.py --dump "/tmp/ui-shot-bills.xml" 2>/dev/null || true);
+                nudge_clean bills 0 "${pitch:-0}" "$(( ${pitch:-0} * 2 ))" "$(( ${pitch:-0} * 3 ))"; } &&
               shot "${size}_${loc}_06_bills" ;;
     # scroll_end swipes the page to its end, and at the end the top row sits under the
     # app bar: run 51561024154 refused this frame for exactly that - "the app bar cut a
