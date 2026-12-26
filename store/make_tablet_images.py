@@ -20,6 +20,20 @@ from the phone order: the goals screen (one card, most of the page empty) and
 the 50/30/20 calculator (empty lower half) are left out, and the lessons list
 and the bills list take their slots.
 
+
+A limitation this file does not work around: it cannot see a label or the value
+that belongs to it. It reads rows, edges and colours, so an offset chosen to
+give a clean bottom can carry a label off the top and leave its value in place -
+on 26 December the seven-inch English budget frame showed 3,036.00 under the app
+bar with "Left this period" gone, because the page had been scrolled 392 rows
+for a bottom that thinned out there. So the rule is stated rather than enforced
+here: a scroll offset may not be chosen when it would separate a value from its
+label, and where the frame's point is a labelled figure the frame is taken at
+the page top (tool/tablet_capture.sh, takes_labelled_figure). The composer's
+part is the other half of that rule - when no gap exists the frame ends at the
+device's own bottom edge (bottom_verdict) rather than at an offset chosen to
+manufacture one.
+
     python3 store/make_tablet_images.py
 """
 import glob

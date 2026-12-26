@@ -415,6 +415,25 @@ nudge_clean() {  # name rows...
 }
 
 
+# A frame whose point is a labelled figure is taken at the page top.
+#
+# "Left this period" and "Safe to spend today" are labels, and the number under
+# each one means nothing without it. On 26 December the offset loop accepted 392
+# rows on seven/en budget because the bottom thinned out there, and 392 rows had
+# already carried "Left this period" off the top: the frame showed 3,036.00 with
+# nothing naming it. A scroll can be right about rows and blind about meaning,
+# so on the screens whose whole point is a labelled figure the page is not
+# scrolled at all, whatever its bottom edge does. The composer ends that frame
+# at the device's own bottom edge instead (bottom_verdict), and the Arabic
+# seven-inch budget frame already ships this way - it opens at the page top with
+# the label in place - so the unscrolled frame is the same screen, not a guess.
+takes_labelled_figure() {  # name
+  case "$1" in
+    *_today|*_budget) return 0 ;;
+  esac
+  return 1
+}
+
 # The nudge, and then the end of the list.
 #
 # Every offset lands mid-row on a page whose list runs past the frame, so on
@@ -426,6 +445,11 @@ nudge_clean() {  # name rows...
 # stands, and if none clears, go to the end of the list and try again there.
 nudge_or_end() {  # name dumpbase
   local name="$1" base="$2" pitch
+  if takes_labelled_figure "$name"; then
+    echo "$name: a labelled figure is what this frame is for, so it is shot at the page top and never scrolled"
+    nudge_clean "$name" 0
+    return 0
+  fi
   ui_dump_retry "/tmp/ui-pitch-$base.xml" || true
   pitch=$(python3 tool/row_pitch.py --dump "/tmp/ui-pitch-$base.xml" || true)
   # The page's own pitch first, then the fixed list the lane used before it could
