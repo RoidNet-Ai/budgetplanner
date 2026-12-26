@@ -1653,8 +1653,13 @@ screen() { # name locale size
               # as a page that cannot be shot.
               nudge_or_end bills bills &&
               { if ! ui_has "$M_BILLS_BODY"; then
-                  echo "bills: the nudge left the page; going back and shooting it unscrolled"
+                  # Going back is not enough: back lands on the tab that opened
+                  # the page, not on the page, and on 26 December the run then
+                  # failed the whole job looking for a bills marker on the budget
+                  # tab. The page is reopened and re-checked, then shot unscrolled.
+                  echo "bills: the nudge left the page; reopening it and shooting it unscrolled"
                   back
+                  tap_retry "$T_BILLS" || return 1
                   { expect_screen "$T_BILLS_MARK" 06_bills soft ||
                     expect_screen "$M_BILLS_BODY" 06_bills; } || return 1
                 fi; } &&
@@ -1669,8 +1674,9 @@ screen() { # name locale size
               # marker survives.
               nudge_or_end paydays paydays &&
               { if ! ui_has "$M_PAYDAYS"; then
-                  echo "paydays: the nudge left the page; going back and shooting it unscrolled"
+                  echo "paydays: the nudge left the page; reopening it and shooting it unscrolled"
                   back
+                  tap_retry "$T_PAYDAYS" || return 1
                   expect_screen "$M_PAYDAYS" paydays || return 1
                 fi; } &&
               shot "${size}_${loc}_07_paydays" ;;
