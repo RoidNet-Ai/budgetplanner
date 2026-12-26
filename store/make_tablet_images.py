@@ -100,6 +100,13 @@ def corner_ink(scr, rad):
         rc = Counter(y for _x, y in ink)
         cc = Counter(x for x, _y in ink)
         thick, across = max(rc.values()), max(cc.values())
+        # A card's own left or right border, cut by the corner, is a thin
+        # vertical bar: 18 rows tall and 2 across on ten/ar debts, at both bottom
+        # corners at once. That is a line, not a glyph - a glyph fragment is at
+        # least three pixels across. The rule that separates them is the same one
+        # the bottom row uses, turned ninety degrees.
+        if across <= 4 and thick >= 10:
+            continue
         if len(ink) >= 12 and thick >= 3 and across <= 2 * thick:
             out.append((name, len(ink), thick, across))
     return out
