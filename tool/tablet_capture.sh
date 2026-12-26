@@ -341,6 +341,18 @@ pin_clock() {
 nudge_clean() {  # name rows...
   local name="$1"; shift
   local prev=0 cand delta
+  # A probe set that is all the same number is not a search. The pitch comes from
+  # the dump, and when that measurement fails every candidate becomes 0: on 26
+  # December Arabic ten-inch paydays probed offset 0 three times, found the bottom
+  # cut every time, and reported a search that had never moved the page. A
+  # measurement that fails must not produce a plausible list, so a set with fewer
+  # than two distinct offsets is refused here and the caller falls back.
+  local distinct
+  distinct=$(printf '%s\n' "$@" | sort -un | wc -l)
+  if [ "$distinct" -lt 2 ]; then
+    echo "nudge_clean $name: every candidate offset is the same number ($*), so the row pitch measurement produced no search; refusing this probe set"
+    return 3
+  fi
   # The dump taken before the first scroll: the page's own top, to judge every
   # later candidate against. On 26 December the loop accepted 392 rows on
   # seven/en budget because the bottom thinned out there, and 392 rows had
@@ -499,9 +511,17 @@ nudge_or_end() {  # name dumpbase
   # The page's own pitch first, then the fixed list the lane used before it could
   # measure one: budget has cleared at 140 rows on that list, and dropping it
   # would trade one refusal for another.
-  if nudge_clean "$name" 0 "${pitch:-0}" "$(( ${pitch:-0} * 2 ))" "$(( ${pitch:-0} * 3 ))" \
-       140 20 40 120 100 60 180; then
-    return 0
+  if [ -n "${pitch:-}" ] && [ "${pitch:-0}" -gt 0 ]; then
+    if nudge_clean "$name" 0 "$pitch" "$(( pitch * 2 ))" "$(( pitch * 3 ))" \
+         140 20 40 120 100 60 180; then
+      return 0
+    fi
+  else
+    # No pitch: say it, then probe the fixed list rather than a list of zeros.
+    echo "$name: the row pitch could not be measured from the dump, so the probes are the fixed list and the log says so"
+    if nudge_clean "$name" 0 140 20 40 120 100 60 180; then
+      return 0
+    fi
   fi
   echo "$name: no offset cleared from where the page stands; scrolling to the end of the list"
   scroll_end
