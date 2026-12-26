@@ -1,7 +1,7 @@
 # bottom trim in rows, per frame; the device image is shorter than its capture by this much
-bills 125
-budget 9
+bills 201
+budget 10
 debts 182
-goals 28
+goals 181
 paydays 8
-today 27
+today 144

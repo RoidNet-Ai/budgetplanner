@@ -2,6 +2,5 @@
 bills 193
 debts 224
 goals 181
-paydays 10
-report 116
+paydays 405
 today 140

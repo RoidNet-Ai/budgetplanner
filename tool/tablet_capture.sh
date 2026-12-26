@@ -429,7 +429,7 @@ nudge_clean() {  # name rows...
 # the label in place - so the unscrolled frame is the same screen, not a guess.
 takes_labelled_figure() {  # name
   case "$1" in
-    *_today|*_budget) return 0 ;;
+    today|budget|*_today|*_budget) return 0 ;;
   esac
   return 1
 }
