@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:budgetplanner/core/store.dart';
 import 'package:budgetplanner/core/strings.dart';
+import 'package:budgetplanner/features/learn_tab.dart';
 import 'package:budgetplanner/features/onboarding_page.dart';
 import 'package:budgetplanner/main.dart';
 import 'package:flutter/services.dart';
@@ -123,6 +124,28 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('subpage-marker'), findsNothing);
+    expect(calls, isNot(contains('SystemNavigator.pop')));
+  });
+
+  testWidgets('back in a lesson steps back one page, then leaves', (
+    tester,
+  ) async {
+    final calls = await mockPlatform(tester);
+    SharedPreferences.setMockInitialValues({});
+    final store = await Store.open();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LessonPage(s: S('en'), store: store, number: 1),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('lesson-next')));
+    await tester.pumpAndSettle();
+    expect(find.text(S('en').t('lesson_goal')), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text(S('en').t('lesson_goal')), findsOneWidget);
     expect(calls, isNot(contains('SystemNavigator.pop')));
   });
 

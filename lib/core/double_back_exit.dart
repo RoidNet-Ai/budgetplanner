@@ -29,7 +29,10 @@ class PressAgainToExit {
       ..showSnackBar(
         SnackBar(
           content: Text(s.t('press_back_again_to_exit')),
-          duration: const Duration(seconds: 2),
+          // The notice stays readable a little longer than the exit
+          // window; a press after 2 seconds is a first press again
+          // and shows it again, never a surprise exit.
+          duration: const Duration(seconds: 4),
         ),
       );
   }

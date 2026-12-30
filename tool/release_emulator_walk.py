@@ -654,7 +654,15 @@ def main():
     if bad:
         raise SystemExit(f"FAIL latin-digits: Arabic-Indic digits in lesson {bad}")
     print("ok latin-digits: Arabic lesson uses 0-9 only", flush=True)
+    # Back in the lesson wizard steps back one page and never exits;
+    # back on its first page leaves the lesson to the course tab.
     back()
+    expect("الصفحة 1 من 9", "lesson-back-steps-back")
+    print("ok back-exit: lesson back stepped back one page", flush=True)
+    back()
+    expect("دروس المال", "lesson-back-to-course")
+    print("ok back-exit: lesson first-page back returned to course",
+          flush=True)
 
     # Double-press to exit (Muhammad's all-apps rule, 2026-12-29), proven
     # on the release build in Arabic: back from the Lessons tab returns
