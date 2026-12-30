@@ -449,7 +449,9 @@ class _LessonPageState extends State<LessonPage> {
       );
     }
     final c = current;
-    return Scaffold(
+    // Back in this wizard steps back one page; on the first page it
+    // leaves the lesson normally. It never exits the app.
+    final scaffold = Scaffold(
       appBar: AppBar(title: Text('${s.t('lesson')} ${digits(s, i)}')),
       body: SafeArea(
         child: FillListView(
@@ -602,6 +604,13 @@ class _LessonPageState extends State<LessonPage> {
           ),
         ),
       ),
+    );
+    return PopScope(
+      canPop: page == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && page > 0) go(page - 1);
+      },
+      child: scaffold,
     );
   }
 }

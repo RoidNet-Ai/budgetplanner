@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/double_back_exit.dart';
 import '../core/period.dart' show clampPayday;
 import '../core/store.dart';
 import '../core/strings.dart';
@@ -23,6 +24,20 @@ class OnboardingPage extends StatefulWidget {
 
 class _OnboardingPageState extends State<OnboardingPage> {
   int _step = 0;
+  final _pressAgainToExit = PressAgainToExit();
+
+  /// Back in this wizard steps back one page and never exits; on the
+  /// first step it follows the root rule (notice, then exit on a second
+  /// press within 2 seconds).
+  void _onBackPressed() {
+    if (_step > 0) {
+      _pressAgainToExit.reset();
+      setState(() => _step -= 1);
+      return;
+    }
+    _pressAgainToExit.handle(context, s);
+  }
+
   int _payday = 1;
   String _currency = 'USD';
 
@@ -52,7 +67,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
+    final scaffold = Scaffold(
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -123,6 +138,13 @@ class _OnboardingPageState extends State<OnboardingPage> {
           ),
         ),
       ),
+    );
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _onBackPressed();
+      },
+      child: scaffold,
     );
   }
 
