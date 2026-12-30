@@ -75,7 +75,9 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return SafeArea(
+    // Back on the category step returns to the amount step; on the
+    // first step it closes the sheet normally.
+    final sheet = SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           24,
@@ -85,6 +87,13 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
         ),
         child: _step == 0 ? _amountStep(theme) : _categoryStep(theme),
       ),
+    );
+    return PopScope(
+      canPop: _step == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _step > 0) setState(() => _step = 0);
+      },
+      child: sheet,
     );
   }
 

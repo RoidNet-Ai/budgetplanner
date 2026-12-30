@@ -656,6 +656,43 @@ def main():
     print("ok latin-digits: Arabic lesson uses 0-9 only", flush=True)
     back()
 
+    # Double-press to exit (Muhammad's all-apps rule, 2026-12-29), proven
+    # on the release build in Arabic: back from the Lessons tab returns
+    # home first; the first back on home shows the notice and stays; a
+    # second back within 2 seconds exits; relaunch lands back home.
+    back()
+    expect("آمن للإنفاق اليوم", "back-from-tab-returns-home")
+    print("ok back-exit: back from another tab returned home", flush=True)
+    adb("shell", "input", "keyevent", "4")
+    expect("اضغط مرة ثانية للخروج", "back-exit-notice", timeout=8)
+    shot("18-back-exit-notice-arabic")
+    print("ok back-exit: first press showed the Arabic notice", flush=True)
+    # Let the 2-second window pass: the app must still be home, and the
+    # next press must be a first press again, not an exit.
+    time.sleep(3)
+    expect("آمن للإنفاق اليوم", "back-exit-still-home")
+    print("ok back-exit: single press stayed in the app", flush=True)
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(0.5)
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(3)
+    shot("18b-after-double-back-exit")
+    # Finishing the activity leaves the process cached, so pidof proves
+    # nothing; the focused window leaving our package is the exit.
+    focus = adb("shell", "dumpsys", "window", "windows", check=False)
+    current = [line.strip() for line in focus.splitlines()
+               if "mCurrentFocus" in line or "mFocusedApp" in line]
+    print("BACK_EXIT_FOCUS", current, flush=True)
+    if any(PKG in line for line in current):
+        print("UI_TEXTS", texts(), flush=True)
+        raise SystemExit("FAIL back-exit: double press did not exit")
+    print("ok back-exit: second press within 2 seconds exited", flush=True)
+    adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity")
+    time.sleep(5)
+    expect("آمن للإنفاق اليوم", "back-exit-relaunch-home")
+    shot("18c-relaunch-after-exit")
+    print("ok back-exit: relaunch landed back home", flush=True)
+
     finish()
 
 

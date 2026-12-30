@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/ads/banner_ad_bar.dart';
+import '../core/double_back_exit.dart';
 import '../core/layout.dart';
 import '../core/store.dart';
 import '../core/strings.dart';
@@ -23,8 +24,22 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late int tab = widget.initialTab;
+  final _pressAgainToExit = PressAgainToExit();
   S get s => S(widget.store.locale);
   void refresh() => setState(() {});
+
+  /// Back at shell level: from another tab it returns home first; on the
+  /// home tab the first press shows the notice and stays, a second press
+  /// within 2 seconds exits. Pushed subpages are above this route, so
+  /// their back steps back normally and never reaches here.
+  void _onBackPressed() {
+    if (tab != 0) {
+      _pressAgainToExit.reset();
+      setState(() => tab = 0);
+      return;
+    }
+    _pressAgainToExit.handle(context, s);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,7 +66,7 @@ class _HomePageState extends State<HomePage> {
     // whole height of the screen to the page instead of taking a strip off the
     // bottom of it.
     if (isTabletWidth(context)) {
-      return Scaffold(
+      final scaffold = Scaffold(
         appBar: AppBar(title: Text(s.t('app_name'))),
         body: SafeArea(
           child: Row(
@@ -104,17 +119,30 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       );
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) {
+          if (!didPop) _onBackPressed();
+        },
+        child: scaffold,
+      );
     }
-    return Scaffold(
-      appBar: AppBar(title: Text(s.t('app_name'))),
-      body: SafeArea(child: body),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (v) => setState(() => tab = v),
-        destinations: [
-          for (final d in destinations)
-            NavigationDestination(icon: Icon(d.$1), label: d.$2),
-        ],
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _onBackPressed();
+      },
+      child: Scaffold(
+        appBar: AppBar(title: Text(s.t('app_name'))),
+        body: SafeArea(child: body),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: tab,
+          onDestinationSelected: (v) => setState(() => tab = v),
+          destinations: [
+            for (final d in destinations)
+              NavigationDestination(icon: Icon(d.$1), label: d.$2),
+          ],
+        ),
       ),
     );
   }
