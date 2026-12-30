@@ -58,7 +58,11 @@ for code in ('en-US', 'ar'):
     jobs = [('icon', [f'{M}/images/icon.png']),
             ('featureGraphic', [f'{M}/images/featureGraphic.png']),
             ('phoneScreenshots',
-             sorted(glob.glob(f'{M}/images/phoneScreenshots/designed/*.png'))[:8])]
+             sorted(glob.glob(f'{M}/images/phoneScreenshots/designed/*.png'))[:8]),
+            ('sevenInchScreenshots',
+             sorted(glob.glob(f'{M}/images/sevenInchScreenshots/*.png'))[:8]),
+            ('tenInchScreenshots',
+             sorted(glob.glob(f'{M}/images/tenInchScreenshots/*.png'))[:8])]
     for t, files in jobs:
         files = [f for f in files if os.path.exists(f)]
         r = s.delete(f'{B}/edits/{eid}/listings/{code}/{t}')
